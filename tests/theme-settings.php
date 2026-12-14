@@ -58,6 +58,11 @@ $settings = array_replace($defaults, [
     'showCover' => '0',
     'mode' => 'dark',
     'assetSource' => 'cdn',
+    'cdnCore' => 'https://fast.example.org/photoswipe.esm.min.js',
+    'cdnLightbox' => null,
+    'cdnVideo' => 'https://fast.example.org/video.esm.js',
+    'cdnCss' => 'https://fast.example.org/photoswipe.css',
+    'friendsIntro' => "## 申请友链\n\n请先阅读[友链要求](https://example.org/rules)。",
     'pageSize' => '17',
     'sidebar' => '[{"label":"常读","icon":"book-open","children":[{"label":"笔记","url":"/notes/","icon":"pencil"}]}]',
     'friends' => '[{"name":"小满","url":"https://example.org/","avatar":"/images/avatar.png","description":"随笔","email":"xiaoman@example.org"},{"name":"阿栀","url":"http://example.com"}]',
@@ -67,6 +72,13 @@ switch ($argv[1]) {
         check(xiaozhanReadOption($current) === $defaults, 'Activation defaults');
         check($defaults['assetSource'] === 'local', 'Assets default to local');
         check($defaults['friends'] === '[]' && xiaozhanValidFriends('[]'), 'Friends default to empty');
+        check($defaults['friendsIntro'] === '' && $defaults['cdnCore'] === '', 'Friends notice and CDN overrides default to empty');
+        foreach (['https://cdn.example.org/a.js', 'http://cdn.example.org/a.css', '', null] as $url) {
+            check(xiaozhanValidHttpUrl($url), 'Valid optional CDN URL');
+        }
+        foreach (['javascript:alert(1)', '//cdn.example.org/a.js', '/local.js', 'https:///missing-host', 'https://bad url/a.js'] as $url) {
+            check(!xiaozhanValidHttpUrl($url), 'Invalid CDN URL accepted: ' . $url);
+        }
         check(xiaozhanValidFriends($settings['friends']), 'Friends with and without optional fields');
         check(xiaozhanValidFriends('[{"name":"小满","url":"https://example.org","avatar":"","description":"","email":""}]'), 'Blank optional fields');
         foreach (['{}', 'null', '[1]', '[{"name":"  ","url":"https://example.org"}]',
@@ -98,6 +110,8 @@ switch ($argv[1]) {
         check(xiaozhanReadOption($current) === $settings, 'Invalid friends leave settings intact');
         submitSettings(['friends' => str_replace('xiaoman@example.org', 'xiaoman@', $settings['friends'])] + $settings);
         check(xiaozhanReadOption($current) === $settings, 'Invalid friend email leaves settings intact');
+        submitSettings(['cdnVideo' => 'javascript:alert(1)'] + $settings);
+        check(xiaozhanReadOption($current) === $settings, 'Invalid CDN URL leaves settings intact');
         break;
     case 'inactive':
         check(xiaozhanReadOption($current) === null, 'Typecho removed the inactive settings');
@@ -112,6 +126,8 @@ switch ($argv[1]) {
     case 'verify':
         check(Options::alloc()->pageSize === '17', 'Native pagination option');
         check(Options::alloc()->assetSource === 'cdn', 'Restored CDN setting');
+        check(Options::alloc()->cdnCore === $settings['cdnCore'] && Options::alloc()->cdnVideo === $settings['cdnVideo'], 'Restored custom CDN URLs');
+        check(Options::alloc()->friendsIntro === $settings['friendsIntro'], 'Restored friends Markdown');
         check(Options::alloc()->friends === $settings['friends'], 'Restored ordered friends');
         check(xiaozhanFriends() === json_decode($settings['friends'], true), 'Read restored friends with optional email');
         $form = Config::alloc()->config();
@@ -119,22 +135,28 @@ switch ($argv[1]) {
         ob_start();
         $form->render();
         $html = ob_get_clean();
-        check(strpos($html, 'lucide.dev/icons/') !== false && strpos($html, '恢复配置') !== false, 'Settings panel');
+        check(strpos($html, 'lucide.dev/icons/') !== false && strpos($html, '恢复配置') !== false
+            && strpos($html, 'photoswipe@5.4.4/dist/photoswipe.esm.min.js') !== false
+            && strpos($html, 'hyperdown.js') !== false && strpos($html, 'purify.js') !== false
+            && strpos($html, 'gallery.js') !== false && strpos($html, 'gallery.js') < strpos($html, 'settings.js'),
+            'Settings panel, Markdown preview and CDN defaults');
         $db = Db::get();
         $db->query($db->update('table.options')->rows(['value' => '{"settings":{"author":"坏数据"}}'])
             ->where('name = ?', $backup));
         submitSettings(['xiaozhan_action' => 'restore']);
         check(xiaozhanReadOption($current) === $settings, 'Invalid snapshot leaves live values untouched');
         $legacy = $settings;
-        unset($legacy['assetSource'], $legacy['friends']);
+        unset($legacy['assetSource'], $legacy['friends'], $legacy['friendsIntro'], $legacy['cdnCore'],
+            $legacy['cdnLightbox'], $legacy['cdnVideo'], $legacy['cdnCss']);
+        $expectedLegacy = $legacy + $defaults;
         $db->query($db->update('table.options')->rows(['value' => json_encode(['settings' => $legacy, 'time' => time()])])
             ->where('name = ?', $backup));
         submitSettings(['xiaozhan_action' => 'restore']);
-        check(xiaozhanReadOption($current) === $legacy + ['assetSource' => 'local', 'friends' => '[]'], 'Restore legacy settings');
+        check(xiaozhanReadOption($current) === $expectedLegacy, 'Restore legacy settings');
         $db->query($db->update('table.options')->rows(['value' => json_encode($legacy)])
             ->where('name = ?', $current));
         submitSettings(['xiaozhan_action' => 'backup']);
-        check(xiaozhanReadOption($backup)['settings'] === $legacy + ['assetSource' => 'local', 'friends' => '[]'], 'Back up legacy settings');
+        check(xiaozhanReadOption($backup)['settings'] === $expectedLegacy, 'Back up legacy settings');
         echo "Typecho settings and backup tests passed.\n";
         break;
     default:

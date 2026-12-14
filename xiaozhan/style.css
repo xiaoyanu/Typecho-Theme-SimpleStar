@@ -55,6 +55,18 @@ section#page{--top:clamp(19px,3.1cqi,36px);padding:var(--top) var(--gap) 0;min-w
 .head,.line,.foot,.heading,.result,.part{justify-content:space-between}
 .head{min-height:54px;gap:6px;border-bottom:1px solid var(--line);padding-bottom:7px}
 .head h1{font-size:clamp(20px,2.9cqi,28px);line-height:1.45;letter-spacing:.022em;font-weight:700}
+.friends-intro{margin:18px 0 4px;padding:clamp(14px,2cqi,21px);border-radius:10px;background:var(--soft);font-size:clamp(14px,1.8cqi,15px);line-height:1.8;overflow-wrap:anywhere;overflow:auto}
+.friends-intro:has(+.foot){margin-bottom:22px}
+.friends-intro :where(h1,h2,h3,h4,h5,h6){font-size:1.1em;line-height:1.5;margin:0}
+.friends-intro :where(ol,ul,blockquote,pre){margin:0;padding-left:1.45em}
+.friends-intro :is(blockquote,pre){padding-left:.85em;border-left:3px solid var(--line);color:var(--muted)}
+.friends-intro pre{overflow:auto}
+.friends-intro code{font-size:.92em}
+.friends-intro a{color:var(--link);text-underline-offset:3px}
+.friends-intro img{max-width:100%;height:auto;border-radius:6px}
+.friends-intro table{border-collapse:collapse}
+.friends-intro :is(td,th){border:1px solid var(--line);padding:.2em .65em}
+.friends-intro>*+*{margin-top:.55em}
 .friends{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px clamp(12px,2.2cqi,24px);padding:20px 0 26px}
 .friend{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:clamp(10px,1.5cqi,16px);align-items:center;padding:14px 10px;border-radius:10px;color:var(--fg);text-decoration:none;height:100%}
 .friend:hover,.friend:focus-visible{background:var(--soft)}

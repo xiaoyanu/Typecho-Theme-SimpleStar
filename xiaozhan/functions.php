@@ -28,10 +28,15 @@ function xiaozhanDefaults(): array
 ]
 JSON,
         'friends' => '[]',
+        'friendsIntro' => '',
         'mode' => 'light',
         'assetSource' => 'local',
         'layout' => 'stream',
         'showCover' => '1',
+        'cdnCore' => '',
+        'cdnLightbox' => '',
+        'cdnVideo' => '',
+        'cdnCss' => '',
         'cover' => '',
         'pageSize' => '3',
         'characters' => '100',
@@ -46,6 +51,11 @@ function xiaozhanValidUrl($url): bool
     }
     return preg_match('~^/(?!/)~', $url)
         || (preg_match('~^https?://~i', $url) && filter_var($url, FILTER_VALIDATE_URL));
+}
+
+function xiaozhanValidHttpUrl($url): bool
+{
+    return $url === null || $url === '' || (xiaozhanValidUrl($url) && $url[0] !== '/');
 }
 
 function xiaozhanValidFriends($json): bool

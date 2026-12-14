@@ -61,9 +61,17 @@ template.innerHTML=`
 </fieldset>
 <section>
  <h2>加速服务</h2>
+ <p class="cdn-help">控制点击图片、视频时加载的预览脚本和样式。图片和视频本身仍从原地址加载。</p>
  <div class="options" role="group" aria-label="加速服务">
   <label><input type="radio" name="assetSource" value="local" required>本地</label>
-  <label><input type="radio" name="assetSource" value="cdn">jsDelivr CDN</label>
+  <label><input type="radio" name="assetSource" value="cdn">CDN 加速 / 自定义</label>
+ </div>
+ <div id="cdnUrls" aria-label="公共库地址" hidden>
+  <p>下方列出 jsDelivr 默认地址。只需填写想替换的项，留空沿用默认地址。脚本请使用可信来源的同版本 ESM 文件。</p>
+  <label class="text">PhotoSwipe 核心库<small></small><input name="cdnCore" type="url" placeholder="自定义地址（选填）"></label>
+  <label class="text">PhotoSwipe 灯箱<small></small><input name="cdnLightbox" type="url" placeholder="自定义地址（选填）"></label>
+  <label class="text">PhotoSwipe 视频插件<small></small><input name="cdnVideo" type="url" placeholder="自定义地址（选填）"></label>
+  <label class="text">PhotoSwipe 样式表<small></small><input name="cdnCss" type="url" placeholder="自定义地址（选填）"></label>
  </div>
 </section>
 <section>
@@ -90,29 +98,28 @@ template.innerHTML=`
 </section>
 </div>
 <div id="friends" hidden>
- <div class="line"><h2>友情链接 <span id="friendCount"></span></h2><button type="button" id="addFriend">${ThemePreview.menuIcon({icon:'plus'})}添加友链</button></div>
- <p id="noFriends">暂无友链，侧栏已隐藏友人帐。</p>
+ <section class="introEditor">
+  <h2><label for="friendsIntro">友链申请说明</label></h2>
+  <p>支持 Markdown，显示在友链上方，留空隐藏。</p>
+  <textarea name="friendsIntro" id="friendsIntro" rows="5" placeholder="欢迎交换友链，请在 [留言板](/guestbook/) 留下站名、网址和简介。"></textarea>
+ </section>
+ <section>
+ <div class="line"><h2>友情链接 <span id="friendCount"></span></h2><button type="button" id="addFriend" aria-haspopup="dialog">${ThemePreview.menuIcon({icon:'plus'})}添加友链</button></div>
+ <p id="noFriends"></p>
  <div id="friendList"></div>
  <template id="friendTemplate">
   <div class="friend">
    <div class="friendRow">
-    <button type="button" data-edit aria-expanded="false" title="编辑">
+    <button type="button" data-edit aria-haspopup="dialog" title="编辑">
      <span class="initial" aria-hidden="true"></span><span class="friendInfo"><b></b><small></small></span>${ThemePreview.menuIcon({icon:'pencil'})}
     </button>
     <button type="button" data-up title="上移">${ThemePreview.menuIcon({icon:'chevron-up'})}</button>
     <button type="button" data-down title="下移">${ThemePreview.menuIcon({icon:'chevron-down'})}</button>
     <button type="button" data-remove title="删除">${ThemePreview.menuIcon({icon:'trash-2'})}</button>
    </div>
-   <div class="friendFields" hidden>
-    <label class="text">站点名称<input data-key="name" required></label>
-    <label class="text">站点网址<input data-key="url" type="url" placeholder="https://example.com" required></label>
-    <label class="text">评论邮箱（选填）<input data-key="email" type="email" autocomplete="off" placeholder="匹配后显示「好友」标签"></label>
-    <label class="text">头像 URL（选填）<input data-key="avatar" inputmode="url" placeholder="https://example.com/avatar.png"></label>
-    <label class="text">简介（选填）<input data-key="description"></label>
-    <button type="button" data-done>完成</button>
-   </div>
   </div>
  </template>
+ </section>
 </div>
 <div id="backup" hidden>
  <h2>主题配置</h2>
@@ -133,18 +140,35 @@ template.innerHTML=`
   </div>
   <div class="feed">
    <svg class="sky" viewBox="0 0 200 80" aria-label="封面占位图"><circle cx="145" cy="19" r="10" fill="var(--sun)"/><path d="M0 60L53 19L106 56L148 32L200 57V80H0Z" fill="currentColor" opacity=".65"/><path d="M0 63L30 52L64 65L102 39L160 65L200 45V80H0Z" fill="currentColor"/></svg>
-   <strong id="miniTitle"></strong><div id="sample"></div><small id="pageCount"></small>
+   <strong id="miniTitle"></strong><div id="sampleIntro" class="sampleIntro"></div><div id="sample"></div><small id="pageCount"></small>
   </div>
  </div>
 </aside>
 </div>
 <footer><span id="note" role="status">只保存在当前浏览器</span><div class="tools"><button type="button" id="undo">撤销修改</button><button type="submit">保存设置</button></div></footer>
 </form>
+<dialog id="friendEditor" aria-labelledby="friendEditorTitle">
+ <form id="friendForm" method="dialog">
+  <div class="line"><h2 id="friendEditorTitle">添加友链</h2><button type="button" id="closeFriendEditor" aria-label="关闭">${ThemePreview.menuIcon({icon:'x'})}</button></div>
+  <label class="text">站点名称<input name="name" required autofocus></label>
+  <label class="text">站点网址<input name="url" type="url" placeholder="https://example.com" required></label>
+  <label class="text">评论邮箱（选填）<input name="email" type="email" autocomplete="off" placeholder="匹配后显示「好友」标签，邮箱不公开"></label>
+  <label class="text">头像 URL（选填）<input name="avatar" inputmode="url" placeholder="https://example.com/avatar.png"></label>
+  <label class="text">简介（选填）<input name="description" placeholder="用一句话介绍这个站点"></label>
+  <p>确认后，点击「保存设置」生效。</p>
+  <div class="tools"><button type="button" id="cancelFriendEditor">取消</button><button type="submit" id="saveFriend">确定添加</button></div>
+ </form>
+</dialog>
 </main>
 `;
 container.append(template.content);
 
 const form=container.querySelector('#editor'),fields=form.elements;
+const cdnKeys=Object.keys(xiaozhanGallery.defaults);
+for(const key of cdnKeys){
+ const url=xiaozhanGallery.defaults[key],split=url.lastIndexOf('/')+1;
+ fields[key].previousElementSibling.append(url.slice(0,split),document.createElement('wbr'),url.slice(split));
+}
 function fromTypecho(){
  const values=Object.fromEntries(new FormData(nativeForm));
  try{values.sidebar=JSON.parse(values.sidebar)}catch{values.sidebar=[]}
@@ -211,20 +235,44 @@ function updateMenu(){
  }
 }
 const friendList=$('friendList');
-function editFriend(row,open){
- row.querySelector('.friendFields').hidden=!open;
- row.querySelector('[data-edit]').setAttribute('aria-expanded',String(open));
- row.querySelector(open?'input':'[data-edit]').focus();
+const friendDialog=$('friendEditor'),friendForm=$('friendForm');
+let editingRow=null;
+function updateFriendValidity(){
+ const friend=Object.fromEntries([...new FormData(friendForm)].map(([key,value])=>[key,value.trim()]));
+ const inputs=friendForm.elements;
+ inputs.name.setCustomValidity(friend.name?'':'请填写站点名称。');
+ inputs.url.setCustomValidity(ThemePreview.validHttpUrl(friend.url)?'':'请填写以 https:// 或 http:// 开头的站点网址。');
+ inputs.email.setCustomValidity(!friend.email||ThemePreview.validEmail(friend.email)?'':'请填写有效的评论邮箱。');
+ inputs.avatar.setCustomValidity(!friend.avatar||ThemePreview.validUrl(friend.avatar)?'':'请填写有效的头像网址或以 / 开头的站内路径。');
+ return friend;
 }
-function addFriend(friend={}){
+function openFriendEditor(row=null){
+ editingRow=row;
+ $('friendEditorTitle').textContent=row?'编辑友链':'添加友链';
+ $('saveFriend').textContent=row?'确定修改':'确定添加';
+ for(const input of friendForm.querySelectorAll('input'))input.value=row?row._friend[input.name]||'':'';
+ updateFriendValidity();
+ friendDialog.showModal();
+}
+friendDialog.addEventListener('click',event=>{
+ const rect=friendDialog.getBoundingClientRect();
+ if(event.target===friendDialog&&(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom))friendDialog.close();
+});
+$('closeFriendEditor').onclick=$('cancelFriendEditor').onclick=()=>friendDialog.close();
+friendForm.oninput=updateFriendValidity;
+friendForm.onsubmit=event=>{
+ event.preventDefault();
+ const friend=updateFriendValidity();
+ if(!friendForm.reportValidity())return;
+ if(editingRow)editingRow._friend=friend;
+ else addFriend(friend);
+ friendDialog.close();
+ friendsChanged();
+};
+function addFriend(friend){
  const row=$('friendTemplate').content.firstElementChild.cloneNode(true);
- for(const field of row.querySelectorAll('input'))field.value=friend[field.dataset.key]||'';
- row.querySelector('[data-edit]').onclick=()=>editFriend(row,row.querySelector('.friendFields').hidden);
- row.querySelector('[data-done]').onclick=()=>{
-  const invalid=row.querySelector(':invalid');
-  if(invalid)invalid.reportValidity();
-  else editFriend(row,false);
- };
+ row._friend={...friend};
+ row.querySelector('[data-edit]').onclick=()=>openFriendEditor(row);
  row.querySelector('[data-up]').onclick=()=>{
   row.previousElementSibling.before(row);
   friendsChanged();
@@ -248,40 +296,28 @@ function addFriend(friend={}){
   $('confirmAction').showModal();
  };
  friendList.append(row);
- return row;
 }
 function friendsChanged(){
  render();
- showStatus('有未保存的修改');
+ showStatus('友链已修改，请点击「保存设置」生效');
 }
-$('addFriend').onclick=()=>{
- const row=addFriend();
- friendsChanged();
- editFriend(row,true);
-};
-function friendValues(row){
- return Object.fromEntries([...row.querySelectorAll('input')].map(field=>[field.dataset.key,field.value.trim()]));
-}
+$('addFriend').onclick=()=>openFriendEditor();
 function renderFriends(){
  const rows=friendList.children;
  $('noFriends').hidden=rows.length>0;
+ $('noFriends').textContent=$('miniFriends').hidden?'暂无友链或申请说明，侧栏已隐藏友人帐。':'暂无友链，当前仅显示申请说明。';
  $('friendCount').textContent=rows.length;
  $('miniTitle').textContent='友人帐';
- $('pageCount').textContent=rows.length?'共 '+rows.length+' 位朋友':'暂无友链';
+ $('pageCount').textContent=rows.length?'共 '+rows.length+' 位朋友':'';
  for(const row of rows){
-  const {name,url,email,avatar,description}=friendValues(row);
-  row.querySelector('[data-key=email]').setCustomValidity(!email||ThemePreview.validEmail(email)?'':'请填写有效的评论邮箱。');
-  row.querySelector('[data-key=name]').setCustomValidity(name?'':'请填写站点名称。');
-  row.querySelector('[data-key=url]').setCustomValidity(/^https?:\/\/[^/]/i.test(url)&&ThemePreview.validUrl(url)?'':'请填写以 https:// 或 http:// 开头的站点网址。');
-  row.querySelector('[data-key=avatar]').setCustomValidity(!avatar||ThemePreview.validUrl(avatar)?'':'请填写以 https://、http:// 或 / 开头的头像地址。');
-  const title=name||'新友链';
+  const {name,url,description}=row._friend;
   const initial=row.querySelector('.initial');
   initial.textContent=Array.from(name)[0]||'·';
-  row.querySelector('b').textContent=title;
+  row.querySelector('b').textContent=name;
   row.querySelector('small').textContent=url.replace(/^https?:\/\//i,'');
   row.querySelector('[data-up]').disabled=!row.previousElementSibling;
   row.querySelector('[data-down]').disabled=!row.nextElementSibling;
-  for(const button of row.querySelectorAll('.friendRow button'))button.setAttribute('aria-label',button.title+title);
+  for(const button of row.querySelectorAll('.friendRow button'))button.setAttribute('aria-label',button.title+name);
   const item=document.createElement('div');
   item.className='friendSample';
   const summary=row.querySelector('.friendInfo').cloneNode(true);
@@ -300,14 +336,22 @@ function render(){
  fields.pageSize.setCustomValidity(Number.isSafeInteger(fields.pageSize.valueAsNumber)&&fields.pageSize.valueAsNumber>0?'':'每页篇数请填写正整数。');
  $('summary').hidden=!stream;
  fields.characters.disabled=fields.images.disabled=!stream;
+ $('cdnUrls').hidden=fields.assetSource.value!=='cdn';
+ for(const key of cdnKeys){
+  const field=fields[key],value=field.value.trim();
+  field.disabled=$('cdnUrls').hidden;
+  field.setCustomValidity(value&&!ThemePreview.validHttpUrl(value)?'请填写完整的 http:// 或 https:// 地址，或留空使用默认地址。':'');
+ }
+ const intro=fields.friendsIntro.value.trim();
  $('example').classList.toggle('dark',fields.mode.value==='dark'||fields.mode.value==='auto'&&system.matches);
  const author=fields.author.value.trim()||'博主';
  $('miniAuthor').textContent=author;
  $('miniBio').textContent=fields.bio.value.trim();
  const friendsOpen=!$('friends').hidden;
- $('miniFriends').hidden=!friendList.childElementCount;
+ $('miniFriends').hidden=!friendList.childElementCount&&!intro;
  $('example').classList.toggle('friendsOpen',friendsOpen);
  form.querySelector('.sky').style.display=friendsOpen||fields.cover.disabled?'none':'block';
+ $('sampleIntro').innerHTML=friendsOpen&&intro?ThemePreview.markdown(intro):'';
  $('sample').replaceChildren();
  if(friendsOpen)return renderFriends();
  $('miniTitle').textContent=stream?'最近动态':'最近更新';
@@ -327,7 +371,7 @@ function render(){
  }
 }
 function restore(){
- for(const name of ['mode','assetSource','layout','author','bio','characters','images','pageSize','cover'])fields[name].value=saved[name];
+ for(const name of ['mode','assetSource',...cdnKeys,'layout','author','bio','friendsIntro','characters','images','pageSize','cover'])fields[name].value=saved[name]??'';
  fields.showCover.checked=saved.showCover;
  fields.sidebar.value=live?nativeForm.elements.sidebar.value:JSON.stringify(saved.sidebar,null,2);
  friendList.replaceChildren();
@@ -355,19 +399,22 @@ form.onsubmit=e=>{
  e.preventDefault();
  const invalid=form.querySelector(':invalid');
  if(invalid){
-  const row=invalid.closest('.friend');
-  switchPanel(row?'friends':invalid.closest('#site')?'site':'display');
-  if(row)editFriend(row,true);
+  switchPanel(invalid.closest('#site')?'site':'display');
   invalid.reportValidity();
   showStatus('请检查填写的内容',true);
   return;
  }
  const next={
-  friends:Array.from(friendList.children,friendValues),
-  author:fields.author.value.trim(),bio:fields.bio.value.trim(),sidebar:menu,
+  friends:Array.from(friendList.children,row=>row._friend),
+  author:fields.author.value.trim(),bio:fields.bio.value.trim(),sidebar:menu,friendsIntro:fields.friendsIntro.value.trim(),
   mode:fields.mode.value,assetSource:fields.assetSource.value,layout:fields.layout.value,showCover:fields.showCover.checked,
   cover:fields.cover.value.trim(),pageSize:fields.pageSize.valueAsNumber
  };
+ for(const key of cdnKeys){
+  const field=fields[key];
+  if(field.disabled&&!field.validity.valid)field.value=saved[key]||'';
+  next[key]=field.value.trim();
+ }
  try{ThemePreview.validateFriends(next.friends)}catch(error){
   switchPanel('friends');
   showStatus(error.message,true);
@@ -424,9 +471,10 @@ function confirmOperation(action){
   try{
    if(restoring){
     ThemePreview.validateSidebar(snapshot.settings.sidebar);
-    const next={assetSource:ThemePreview.defaults.assetSource,friends:[],...snapshot.settings};
+    const next={assetSource:ThemePreview.defaults.assetSource,friends:[],friendsIntro:'',...snapshot.settings};
     ThemePreview.validateFriends(next.friends);
-    if(!['local','cdn'].includes(next.assetSource))throw new Error();
+    if(!['local','cdn'].includes(next.assetSource)||typeof next.friendsIntro!=='string'||
+       cdnKeys.some(key=>next[key]&&!ThemePreview.validHttpUrl(next[key])))throw new Error();
     if(storage)ThemePreview.save(next);
     saved=next;
     restore();

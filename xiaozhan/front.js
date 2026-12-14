@@ -149,7 +149,8 @@
     body.after(button);
   }
 
-  const lightbox = typeof xiaozhanGallery === 'function' ? xiaozhanGallery(document.currentScript.dataset.source) : null;
+  const {source, cdn} = document.currentScript.dataset;
+  const lightbox = typeof xiaozhanGallery === 'function' ? xiaozhanGallery(source, JSON.parse(cdn || '{}')) : null;
   function slide(item) {
     const media = originals.get(item) || item;
     const thumb = item.querySelector('img,video') || media;

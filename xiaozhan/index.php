@@ -25,8 +25,10 @@ $items = xiaozhanValidSidebar($settings['sidebar']) ? json_decode($settings['sid
 $menu = xiaozhanMenu($items, $this);
 $home = xiaozhanEscape($options->siteUrl);
 $friends = xiaozhanFriends();
-$friendsPage = $friends && $this->is('index') && $this->request->get('xz_friends') === '1';
-if ($friends) {
+$friendsIntro = trim($settings['friendsIntro']);
+$hasFriendsPage = $friends || $friendsIntro !== '';
+$friendsPage = $hasFriendsPage && $this->is('index') && $this->request->get('xz_friends') === '1';
+if ($hasFriendsPage) {
     $menu = '<a href="' . $home . '?xz_friends=1"' . ($friendsPage ? ' aria-current="page"' : '') . '>'
         . xiaozhanIcon('users-round') . '<span>友人帐</span></a>' . $menu;
 }
@@ -92,7 +94,11 @@ if ($friendsPage) {
 </aside>
 <section id="page" aria-label="博客内容">
     <?php if ($friendsPage): ?>
-    <header class="head"><h1>友人帐</h1><span class="count">共 <?= count($friends) ?> 位朋友</span></header>
+    <header class="head"><h1>友人帐</h1><?php if ($friends): ?><span class="count">共 <?= count($friends) ?> 位朋友</span><?php endif; ?></header>
+    <?php if ($friendsIntro !== ''): ?>
+    <div class="friends-intro"><?= xiaozhanFriendsIntro($friendsIntro) ?></div>
+    <?php endif; ?>
+    <?php if ($friends): ?>
     <ul class="friends">
         <?php foreach ($friends as $friend): ?>
         <li><a class="friend" href="<?= xiaozhanEscape($friend['url']) ?>" target="_blank" rel="noopener noreferrer">
@@ -108,6 +114,7 @@ if ($friendsPage) {
         </a></li>
         <?php endforeach; ?>
     </ul>
+    <?php endif; ?>
     <?php else: ?>
     <?php if ($stream && !$single && $this->is('index') && $this->getCurrentPage() === 1 && $settings['showCover']): ?>
     <div class="cover"><img src="<?= $cover ?>" data-fallback="<?= $assets ?>media/cover.svg" alt="博客封面"></div>
@@ -190,7 +197,17 @@ if ($friendsPage) {
 <script src="<?= $assets ?>interactions.js"></script>
 <script src="<?= $assets ?>gallery.js"></script>
 <?php endif; ?>
-<script src="<?= $assets ?>front.js" data-source="<?= xiaozhanEscape($settings['assetSource']) ?>"></script>
+<?php
+$cdnSettings = [];
+if (!$friendsPage && $settings['assetSource'] === 'cdn') {
+    foreach (['cdnCore', 'cdnLightbox', 'cdnVideo', 'cdnCss'] as $key) {
+        if ($settings[$key] !== '' && xiaozhanValidHttpUrl($settings[$key])) {
+            $cdnSettings[$key] = $settings[$key];
+        }
+    }
+}
+?>
+<script src="<?= $assets ?>front.js" data-source="<?= xiaozhanEscape($settings['assetSource']) ?>"<?php if ($cdnSettings): ?> data-cdn="<?= xiaozhanEscape(json_encode($cdnSettings, JSON_UNESCAPED_SLASHES)) ?>"<?php endif; ?>></script>
 <?php $this->footer(); ?>
 </body>
 </html>

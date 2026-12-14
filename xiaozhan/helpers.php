@@ -13,6 +13,33 @@ function xiaozhanEscape(?string $text): string
     return htmlspecialchars($text ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+function xiaozhanFriendsIntro(string $text): string
+{
+    // 使用 Typecho 的 Markdown 解析器，保留引用和代码语法，关闭正文编辑器的原始 HTML 模式。
+    $parser = new \Utils\HyperDown();
+    $parser->enableHtml(false);
+    $html = Common::stripTags($parser->makeHtml($text),
+        '<a href=""><img src="" alt=""><p><br><hr><strong><b><em><i><del><s><blockquote><ul><ol><li><code><pre>'
+        . '<h1><h2><h3><h4><h5><h6><table><thead><tbody><tr><td><th>');
+    return preg_replace_callback('~<(a|img)\b[^>]*>~i', static function ($match) {
+        $image = strtolower($match[1]) === 'img';
+        $attr = $image ? 'src' : 'href';
+        preg_match('~ ' . $attr . '=(["\'])(.*?)\1~is', $match[0], $parts);
+        $url = html_entity_decode($parts[2] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $allowed = preg_match('~^(?:https?://[^/]|/(?!/))~i', $url) || (!$image && preg_match('~^mailto:~i', $url));
+        if (!$allowed || preg_match('~[\s\\\\\x00-\x1f]~u', $url)) {
+            return $image ? '' : '<a>';
+        }
+        if ($image) {
+            preg_match('~ alt=(["\'])(.*?)\1~is', $match[0], $alt);
+            $label = html_entity_decode($alt[2] ?? '', ENT_QUOTES, 'UTF-8');
+            return '<img src="' . xiaozhanEscape($url) . '" alt="' . xiaozhanEscape($label)
+                . '" loading="lazy" referrerpolicy="no-referrer">';
+        }
+        return '<a href="' . xiaozhanEscape($url) . '" target="_blank" rel="nofollow noopener noreferrer">';
+    }, $html) ?? '';
+}
+
 function xiaozhanIcon(string $name, int $size = 18, string $class = 'menu-icon'): string
 {
     $shapes = xiaozhanIcons()[$name];

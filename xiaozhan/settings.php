@@ -44,15 +44,31 @@ function xiaozhanAddSettings(Form $form): void
     $form->addInput($friends->addRule('required', '暂无友链请填 []。')
         ->addRule('xiaozhanValidFriends', '请检查友人帐中的名称、网址、头像、简介和邮箱。'));
 
+    $intro = new Textarea('friendsIntro', null, '', '友链申请说明', '支持 Markdown。可以填写申请方式、交换要求或联系方式。');
+    $intro->input->setAttribute('rows', 6)->setAttribute('spellcheck', 'true');
+    $form->addInput($intro);
+
     foreach ([
         'mode' => ['默认外观', ['light' => '日间', 'dark' => '夜间', 'auto' => '跟随系统']],
-        'assetSource' => ['加速服务', ['local' => '本地', 'cdn' => 'jsDelivr CDN']],
+        'assetSource' => ['加速服务', ['local' => '本地', 'cdn' => 'CDN 加速 / 自定义']],
         'layout' => ['首页布局', ['stream' => '朋友圈式', 'list' => '紧凑列表']],
         'showCover' => ['朋友圈封面', ['1' => '开启', '0' => '关闭']],
     ] as $name => [$label, $choices]) {
         $item = new Radio($name, $choices, $defaults[$name], $label);
         $form->addInput($item->addRule('required', "请选择{$label}。")
             ->addRule('enum', "请选择{$label}。", array_keys($choices)));
+    }
+    $form->getInput('assetSource')->description('控制图片和视频预览脚本及样式的加载来源。选择 CDN 后可逐项自定义，留空使用 jsDelivr 默认地址。');
+    foreach ([
+        'cdnCore' => ['PhotoSwipe 核心库', 'https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/photoswipe.esm.min.js'],
+        'cdnLightbox' => ['PhotoSwipe 灯箱库', 'https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/photoswipe-lightbox.esm.min.js'],
+        'cdnVideo' => ['PhotoSwipe 视频插件', 'https://cdn.jsdelivr.net/npm/photoswipe-video-plugin@1.0.2/dist/photoswipe-video-plugin.esm.min.js'],
+        'cdnCss' => ['PhotoSwipe 样式表', 'https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/photoswipe.css'],
+    ] as $name => [$label, $defaultUrl]) {
+        $item = new Text($name, null, '', $label . '<br><code style="overflow-wrap:anywhere">'
+            . htmlspecialchars($defaultUrl, ENT_QUOTES, 'UTF-8') . '</code>');
+        $item->input->setAttribute('type', 'url')->setAttribute('placeholder', '留空使用 jsDelivr 默认地址');
+        $form->addInput($item->addRule('xiaozhanValidHttpUrl', '请填写完整的 http:// 或 https:// 地址，或留空使用默认地址。'));
     }
     $cover = new Text('cover', null, '', '封面图片 URL', '留空使用内置封面。');
     $form->addInput($cover->addRule('xiaozhanValidUrl', '请填写 http://、https:// 或 / 开头的地址。'));
@@ -100,7 +116,9 @@ function xiaozhanCopySettings(Form $form, bool $restore): void
     // 只补齐旧版配置和备份中尚未引入的字段。
     if (is_array($values)) {
         $defaults = xiaozhanDefaults();
-        $values += ['assetSource' => $defaults['assetSource'], 'friends' => $defaults['friends']];
+        $values += array_intersect_key($defaults, array_flip([
+            'assetSource', 'friends', 'friendsIntro', 'cdnCore', 'cdnLightbox', 'cdnVideo', 'cdnCss'
+        ]));
     }
     $error = $restore ? '备份缺失或无效，未更改当前配置。' : '当前配置无效，请先保存设置。';
     $fields = $form->getInputs();
@@ -162,6 +180,8 @@ function xiaozhanBackupPanel(Form $form): void
     $question = $saved === null ? '备份已保存的主题配置？' : '用已保存的主题配置覆盖上次备份？';
     $disabled = $exists ? '' : ' disabled';
     $assets = htmlspecialchars(rtrim(Options::alloc()->themeUrl, '/'), ENT_QUOTES, 'UTF-8');
+    $markdown = htmlspecialchars(Options::alloc()->adminStaticUrl('js', 'hyperdown.js', true), ENT_QUOTES, 'UTF-8');
+    $purify = htmlspecialchars(Options::alloc()->adminStaticUrl('js', 'purify.js', true), ENT_QUOTES, 'UTF-8');
     // 使用独立 POST，只提交操作名，避免把未保存的草稿写回设置或被回车误触发。
     $panel = new Layout('div', ['class' => 'typecho-option', 'id' => 'xiaozhan-backup']);
     $panel->html(<<<HTML
@@ -187,7 +207,10 @@ document.currentScript.previousElementSibling.addEventListener('click', function
     form.submit();
 });
 </script>
+<script defer src="{$markdown}"></script>
+<script defer src="{$purify}"></script>
 <script defer src="{$assets}/icons.js"></script>
+<script defer src="{$assets}/gallery.js"></script>
 <script defer src="{$assets}/settings.js"></script>
 <script defer src="{$assets}/admin.js"></script>
 HTML);

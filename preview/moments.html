@@ -145,7 +145,7 @@ function controls(){
  const active=state.page;
  menuLinks.clear();
  aboutLink=null;
- const friends=settings.friends.length?`<button data-nav="friends" ${active==='friends'?'aria-current="page"':''}>${ThemePreview.menuIcon({icon:'users-round'})}友人帐</button>`:'';
+ const friends=settings.friends.length||settings.friendsIntro.trim()?`<button data-nav="friends" ${active==='friends'?'aria-current="page"':''}>${ThemePreview.menuIcon({icon:'users-round'})}友人帐</button>`:'';
  const custom=friends+sidebarItems(settings.sidebar);
  aside.innerHTML=`<button data-appearance></button><div class="bio">${avatar}<strong>${esc(settings.author)}</strong><p>${esc(settings.bio)}</p></div>
  <nav aria-label="博客导航">${Object.entries(pages).map(([id,label])=>`<button data-nav="${id}" ${id===active&&!state.category?'aria-current="page"':''}>${icon(id)}${label}</button>`).join('')}<button data-search aria-haspopup="dialog" aria-controls="search">${icon('search')}搜索</button>
@@ -353,7 +353,9 @@ function friendsPage(){
    <span><strong>${esc(name)}</strong><small>${esc(description?.trim()||new URL(url).hostname)}</small></span>
    ${icon('go',16)}</a></li>`;
  });
- return `<header class="head"><h1>友人帐</h1><span class="count">共 ${links.length} 位朋友</span></header><ul class="friends">${links.join('')}</ul>`;
+ const count=links.length?`<span class="count">共 ${links.length} 位朋友</span>`:'';
+ const intro=settings.friendsIntro.trim()?`<div class="friends-intro">${ThemePreview.markdown(settings.friendsIntro)}</div>`:'';
+ return `<header class="head"><h1>友人帐</h1>${count}</header>${intro}`+(links.length?`<ul class="friends">${links.join('')}</ul>`:'');
 }
 function screenBody(){
  if(state.page==='home')return home();
@@ -374,7 +376,7 @@ function draw(){
  const coverImage=page.querySelector('.cover img');
  if(coverImage&&settings.cover)coverImage.addEventListener('error',()=>{coverImage.src=defaultCover},{once:true});
 }
-let lightbox=xiaozhanGallery(settings.assetSource);
+let lightbox=xiaozhanGallery(settings.assetSource,settings);
 function openGallery(button){
  const items=[...button.closest('article').querySelectorAll('[data-image],[data-video]')];
  const slides=items.map(el=>{
@@ -439,13 +441,15 @@ document.addEventListener('keydown',e=>{
  }
 });
 function applySettings(next){
- if(next.assetSource!==settings.assetSource)lightbox=xiaozhanGallery(next.assetSource);
+ if(next.assetSource!==settings.assetSource||Object.keys(xiaozhanGallery.defaults).some(key=>next[key]!==settings[key])){
+  lightbox=xiaozhanGallery(next.assetSource,next);
+ }
  settings=next;
  state.mode=next.layout;
  state.limit=next.pageSize;
  openGroups.clear();
  state.mobileMenu=false;
- if(state.page==='custom'||state.page==='friends'&&!settings.friends.length)resetHome();
+ if(state.page==='custom'||state.page==='friends'&&!settings.friends.length&&!settings.friendsIntro.trim())resetHome();
  articles=posts.map(summary);
  draw();
 }

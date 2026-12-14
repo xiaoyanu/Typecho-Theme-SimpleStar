@@ -4,6 +4,12 @@ const xiaozhanGallery = (() => {
   const base = script.src && new URL('vendor/', script.src);
   const npm = 'https://cdn.jsdelivr.net/npm/';
   const photoswipe = npm + 'photoswipe@5.4.4/dist/';
+  const defaults = Object.freeze({
+    cdnCore: photoswipe + 'photoswipe.esm.min.js',
+    cdnLightbox: photoswipe + 'photoswipe-lightbox.esm.min.js',
+    cdnVideo: npm + 'photoswipe-video-plugin@1.0.2/dist/photoswipe-video-plugin.esm.min.js',
+    cdnCss: photoswipe + 'photoswipe.css'
+  });
 
   function load(node) {
     return new Promise((resolve, reject) => {
@@ -17,22 +23,32 @@ const xiaozhanGallery = (() => {
     return Object.assign(document.createElement('link'), {rel: 'stylesheet', href});
   }
 
-  async function libraries(source) {
+  async function init(source, overrides) {
     if (source === 'cdn') {
-      const css = stylesheet(photoswipe + 'photoswipe.css');
+      function url(key) {
+        const value = typeof overrides?.[key] === 'string' ? overrides[key].trim() : '';
+        return /^https?:\/\//i.test(value) ? value : defaults[key];
+      }
+      const css = stylesheet(url('cdnCss'));
       let timeout;
       try {
-        // 视频插件在 npm 只提供 ESM，加载失败或超时时整组退回本地版本。
+        // 任一模块超时、加载失败或格式不兼容时，整组退回本地版本。
         const [core, lightbox, video] = await Promise.race([
           Promise.all([
-            import(photoswipe + 'photoswipe.esm.min.js'),
-            import(photoswipe + 'photoswipe-lightbox.esm.min.js'),
-            import(npm + 'photoswipe-video-plugin@1.0.2/dist/photoswipe-video-plugin.esm.min.js'),
+            import(url('cdnCore')),
+            import(url('cdnLightbox')),
+            import(url('cdnVideo')),
             load(css)
           ]),
           new Promise((_, reject) => { timeout = setTimeout(reject, 3500); })
         ]);
-        return [core.default, lightbox.default, video.default];
+        // PhotoSwipe Lightbox 通过 goTo 识别核心类，实际创建实例时已离开这里的错误处理。
+        if (typeof core.default?.prototype?.goTo !== 'function' ||
+            typeof lightbox.default?.prototype?.loadAndOpen !== 'function' ||
+            typeof video.default !== 'function') {
+          throw new Error('PhotoSwipe 模块格式不兼容');
+        }
+        return create(core.default, lightbox.default, video.default);
       } catch {
         css.remove();
       } finally {
@@ -47,11 +63,10 @@ const xiaozhanGallery = (() => {
         ...scripts.map(file => load(Object.assign(document.createElement('script'), {src: new URL(file, base)})))
       ]);
     }
-    return [window.PhotoSwipe, window.PhotoSwipeLightbox, window.PhotoSwipeVideo.default];
+    return create(window.PhotoSwipe, window.PhotoSwipeLightbox, window.PhotoSwipeVideo.default);
   }
 
-  async function init(source) {
-    const [PhotoSwipe, Lightbox, Video] = await libraries(source);
+  function create(PhotoSwipe, Lightbox, Video) {
     const lightbox = new Lightbox({
       pswpModule: PhotoSwipe, showHideAnimationType: 'zoom', bgOpacity: 0.68,
       thumbSelector: 'img,video', showAnimationDuration: 333, hideAnimationDuration: 333,
@@ -65,13 +80,13 @@ const xiaozhanGallery = (() => {
     return lightbox;
   }
 
-  return source => {
+  function gallery(source, overrides = {}) {
     let ready;
     return {
       get pswp() { return window.pswp; },
       async loadAndOpen(index, slides) {
         try {
-          ready ||= init(source);
+          ready ||= init(source, overrides);
           (await ready).loadAndOpen(index, slides);
         } catch {
           ready = null;
@@ -81,5 +96,7 @@ const xiaozhanGallery = (() => {
         }
       }
     };
-  };
+  }
+  gallery.defaults = defaults;
+  return gallery;
 })();

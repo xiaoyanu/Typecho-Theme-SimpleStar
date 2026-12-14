@@ -39,6 +39,35 @@ if (isset($argv[1])) {
             ['name' => '木子', 'url' => 'https://example.net/', 'email' => 'Guest@example.org'],
         ]);
     }
+    if ($mode === 'friends-intro') {
+        $options->friends = '[]';
+        $options->friendsIntro = <<<'MD'
+## 申请友链
+
+请先阅读[友链要求](https://example.org/rules)。
+
+> 联系时请注明 **站点名称**
+
+- 站名示例 `A&B`
+- [留言申请](/guestbook/?from=blog&tab=links)
+- [邮件申请](mailto:hello@example.org)
+
+![站点头像](/images/site.png)
+
+![无效地址](javascript:alert)
+
+<script>alert('xss')</script>
+
+[危险链接](javascript:alert(1))
+MD;
+    }
+    if ($mode === 'cdn' || $mode === 'local') {
+        $options->assetSource = $mode;
+        $options->cdnCore = 'https://fast.example.org/core.esm.js?v=4&min=1';
+        $options->cdnLightbox = null;
+        $options->cdnVideo = '';
+        $options->cdnCss = 'https://fast.example.org/gallery.css';
+    }
     $options->commentsRequireMail = false;
     $options->commentsRequireUrl = true;
     $options->commentsPostIntervalEnable = false;
@@ -101,6 +130,25 @@ check(strpos($friends, '小满 &amp; 林一') !== false && strpos($friends, '&lt
     && strpos($friends, 'https://example.org/?a=1&amp;b=2') !== false && strpos($friends, '/friends/a.png') !== false, 'Friend fields');
 check(strpos($friends, '<small>example.net</small>') > strpos($friends, '&lt;书房&gt;'), 'Friend order and host fallback');
 check(stripos($home . $friends, 'guest@example.org') === false, 'Friend addresses stay private');
+$intro = request('http://localhost/?xz_friends=1', null, 'friends-intro');
+check(strpos($intro, '?xz_friends=1') !== false, 'Show friends menu when only the application note is configured');
+check(strpos($intro, '<h1>友人帐</h1>') !== false && strpos($intro, '共 0 位朋友') === false, 'Friends page without links');
+check(strpos($intro, '<div class="friends-intro"><h2>申请友链</h2>') !== false
+    && strpos($intro, '<a href="https://example.org/rules" target="_blank" rel="nofollow noopener noreferrer">友链要求</a>') !== false,
+    'Render application note Markdown');
+check(strpos($intro, '<blockquote>') !== false && strpos($intro, '<strong>站点名称</strong>') !== false
+    && strpos($intro, '<code>A&amp;B</code>') !== false && strpos($intro, '<li>') !== false, 'Markdown blockquotes, lists and inline code');
+check(strpos($intro, 'href="/guestbook/?from=blog&amp;tab=links"') !== false
+    && strpos($intro, 'href="mailto:hello@example.org"') !== false, 'Guestbook and mail links');
+check(strpos($intro, '<img src="/images/site.png" alt="站点头像"') !== false, 'Render a Markdown image');
+check(strpos($intro, '<script>') === false && strpos($intro, 'href="javascript:') === false
+    && strpos($intro, 'src="javascript:') === false, 'Sanitize application note HTML and link schemes');
+$cdn = request('http://localhost/', null, 'cdn');
+check(preg_match('~data-source="cdn" data-cdn="([^"]+)"~', $cdn, $matches) === 1, 'Pass overrides to the gallery');
+check(json_decode(html_entity_decode($matches[1], ENT_QUOTES, 'UTF-8'), true) === [
+    'cdnCore' => 'https://fast.example.org/core.esm.js?v=4&min=1', 'cdnCss' => 'https://fast.example.org/gallery.css'
+], 'Only non-empty overrides, including query strings, are passed to the gallery');
+check(strpos(request('http://localhost/', null, 'local'), 'fast.example.org') === false, 'Local mode keeps inactive CDN URLs private');
 $url = feed()['posts'][1]['commentUrl'];
 $fields = ['author' => '访客甲', 'mail' => 'guest@example.org', 'text' => '第一条留言[捂脸]'];
 $visitor = feed('remember')['visitor'];

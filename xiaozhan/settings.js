@@ -12,13 +12,17 @@ const ThemePreview=(()=>{
    {name:'半杯拿铁',url:'https://example.org/latte',avatar:'https://example.org/avatars/coffee.svg',description:'周末去喝一杯咖啡。'},
    {name:'晚安电台',url:'https://example.org/radio',avatar:'https://example.org/avatars/radio.svg',description:'分享最近循环的歌。'}
   ],
-  mode:'light',assetSource:'local',layout:'stream',showCover:true,cover:'',pageSize:3,characters:100,images:9
+  friendsIntro:'## 友链申请\n\n欢迎交换友情链接，请先介绍一下你的网站。',
+  mode:'light',assetSource:'local',cdnCore:'',cdnLightbox:'',cdnVideo:'',cdnCss:'',layout:'stream',showCover:true,cover:'',pageSize:3,characters:100,images:9
  };
  function validUrl(value){
   if(typeof value!=='string'||!value||/[\s\\]/.test(value))return false;
   if(/^\/(?!\/)/.test(value))return true;
   try{return /^https?:\/\//i.test(value)&&!!new URL(value).hostname}
   catch{return false}
+ }
+ function validHttpUrl(value){
+  return /^https?:\/\/[^/]/i.test(value)&&validUrl(value);
  }
  function validateSidebar(items,parent='侧栏'){
   if(!Array.isArray(items))throw new Error(parent+'需要填写 JSON 数组。');
@@ -49,7 +53,7 @@ const ThemePreview=(()=>{
    const path='第 '+(index+1)+' 条友链';
    if(typeof item?.name!=='string'||!item.name.trim())throw new Error(path+'缺少名称。');
    if(item.email!==undefined&&item.email!==''&&!validEmail(item.email))throw new Error(path+'评论邮箱格式有误。');
-   if(!validUrl(item.url)||!/^https?:\/\/[^/]/i.test(item.url))throw new Error(path+'请填写完整的 http 或 https 网址。');
+   if(!validHttpUrl(item.url))throw new Error(path+'请填写完整的 http 或 https 网址。');
    if(item.avatar!==undefined&&item.avatar!==''&&!validUrl(item.avatar))throw new Error(path+'头像地址有误。');
    if(item.description!==undefined&&typeof item.description!=='string')throw new Error(path+'简介格式有误。');
   });
@@ -57,7 +61,9 @@ const ThemePreview=(()=>{
  }
  function read(){
   try{
-   const saved={...defaults,...JSON.parse(localStorage.getItem(key))};
+   const stored=JSON.parse(localStorage.getItem(key));
+   const saved=stored?{...defaults,friendsIntro:'',...stored}:{...defaults};
+   if(typeof saved.friendsIntro!=='string')saved.friendsIntro='';
    if(saved.assetSource!=='cdn')saved.assetSource='local';
    if(!validUrl(saved.cover))saved.cover='';
    if(!Number.isSafeInteger(saved.pageSize)||saved.pageSize<1)saved.pageSize=defaults.pageSize;
@@ -73,6 +79,46 @@ const ThemePreview=(()=>{
   const name=item.icon||(item.categories?'tags':item.children?'folder':item.url?'link':'file-text');
   return '<svg data-icon="'+name+'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+xiaozhanIcons[name]+'</svg>';
  }
- return {read,save,defaults,key,validUrl,validEmail,validateSidebar,validateFriends,menuIcon};
+ function markdown(value){
+  if(window.HyperDown&&window.DOMPurify){
+   const html=new HyperDown().makeHtml(value);
+   const fragment=DOMPurify.sanitize(html,{
+    ALLOWED_TAGS:'a img p br hr strong b em i del s blockquote ul ol li code pre h1 h2 h3 h4 h5 h6 table thead tbody tr td th'.split(' '),
+    ALLOWED_ATTR:['href','src','alt'],RETURN_DOM_FRAGMENT:true
+   });
+   for(const img of fragment.querySelectorAll('img')){
+    const src=img.getAttribute('src')||'';
+    if(!/^(?:https?:\/\/[^/]|\/(?!\/))/i.test(src)||/[\s\\]/.test(src))img.remove();
+    else{img.loading='lazy';img.referrerPolicy='no-referrer';}
+   }
+   for(const link of fragment.querySelectorAll('a[href]')){
+    const href=link.getAttribute('href');
+    if(!/^(?:https?:\/\/[^/]|\/(?!\/)|mailto:)/i.test(href)||/[\s\\]/.test(href))link.removeAttribute('href');
+    else{link.target='_blank';link.rel='noopener noreferrer';}
+   }
+   const container=document.createElement('div');
+   container.append(fragment);
+   return container.innerHTML;
+  }
+  // 独立 HTML 预览没有 Typecho 后台资源，只模拟常用的文字格式。
+  const escape=text=>text.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const inline=text=>escape(text).replace(/(!?)\[([^\]]*)\]\(((?:https?:\/\/|mailto:|\/(?!\/))[^\s)\\]+)\)|`([^`]+)`|\*\*(.+?)\*\*|\*(.+?)\*/gi,
+   (_,image,label,url,code,bold,em)=>{
+    if(image)return /^mailto:/i.test(url)?'':'<img src="'+url+'" alt="'+label+'" loading="lazy" referrerpolicy="no-referrer">';
+    if(url)return '<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+label+'</a>';
+    return code?'<code>'+code+'</code>':bold?'<strong>'+bold+'</strong>':'<em>'+em+'</em>';
+   });
+  return value.trim().split(/\n{2,}/).map(block=>{
+   const heading=block.match(/^(#{1,6})\s+(.+)$/);
+   if(heading)return '<h'+heading[1].length+'>'+inline(heading[2])+'</h'+heading[1].length+'>';
+   const lines=block.split('\n');
+   if(lines.every(line=>/^\s*>/.test(line)))return '<blockquote>'+lines.map(line=>inline(line.replace(/^\s*>\s?/,''))).join('<br>')+'</blockquote>';
+   for(const [tag,pattern] of [['ul',/^\s*[-*+]\s+/],['ol',/^\s*\d+\.\s+/]]){
+    if(lines.every(line=>pattern.test(line)))return '<'+tag+'>'+lines.map(line=>'<li>'+inline(line.replace(pattern,''))+'</li>').join('')+'</'+tag+'>';
+   }
+   return '<p>'+lines.map(inline).join('<br>')+'</p>';
+  }).join('');
+ }
+ return {read,save,defaults,key,validUrl,validHttpUrl,validEmail,validateSidebar,validateFriends,menuIcon,markdown};
 })();
 const avatar="<svg class=\"face\" viewBox=\"0 0 120 120\" aria-hidden=\"true\">\n<circle cx=\"60\" cy=\"60\" r=\"60\" fill=\"#edf0ee\"/><g stroke=\"#373938\" stroke-width=\"3.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<path d=\"M21 65C17 4 100 3 99 65\" stroke-width=\"8\" fill=\"none\"/><path d=\"M23 66Q19 12 85 28\" stroke=\"#9babae\" stroke-width=\"3\" fill=\"none\"/>\n<path fill=\"#ffcd81\" d=\"M26 62Q24 47 32 28 42 29 54 39q11-2 18 0 10-10 21-12 6 16 4 35 17 33-30 36-57 1-41-36Z\"/>\n<path d=\"M34 46l2-10 10 6m34 0 10-7 1 12\" fill=\"#e69476\" stroke=\"none\"/>\n<path d=\"M46 87Q36 76 49 73q10-2 15-15 5 14 13 14 15 1 11 15-1 6-22 7-16 0-20-7Z\" fill=\"#fff7e3\" stroke=\"none\"/>\n<path d=\"M60 42v6m8-6-1 6m-15-5 2 5\" stroke=\"#dd9158\"/>\n<path d=\"M47 64v4m33-4v4\" stroke-width=\"4.8\"/>\n<path d=\"M57 73q3 5 7 0 3 5 7 0m-9-4h4l-2 2z\" stroke-width=\"2.1\"/>\n<path fill=\"#58717a\" d=\"M24 56q11-2 10 8l-1 14q-1 8-11 5-9-3-8-14t10-13ZM96 55q-7-1-6 9l1 13q0 9 9 6 8-3 7-16-1-10-11-12Z\"/>\n<path d=\"M24 62q-3 7-1 14m75-14 1 13\" stroke=\"#bdcdd1\"/>\n<path d=\"M29 115q3-25 18-24 20 7 33-1 11 0 15 23\" fill=\"#82999f\"/>\n<path d=\"m43 93 18 12 18-12m-24 9-1 10m14-10 2 10\" fill=\"none\" stroke-width=\"2\"/>\n</g><g fill=\"#fff\"><path d=\"M14 23q0 8-6 8 6 0 6 8 0-8 6-8-6 0-6-8m90 7q0 9-6 9 6 0 6 8 0-8 6-8-6 0-6-9\"/></g></svg>";
