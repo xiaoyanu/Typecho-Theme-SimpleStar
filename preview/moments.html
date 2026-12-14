@@ -46,7 +46,7 @@ nav button[aria-current],nav button:hover{background:var(--hover);color:var(--br
 .topics{border-top:1px solid var(--line);margin:clamp(24px,3.7cqi,36px) 3px 0;padding-top:10px}
 .topics button{font-size:14px;padding-inline:13px;width:100%;min-height:39px}
 .topics .toggle-topics{justify-content:space-between;min-height:44px;font-size:var(--sub);color:var(--muted)}
-.toggle-topics[aria-expanded=true] svg{transform:rotate(180deg)}
+.toggle-topics[aria-expanded=true] svg{transform:rotate(90deg)}
 .topics button.active{font-weight:600;color:var(--brand);background:var(--hover)}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;flex-shrink:0;background:var(--blue)}
 .dot.daily{background:var(--green)}.dot.notes{background:var(--amber)}
@@ -335,7 +335,7 @@ function controls(){
  aside.innerHTML=`<button data-appearance></button><div class="bio">${avatar}<strong>阿屿的小栈</strong><p>写代码，也写生活。</p></div>
  <nav aria-label="博客导航">${Object.entries(pages).map(([id,label])=>`<button data-nav="${id}" ${id===active&&!state.category?'aria-current="page"':''}>${icon(id)}${label}</button>`).join('')}<button data-search aria-haspopup="dialog" aria-controls="search">${icon('search')}搜索</button></nav>
  <div class="topics">
-  <button class="toggle-topics" aria-expanded="${state.topicsOpen}" aria-controls="topic-list">内容分类${icon('down',16)}</button>
+  <button class="toggle-topics" aria-expanded="${state.topicsOpen}" aria-controls="topic-list">内容分类${icon('right',16)}</button>
   <div id="topic-list" ${state.topicsOpen?'':'hidden'}>${Object.keys(topics).map(cat=>`<button data-category="${cat}" class="${cat===state.category?'active':''}">${dot(cat)}${cat}</button>`).join('')}</div>
  </div>`;
  setAppearance();
