@@ -17,9 +17,9 @@ if (!defined('__TYPECHO_ROOT_DIR__')) {
 }
 
 /**
- * 为小栈主题提供文章和独立页面点赞，停用后保留数据。
+ * 为 SimpleStar 主题提供文章和独立页面点赞，停用后保留数据。
  *
- * @package 小栈点赞
+ * @package SimpleStar 点赞
  * @version 1.0.0
  * @since 1.3.0
  */

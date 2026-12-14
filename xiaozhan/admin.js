@@ -23,7 +23,7 @@ template.innerHTML=`
 <main>
 <form id="editor">
 <header><div class="line"><b>Typecho</b><i>/</i> 控制台 <i>/</i> 外观</div><span class="site">阿屿的小栈</span></header>
-<div class="mast"><h1>主题设置</h1><span>小栈 · 后台预览</span></div>
+<div class="mast"><h1>主题设置</h1><span>SimpleStar · 后台预览</span></div>
 <div class="settingsBar">
 <div class="tabs" role="group" aria-label="设置分区">
  <button type="button" aria-controls="site" aria-pressed="true">站点与侧栏</button>

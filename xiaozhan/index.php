@@ -2,7 +2,7 @@
 /**
  * 以时间线展示文章的简约个人博客。
  *
- * @package 小栈
+ * @package SimpleStar
  * @version 0.1.0
  */
 
