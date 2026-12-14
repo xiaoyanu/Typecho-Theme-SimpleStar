@@ -59,6 +59,13 @@ template.innerHTML=`
  </div>
 </fieldset>
 <section>
+ <h2>加速服务</h2>
+ <div class="options" role="group" aria-label="加速服务">
+  <label><input type="radio" name="assetSource" value="local" required>本地</label>
+  <label><input type="radio" name="assetSource" value="cdn">jsDelivr CDN</label>
+ </div>
+</section>
+<section>
  <div class="line"><h2><label for="showCover">朋友圈封面</label></h2><input class="toggle" type="checkbox" role="switch" id="showCover" name="showCover"></div>
  <div id="coverTools">
   <label class="text">封面图片 URL<input name="cover" inputmode="url" placeholder="https://example.com/cover.jpg" aria-describedby="coverError"></label>
@@ -205,7 +212,7 @@ function render(){
  }
 }
 function restore(){
- for(const name of ['mode','layout','author','bio','characters','images','pageSize','cover'])fields[name].value=saved[name];
+ for(const name of ['mode','assetSource','layout','author','bio','characters','images','pageSize','cover'])fields[name].value=saved[name];
  fields.showCover.checked=saved.showCover;
  fields.sidebar.value=live?nativeForm.elements.sidebar.value:JSON.stringify(saved.sidebar,null,2);
  updateMenu();
@@ -238,7 +245,7 @@ form.onsubmit=e=>{
  }
  const next={
   author:fields.author.value.trim(),bio:fields.bio.value.trim(),sidebar:menu,
-  mode:fields.mode.value,layout:fields.layout.value,showCover:fields.showCover.checked,
+  mode:fields.mode.value,assetSource:fields.assetSource.value,layout:fields.layout.value,showCover:fields.showCover.checked,
   cover:fields.cover.value.trim(),pageSize:fields.pageSize.valueAsNumber
  };
  if(next.cover&&!ThemePreview.validUrl(next.cover))next.cover=fields.cover.value=saved.cover;
@@ -292,8 +299,10 @@ function confirmOperation(action){
   try{
    if(restoring){
     ThemePreview.validateSidebar(snapshot.settings.sidebar);
-    if(storage)ThemePreview.save(snapshot.settings);
-    saved=snapshot.settings;
+    const next={assetSource:ThemePreview.defaults.assetSource,...snapshot.settings};
+    if(!['local','cdn'].includes(next.assetSource))throw new Error();
+    if(storage)ThemePreview.save(next);
+    saved=next;
     restore();
     showStatus('已恢复配置');
    }else{

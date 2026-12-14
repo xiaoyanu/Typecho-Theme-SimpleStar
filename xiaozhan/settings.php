@@ -41,6 +41,7 @@ function xiaozhanAddSettings(Form $form): void
 
     foreach ([
         'mode' => ['默认外观', ['light' => '日间', 'dark' => '夜间', 'auto' => '跟随系统']],
+        'assetSource' => ['加速服务', ['local' => '本地', 'cdn' => 'jsDelivr CDN']],
         'layout' => ['首页布局', ['stream' => '朋友圈式', 'list' => '紧凑列表']],
         'showCover' => ['朋友圈封面', ['1' => '开启', '0' => '关闭']],
     ] as $name => [$label, $choices]) {
@@ -91,6 +92,10 @@ function xiaozhanCopySettings(Form $form, bool $restore): void
     $backup = 'backup:' . $theme;
     $data = xiaozhanReadOption($restore ? $backup : $current);
     $values = $restore ? ($data['settings'] ?? null) : $data;
+    // 旧版配置与备份未记录加速服务，沿用原来的本地资源。
+    if (is_array($values) && !array_key_exists('assetSource', $values)) {
+        $values['assetSource'] = xiaozhanDefaults()['assetSource'];
+    }
     $error = $restore ? '备份缺失或无效，未更改当前配置。' : '当前配置无效，请先保存设置。';
     $fields = $form->getInputs();
     if (($restore && !is_int($data['time'] ?? null)) || !is_array($values)

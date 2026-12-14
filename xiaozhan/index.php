@@ -8,8 +8,10 @@
 
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 require_once __DIR__ . '/helpers.php';
+require_once __DIR__ . '/discussion.php';
 
 $options = $this->options;
+xiaozhanHandleComment($this);
 if ($this->is('index') && isset($_GET['xz_search'])) {
     $query = is_string($_GET['xz_search']) ? trim($_GET['xz_search']) : '';
     $this->response->throwJson(xiaozhanSearch(mb_substr($query, 0, 120), $options->time));
@@ -32,6 +34,19 @@ $nativeArchive = $options->frontPage !== 'recent' && $options->frontArchive;
 $archiveUrl = $nativeArchive ? xiaozhanEscape(\Typecho\Router::url('archive', [], $options->index)) : $home . '?xz_archive=1';
 $archive = $nativeArchive ? $this->is('front') : ($this->is('index') && !$single && $this->request->get('xz_archive') === '1');
 $stream = !$archive && $settings['layout'] === 'stream';
+$comments = xiaozhanComments($this);
+$likePlugin = isset($options->plugins['activated']['Xiaozhan'])
+    && class_exists(\TypechoPlugin\Xiaozhan\Plugin::class);
+$likes = $likePlugin ? \TypechoPlugin\Xiaozhan\Plugin::summaries($this->toArray('cid')) : [];
+$discussion = [
+    'visitor' => xiaozhanVisitor($this),
+    'threaded' => (bool) $options->commentsThreaded,
+    'newestFirst' => $options->commentsOrder === 'DESC',
+    'likeUrl' => $likes ? \TypechoPlugin\Xiaozhan\Plugin::actionUrl() : null,
+    'posts' => [],
+];
+// 页面含当前访客的资料和点赞状态，不能交给共享缓存。
+$this->response->setHeader('Cache-Control', 'private, no-cache');
 $heading = $archive ? '归档' : (xiaozhanEscape(html_entity_decode($single ? $this->title : ($this->getArchiveTitle() ?? '')))
     ?: ($stream ? '最近动态' : '最近更新'));
 ?>
@@ -41,7 +56,6 @@ $heading = $archive ? '归档' : (xiaozhanEscape(html_entity_decode($single ? $t
     <meta charset="<?= xiaozhanEscape($options->charset) ?>">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title><?= $heading ?> · <?= $site ?></title>
-    <link rel="stylesheet" href="<?= $assets ?>vendor/photoswipe.css">
     <link rel="stylesheet" href="<?= $assets ?>style.css">
     <?php $this->header(); ?>
 </head>
@@ -82,6 +96,11 @@ $heading = $archive ? '归档' : (xiaozhanEscape(html_entity_decode($single ? $t
         $permalink = xiaozhanEscape($this->permalink);
         $date = $this->date->format('Y-m-d');
         $category = $this->categories[0] ?? null;
+        $discussion['posts'][$cid] = [
+            'commentUrl' => $this->allow('comment') ? xiaozhanCommentUrl($this) : null,
+            'comments' => $comments[$cid] ?? [],
+            'likes' => $likes[$cid] ?? null,
+        ];
         ?>
         <article class="<?= $single ? 'detail' : ($stream ? 'post' : 'row') ?>" data-post="<?= $cid ?>" id="post-<?= $cid ?>" data-title="<?= $title ?>">
             <?php if ($single): ?>
@@ -91,22 +110,22 @@ $heading = $archive ? '归档' : (xiaozhanEscape(html_entity_decode($single ? $t
                 <div class="body">
                     <a href="<?= $permalink ?>" class="who"><?= $author ?></a>
                     <div class="post-content"><?php $this->content(false); ?></div>
-                    <div class="line"><div class="details">
-                        <a href="<?= $permalink ?>"><time datetime="<?= $date ?>"><?= $date ?></time></a>
-                        <?php if ($category): ?>
-                        <i class="sep"></i><a href="<?= xiaozhanEscape($category['permalink']) ?>"><?= xiaozhanEscape(html_entity_decode($category['name'])) ?></a>
-                        <?php endif; ?>
-                    </div></div>
-                </div>
             <?php else: ?>
                 <button class="textrow" data-row="<?= $cid ?>" aria-controls="row-<?= $cid ?>" aria-expanded="false">
                     <time><?= $date ?></time><span><?= $title ?></span><?= xiaozhanIcon('chevron-down', 16) ?>
                 </button>
                 <div class="row-body" id="row-<?= $cid ?>" hidden>
                     <div class="post-content"><?php $this->content(false); ?></div>
-                    <a class="back" href="<?= $permalink ?>">文章链接</a>
-                </div>
             <?php endif; ?>
+            <div data-area="<?= $cid ?>">
+                <div class="line"><div class="details">
+                    <a href="<?= $permalink ?>"><time datetime="<?= $date ?>"><?= $date ?></time></a>
+                    <?php if ($category): ?>
+                    <i class="sep"></i><a href="<?= xiaozhanEscape($category['permalink']) ?>"><?= xiaozhanEscape(html_entity_decode($category['name'])) ?></a>
+                    <?php endif; ?>
+                </div></div>
+            </div>
+            <?php if (!$single): ?></div><?php endif; ?>
         </article>
     <?php endwhile; ?>
     <?php if (!$single && $this->have() && $this->getTotalPage() > 1): ?>
@@ -137,10 +156,10 @@ $heading = $archive ? '归档' : (xiaozhanEscape(html_entity_decode($single ? $t
 </dialog>
 </div>
 </main>
-<script src="<?= $assets ?>vendor/photoswipe.umd.min.js"></script>
-<script src="<?= $assets ?>vendor/photoswipe-lightbox.umd.min.js"></script>
-<script src="<?= $assets ?>vendor/photoswipe-video-plugin.min.js"></script>
-<script src="<?= $assets ?>front.js"></script>
+<script type="application/json" id="discussion-data"><?= json_encode($discussion, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
+<script src="<?= $assets ?>interactions.js"></script>
+<script src="<?= $assets ?>gallery.js"></script>
+<script src="<?= $assets ?>front.js" data-source="<?= xiaozhanEscape($settings['assetSource']) ?>"></script>
 <?php $this->footer(); ?>
 </body>
 </html>

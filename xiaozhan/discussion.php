@@ -1,0 +1,125 @@
+<?php
+
+use Typecho\Config;
+use Typecho\Db;
+use Typecho\Request;
+use Typecho\Response;
+use Typecho\Widget\Exception as CommentException;
+use Typecho\Widget\Request as WidgetRequest;
+use Typecho\Widget\Response as WidgetResponse;
+use Widget\Archive;
+use Widget\Feedback;
+use Widget\Options;
+use Widget\Security;
+use Widget\User;
+
+if (!defined('__TYPECHO_ROOT_DIR__')) exit;
+
+function xiaozhanVisitor(Archive $archive): array
+{
+    $user = User::alloc();
+    $loggedIn = $user->hasLogin();
+    return [
+        'loggedIn' => $loggedIn,
+        'author' => $loggedIn ? (string) $user->screenName : (string) $archive->remember('author', true),
+        'mail' => $loggedIn ? '' : (string) $archive->remember('mail', true),
+        'url' => $loggedIn ? '' : (string) $archive->remember('url', true),
+    ];
+}
+
+function xiaozhanPublicComment(array $row, string $replyTo): array
+{
+    $url = $row['url'] ?? '';
+    return [
+        'coid' => (int) $row['coid'],
+        'author' => (string) $row['author'],
+        'url' => Options::alloc()->commentsShowUrl && preg_match('~^https?://~i', $url) && xiaozhanValidUrl($url) ? $url : '',
+        'text' => (string) $row['text'],
+        'parent' => (int) $row['parent'],
+        'replyTo' => $replyTo,
+    ];
+}
+
+// 仅查询当前页可见文章的公开评论，一次取回回复关系。
+function xiaozhanComments(Archive $archive): array
+{
+    $ids = [];
+    while ($archive->next()) {
+        if (!$archive->hidden) $ids[] = (int) $archive->cid;
+    }
+    if (!$ids) return [];
+
+    $db = Db::get();
+    $order = Options::alloc()->commentsOrder === 'DESC' ? Db::SORT_DESC : Db::SORT_ASC;
+    $rows = $db->fetchAll($db->select('cid', 'coid', 'author', 'url', 'text', 'parent')
+        ->from('table.comments')->where('cid IN ?', $ids)
+        ->where('status = ? AND type = ?', 'approved', 'comment')->order('coid', $order));
+    $authors = $comments = [];
+    foreach ($rows as $row) {
+        $authors[$row['cid']][$row['coid']] = $row['author'];
+    }
+    foreach ($rows as $row) {
+        $cid = $row['cid'];
+        $comments[$cid][] = xiaozhanPublicComment($row, $authors[$cid][$row['parent']] ?? '');
+    }
+    return $comments;
+}
+
+function xiaozhanCommentUrl(Archive $archive): string
+{
+    return Security::alloc()->getTokenUrl($archive->permalink . '?xz_comment=1');
+}
+
+function xiaozhanHandleComment(Archive $archive): void
+{
+    $request = $archive->request;
+    if (!$request->isPost() || $request->get('xz_comment') !== '1') return;
+
+    try {
+        // 列表页和详情页都可发起评论。以同源页面和该页的原生令牌校验来源。
+        $ref = $request->getReferer();
+        $origin = $request->getUrlPrefix();
+        if (!$archive->is('single') || !$origin || !$ref || strpos($ref, $origin . '/') !== 0
+            || !hash_equals(Security::alloc()->getToken($ref), $request->get('_', ''))) {
+            throw new CommentException('页面已失效，请刷新后重试。');
+        }
+        $text = trim($request->get('text', ''));
+        if ($text === '') throw new CommentException('请填写评论内容。');
+        $url = trim($request->get('url', ''));
+        if ($url !== '' && (!preg_match('~^https?://~i', $url) || !xiaozhanValidUrl($url))) {
+            throw new CommentException('请填写完整的网址，或留空。');
+        }
+        $parent = (int) $request->get('parent');
+        $replyTo = '';
+        if ($parent) {
+            $db = Db::get();
+            $target = $db->fetchRow($db->select('author')->from('table.comments')
+                ->where('coid = ? AND cid = ?', $parent, $archive->cid)
+                ->where('status = ? AND type = ?', 'approved', 'comment'));
+            if (!$target) throw new CommentException('回复的评论不存在。');
+            $replyTo = $target['author'];
+        }
+
+        // 只接管成功后的跳转。校验、频率限制、审核、插件和访客 Cookie 交给原生 Feedback。
+        $http = Request::getInstance();
+        $input = new WidgetRequest($http, new Config([
+            'type' => 'comment', 'permalink' => urldecode($archive->path), 'text' => $text, 'parent' => $parent,
+        ]));
+        $output = new class($http, Response::getInstance()) extends WidgetResponse {
+            public function redirect(string $location, bool $isPermanently = false)
+            {
+                // 下方统一返回 JSON。
+            }
+        };
+        $feedback = new Feedback($input, $output, ['checkReferer' => 'false']);
+        $feedback->action();
+        $waiting = $feedback->status !== 'approved';
+        $comment = $waiting ? null : xiaozhanPublicComment(
+            $feedback->toColumn(['coid', 'author', 'url', 'text', 'parent']), $replyTo
+        );
+        $result = ['ok' => true, 'waiting' => $waiting, 'comment' => $comment];
+    } catch (CommentException $error) {
+        $result = ['ok' => false, 'message' => $error->getMessage()];
+    }
+    $archive->response->throwJson($result);
+}

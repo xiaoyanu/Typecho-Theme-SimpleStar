@@ -4,7 +4,7 @@ const ThemePreview=(()=>{
  const defaults={
   author:'阿屿',bio:'写代码，也写生活。',
   sidebar:[{label:'关于',icon:'user-round',cid:2},{label:'内容分类',icon:'tags',categories:true}],
-  mode:'light',layout:'stream',showCover:true,cover:'',pageSize:3,characters:100,images:9
+  mode:'light',assetSource:'local',layout:'stream',showCover:true,cover:'',pageSize:3,characters:100,images:9
  };
  function validUrl(value){
   if(typeof value!=='string'||!value||/[\s\\]/.test(value))return false;
@@ -35,6 +35,7 @@ const ThemePreview=(()=>{
  function read(){
   try{
    const saved={...defaults,...JSON.parse(localStorage.getItem(key))};
+   if(saved.assetSource!=='cdn')saved.assetSource='local';
    if(!validUrl(saved.cover))saved.cover='';
    if(!Number.isSafeInteger(saved.pageSize)||saved.pageSize<1)saved.pageSize=defaults.pageSize;
    try{validateSidebar(saved.sidebar)}catch{saved.sidebar=defaults.sidebar}

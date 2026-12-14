@@ -144,16 +144,7 @@
     body.after(button);
   }
 
-  const lightbox = new PhotoSwipeLightbox({
-    pswpModule: PhotoSwipe, showHideAnimationType: 'zoom', bgOpacity: 0.68,
-    thumbSelector: 'img,video', showAnimationDuration: 333, hideAnimationDuration: 333,
-    closeTitle: '关闭', zoomTitle: '缩放', arrowPrevTitle: '上一项', arrowNextTitle: '下一项',
-    errorMsg: '无法加载图片'
-  });
-  new PhotoSwipeVideo.default(lightbox, {
-    videoAttributes: {controls: '', playsinline: '', muted: '', preload: 'metadata'}
-  });
-  lightbox.init();
+  const lightbox = xiaozhanGallery(document.currentScript.dataset.source);
   function slide(item) {
     const media = originals.get(item) || item;
     const thumb = item.querySelector('img,video') || media;

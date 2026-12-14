@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>阿屿的小栈 · 文章</title>
 <link rel="stylesheet" href="../xiaozhan/style.css">
-<link rel="stylesheet" href="../xiaozhan/vendor/photoswipe.css">
 </head>
 <body>
 <main id="sandbox">
@@ -19,9 +18,8 @@
 </main>
 <script src="../xiaozhan/icons.js"></script>
 <script src="../xiaozhan/settings.js"></script>
-<script src="../xiaozhan/vendor/photoswipe.umd.min.js"></script>
-<script src="../xiaozhan/vendor/photoswipe-lightbox.umd.min.js"></script>
-<script src="../xiaozhan/vendor/photoswipe-video-plugin.min.js"></script>
+<script src="../xiaozhan/interactions.js"></script>
+<script src="../xiaozhan/gallery.js"></script>
 <script>
 'use strict';
 
@@ -40,9 +38,7 @@ const paths={
   desktop:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-5 0h10"/>',
   phone:'<rect x="5.5" y="2" width="13" height="20" rx="2"/><path d="M11 18.5h2"/>',
   go:'<path d="m5 19 13-13M6 6h12v12"/>', prev:'<path d="M20 12H4m7-7-7 7 7 7"/>',
-  down:'<path d="m6 9 6 6 6-6"/>', right:'<path d="m9 6 6 6-6 6"/>',left:'<path d="m15 6-6 6 6 6"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',
-  heart:'<path d="M12 21C9.4 18.7 2 14.6 2 8.8 2 3.2 8.2 1.1 12 6.2c3.8-5.1 10-3 10 2.6 0 5.8-7.5 10-10 12.2Z"/>',
-  comment:'<path d="M21 11a9 8 0 0 1-9 8 12 12 0 0 1-3-.5L4 21l.8-5.2A9 8 0 1 1 21 11Z"/><path d="M8 11h.1m3.9 0h.1m3.9 0h.1"/>'
+  down:'<path d="m6 9 6 6 6-6"/>', right:'<path d="m9 6 6 6-6 6"/>',left:'<path d="m15 6-6 6 6 6"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>'
 };
 function icon(name,size=19,fill=false){
  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${fill?'currentColor':'none'}" stroke="currentColor" stroke-width="1.75" aria-hidden="true">${paths[name]}</svg>`;
@@ -87,7 +83,7 @@ const deskClip={src:'media/desk.webm',poster:'media/desk.webp',width:640,height:
 const posts=[
  {date:'12-12',when:'23 分钟前',cat:'随笔',title:'窗边的新工位',
   body:['把书桌挪到了窗边。\n冲杯咖啡的工夫，工位就被占了。',photos[0],photos[1],deskClip],
-  likes:['小满','林一','木子','阿哲'],comments:[['小满','看来新同事很喜欢这个工位。'],[null,'它已经替我敲了两行代码。','小满']]},
+  likes:['小满','林一'],anonymous:3,comments:[['小满','看来新同事很喜欢这个工位。[偷笑]'],[null,'它已经替我敲了两行代码。[捂脸]','小满']]},
  {date:'12-08',when:'12 月 8 日',cat:'技术',title:'给博客加上全文搜索之后',
   body:[`给博客加上全文搜索，是为了找两年前用过的一条命令。
 
@@ -96,7 +92,7 @@ const posts=[
 于是我翻出几篇旧文章，给自己出了三道题。第一道只记得半个标题，第二道要找一条带短横线的命令，第三道只知道正文里出现过一次的词。
 
 做到最后，最有用的改动其实很小。我在每条搜索结果下面多放了两行字，把关键词前后的句子一起摆出来。这样一眼就能认出自己要找的文章，有时连点进去都省了。`],
-  likes:['程远','小满'],comments:[]},
+  likes:[],anonymous:2,comments:[]},
  {date:'12-05',when:'12 月 5 日',cat:'随笔',title:'给自己的手账画了一套贴纸',
   body:['给手账画了十二张小贴纸。画到第五张，模特睡着了。',...sketches.slice(0,9),
         '最后三张留给夜里写博客的自己。',...sketches.slice(9)],
@@ -116,8 +112,8 @@ const posts=[
 ];
 const frame=document.querySelector('#frame'),page=document.querySelector('#page'),aside=document.querySelector('.sidebar'),tools=document.querySelector('#switches');
 const pages={home:'首页',archive:'归档'},topics={技术:'tech',随笔:'daily',笔记:'notes'};
-const state={page:'home',mode:settings.layout,phone:false,category:'',mobileMenu:false,custom:null,limit:settings.pageSize,menu:-1,composer:-1,to:''};
-const likes=new Set(),expanded=new Set(),draft={};
+const state={page:'home',mode:settings.layout,phone:false,category:'',mobileMenu:false,custom:null,limit:settings.pageSize};
+const expanded=new Set();
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dot=cat=>`<i class="dot ${topics[cat]}"></i>`;
 const category=cat=>`<button data-category="${cat}">${dot(cat)}<span>${cat}</span></button>`;
@@ -156,14 +152,26 @@ function controls(){
  ${custom?`<div id="sidebar-items" class="topics">${custom}</div>`:''}`;
  setAppearance();
 }
+const visitor={};
+const discussions=posts.map((p,i)=>({
+ commentUrl:String(i),likes:{count:p.likes.length+(p.anonymous||0),names:p.likes,liked:false},
+ comments:p.comments.map(([who,text,replyTo],n)=>({coid:n+1,author:who??settings.author,text,replyTo}))
+}));
+const mountInteractions=xiaozhanInteractions({
+ posts:discussions,visitor,threaded:true,likeUrl:'like',
+ async request(url,data){
+  if(url==='like'){
+   const id=Number(data.get('cid')),p=posts[id],liked=data.get('liked')==='1';
+   return {count:p.likes.length+(p.anonymous||0)+Number(liked),names:liked&&visitor.author?[...p.likes,visitor.author]:p.likes,liked};
+  }
+  const comments=discussions[Number(url)].comments;
+  const replyTo=comments.find(c=>c.coid===Number(data.get('parent')))?.author;
+  return {comment:{coid:comments.length+1,author:data.get('author'),url:data.get('url'),text:data.get('text').trim(),replyTo}};
+ }
+});
 function interactions(i){
- const p=posts[i],liked=likes.has(i),names=liked?[...p.likes,'我']:p.likes;
- const menu=state.menu===i?`<div class="action"><button data-like="${i}">${icon('heart',17,liked)}${liked?'取消':'赞'}</button><i></i><button data-reply="${i}">${icon('comment',17)}评论</button></div>`:'';
- const hearts=names.length?`<div class="likeNames">${icon('heart',16,liked)}<span>${names.join('、')}</span></div>`:'';
- const msgs=p.comments.length?`<div class="thread">${p.comments.map(([who,text,to],n)=>`<p><button data-reply="${i}" data-person="${n}" aria-label="回复${esc(who??settings.author)}">${esc(who??settings.author)}</button>${to?`<span class="reply">回复</span><b>${esc(to)}</b>`:''}<span class="says">${esc(text)}</span></p>`).join('')}</div>`:'';
- const comments=hearts||msgs?`<div class="reactions">${hearts}${msgs}</div>`:'';
- const editor=state.composer===i?`<form class="composer" data-form="${i}"><div class="respond"><input aria-label="评论内容" maxlength="240" autocomplete="off" placeholder="${state.to?'回复 '+esc(state.to):'写下评论…'}" value="${esc(draft[i]||'')}" required><button type="submit">发送</button></div><div class="under">仅在本次预览中显示<button type="button" data-dismiss>取消</button></div></form>`:'';
- return `<div class="line"><div class="details"><time datetime="2026-${p.date}">${p.when}</time><i class="sep"></i>${category(p.cat)}</div>${menu}<button class="ellipsis" data-menu="${i}" title="点赞或评论" aria-expanded="${state.menu===i}" aria-label="点赞或评论"><span></span></button></div>${comments}${editor}`;
+ const p=posts[i];
+ return `<div class="line"><div class="details"><time datetime="2026-${p.date}">${p.when}</time><i class="sep"></i>${category(p.cat)}</div></div>`;
 }
 
 const characters=new Intl.Segmenter('zh-CN',{granularity:'grapheme'});
@@ -240,7 +248,7 @@ function rowBody(i){
 function toggleRow(button){
  const i=Number(button.dataset.row);
  const el=document.getElementById(`row-${i}`),btn=el.previousElementSibling;
- if(el.hidden){unfolded.add(i);el.innerHTML=rowBody(i)}
+ if(el.hidden){unfolded.add(i);el.innerHTML=rowBody(i);mountInteractions(el)}
  else{unfolded.delete(i);el.replaceChildren();btn.focus({preventScroll:true})}
  el.hidden=!el.hidden;
  btn.setAttribute('aria-expanded',String(!el.hidden));
@@ -329,7 +337,7 @@ searchDialog.addEventListener('click',e=>{
  const outside=e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom;
  if(e.target.closest('[data-close-search]')||(e.target===searchDialog&&outside))searchDialog.close();
 });
-searchDialog.addEventListener('close',()=>{if(!searchDialog.open){shutMenu();hits.replaceChildren()}});
+searchDialog.addEventListener('close',()=>{if(!searchDialog.open){hits.replaceChildren()}});
 function screenBody(){
  if(state.page==='home')return home();
  const title=`<header class="head"><h1>${esc(state.custom?.label||pages[state.page])}</h1></header>`;
@@ -341,22 +349,13 @@ function screenBody(){
   return title+`<article class="detail">${content}<button data-nav="home" class="back">${icon('prev',16)}回到首页</button></article>`;
  }
 }
-function draw(){
+function draw(openFirst=false){
  controls();page.innerHTML=screenBody()+footer;
+ mountInteractions(page,openFirst);
  const coverImage=page.querySelector('.cover img');
  if(coverImage&&settings.cover)coverImage.addEventListener('error',()=>{coverImage.src=defaultCover},{once:true});
 }
-function refresh(i){
- frame.querySelectorAll(`[data-area="${i}"]`).forEach(area=>area.innerHTML=interactions(i));
-}
-const lightbox=new PhotoSwipeLightbox({
- pswpModule:PhotoSwipe,showHideAnimationType:'zoom',bgOpacity:0.68,
- thumbSelector:'[data-image],[data-video]',
- closeTitle:'关闭',zoomTitle:'缩放',arrowPrevTitle:'上一项',arrowNextTitle:'下一项',errorMsg:'无法加载图片',
- showAnimationDuration:333,hideAnimationDuration:333
-});
-new PhotoSwipeVideo.default(lightbox,{videoAttributes:{controls:'',playsinline:'',muted:'',preload:'metadata'}});
-lightbox.init();
+let lightbox=xiaozhanGallery(settings.assetSource);
 function openGallery(button){
  const items=[...button.closest('article').querySelectorAll('[data-image],[data-video]')];
  const slides=items.map(el=>{
@@ -368,26 +367,20 @@ function openGallery(button){
  });
  lightbox.loadAndOpen(items.indexOf(button),slides);
 }
-function shutMenu(){
- const id=state.menu;
- if(id!==-1){state.menu=-1;refresh(id)}
-}
 function resetHome(){
  Object.assign(state,{page:'home',category:'',custom:null,mobileMenu:false,limit:settings.pageSize});
 }
 document.addEventListener('click',e=>{
  const el=e.target.closest('button');
  if(lightbox.pswp)return;
- if(!el){shutMenu();return}
+ if(!el){return}
  const d=el.dataset;
  if(el.classList.contains('menu-toggle')){
-  shutMenu();
   state.mobileMenu=!state.mobileMenu;
   el.setAttribute('aria-expanded',String(state.mobileMenu));
   return;
  }
  if(el.classList.contains('toggle-topics')){
-  shutMenu();
   const id=el.getAttribute('aria-controls'),children=document.getElementById(id);
   const open=children.hidden;
   if(open)openGroups.add(id);else openGroups.delete(id);
@@ -403,35 +396,16 @@ document.addEventListener('click',e=>{
   setAppearance();return;
  }
  if('search'in d){
-  shutMenu();findPosts();searchDialog.showModal();searchInput.select();return;
+  findPosts();searchDialog.showModal();searchInput.select();return;
  }
  if('hit'in d){locatePost(Number(d.hit));return}
  if(searchDialog.contains(el))return;
- if('menu'in d){
-  const id=Number(d.menu),same=state.menu===id;
-  shutMenu();
-  if(!same){state.menu=id;refresh(id)}
-  page.querySelector(same?`[data-menu="${id}"]`:`[data-like="${id}"]`)?.focus({preventScroll:true});
-  return;
- }
- if('like'in d){
-  const id=Number(d.like);likes.has(id)?likes.delete(id):likes.add(id);
-  shutMenu();page.querySelector(`[data-menu="${id}"]`)?.focus({preventScroll:true});return;
- }
- if('reply'in d){
-  const i=Number(d.reply),old=state.composer;
-  shutMenu();state.composer=i;state.to='person'in d?(posts[i].comments[Number(d.person)][0]??settings.author):'';
-  refresh(old);refresh(i);page.querySelector('.composer input').focus();return;
- }
- shutMenu();
- if('dismiss'in d){const i=state.composer;state.composer=-1;refresh(i);return}
- if(el.type==='submit'&&el.form)return;
+ if(el.closest('[data-area]')&&!('category'in d))return;
  if('image'in d||'video'in d){openGallery(el);return}
  if('expand'in d){toggleFull(el);return}
  if('row'in d){toggleRow(el);return}
  if('more'in d){state.limit+=settings.pageSize;draw();return}
  if('device'in d){state.phone=d.device==='phone';controls();return}
- state.composer=-1;
  if('mode'in d){state.mode=d.mode;if(state.page!=='home')resetHome();else state.limit=settings.pageSize}
  else if('nav'in d){resetHome();state.page=d.nav}
  else if('link'in d){resetHome();state.page='custom';state.custom=menuLinks.get(d.link)}
@@ -439,26 +413,14 @@ document.addEventListener('click',e=>{
  else return;
  draw();window.scrollTo(0,0);
 });
-frame.addEventListener('input',e=>{
- const input=e.target;
- if(input.form)draft[Number(input.form.dataset.form)]=input.value;
-});
-frame.addEventListener('submit',e=>{
- e.preventDefault();
- const i=Number(e.target.dataset.form),value=e.target.querySelector('input').value.trim();
- if(!value)return;
- posts[i].comments.push(['我',value,state.to]);state.composer=-1;draft[i]='';state.to='';refresh(i);
-});
 document.addEventListener('keydown',e=>{
  if(lightbox.pswp)return;
  if(e.key==='Escape'&&searchDialog.open&&!e.isComposing){
   e.preventDefault();searchDialog.close();
- }else if(e.key==='Escape'){
-  if(state.menu>=0)shutMenu();
-  else if(state.composer>=0){const i=state.composer;state.composer=-1;refresh(i)}
  }
 });
 function applySettings(next){
+ if(next.assetSource!==settings.assetSource)lightbox=xiaozhanGallery(next.assetSource);
  settings=next;
  state.mode=next.layout;
  state.limit=next.pageSize;
@@ -471,7 +433,7 @@ function applySettings(next){
 window.addEventListener('storage',event=>{
  if(event.key===ThemePreview.key)applySettings(ThemePreview.read());
 });
-draw();
+draw(true);
 
 </script>
 </body>

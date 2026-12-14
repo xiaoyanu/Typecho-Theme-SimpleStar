@@ -8,6 +8,14 @@ if (!defined('__TYPECHO_ROOT_DIR__')) {
 
 require_once __DIR__ . '/icons.php';
 
+// 仅覆盖当前主题请求的访客资料规则，保留站点原有讨论设置。
+function themeInit($archive)
+{
+    $options = \Widget\Options::alloc();
+    $options->commentsRequireMail = true;
+    $options->commentsRequireUrl = false;
+}
+
 function xiaozhanDefaults(): array
 {
     return [
@@ -20,6 +28,7 @@ function xiaozhanDefaults(): array
 ]
 JSON,
         'mode' => 'light',
+        'assetSource' => 'local',
         'layout' => 'stream',
         'showCover' => '1',
         'cover' => '',

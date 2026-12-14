@@ -57,12 +57,14 @@ $settings = array_replace($defaults, [
     'cover' => null,
     'showCover' => '0',
     'mode' => 'dark',
+    'assetSource' => 'cdn',
     'pageSize' => '17',
     'sidebar' => '[{"label":"常读","icon":"book-open","children":[{"label":"笔记","url":"/notes/","icon":"pencil"}]}]',
 ]);
 switch ($argv[1]) {
     case 'save':
         check(xiaozhanReadOption($current) === $defaults, 'Activation defaults');
+        check($defaults['assetSource'] === 'local', 'Assets default to local');
         check(xiaozhanValidSidebar('[]') && xiaozhanValidSidebar('[{"label":"关于","cid":2}]'), 'Optional icons');
         foreach (['{}', '[{"label":"空","children":[]}]', '[{"label":"页面","url":"//example.com"}]',
             '[{"label":"页面","cid":0}]', '[{"label":"页面","cid":1,"url":"/"}]',
@@ -77,6 +79,8 @@ switch ($argv[1]) {
         check(xiaozhanReadOption($backup)['settings'] === $settings, 'Backup replaces saved values only');
         submitSettings(['pageSize' => '0'] + $settings);
         check(xiaozhanReadOption($current) === $settings, 'Invalid page size');
+        submitSettings(['assetSource' => 'invalid'] + $settings);
+        check(xiaozhanReadOption($current) === $settings, 'Invalid asset source');
         break;
     case 'inactive':
         check(xiaozhanReadOption($current) === null, 'Typecho removed the inactive settings');
@@ -90,6 +94,7 @@ switch ($argv[1]) {
         break;
     case 'verify':
         check(Options::alloc()->pageSize === '17', 'Native pagination option');
+        check(Options::alloc()->assetSource === 'cdn', 'Restored CDN setting');
         $form = Config::alloc()->config();
         check($form->getInput('bio')->value === '', 'Cleared bio stays empty');
         ob_start();
@@ -101,6 +106,12 @@ switch ($argv[1]) {
             ->where('name = ?', $backup));
         submitSettings(['xiaozhan_action' => 'restore']);
         check(xiaozhanReadOption($current) === $settings, 'Invalid snapshot leaves live values untouched');
+        $legacy = $settings;
+        unset($legacy['assetSource']);
+        $db->query($db->update('table.options')->rows(['value' => json_encode(['settings' => $legacy, 'time' => time()])])
+            ->where('name = ?', $backup));
+        submitSettings(['xiaozhan_action' => 'restore']);
+        check(xiaozhanReadOption($current) === $legacy + ['assetSource' => 'local'], 'Restore legacy local settings');
         echo "Typecho settings and backup tests passed.\n";
         break;
     default:
