@@ -73,6 +73,12 @@ function xiaozhanInteractions({posts, visitor, threaded, newestFirst, likeUrl, r
     menu.nextElementSibling.setAttribute('aria-expanded', 'false');
     menu = null;
   }
+  // 在评论和回复按钮打开新编辑器之前处理外部点击，保留当前点击目标的焦点。
+  document.addEventListener('click', event => {
+    if (!editor || editor.form.contains(event.target)) return;
+    if (event.target.closest('.ellipsis,.action') && editor.form.parentElement?.contains(event.target)) return;
+    editor.close(false);
+  }, true);
   document.addEventListener('click', event => {
     if (!event.target.closest('.action,.ellipsis')) closeMenu();
     if (!event.target.closest('.emoji-list,[data-emoji]')) editor?.hideEmoji();
@@ -88,7 +94,8 @@ function xiaozhanInteractions({posts, visitor, threaded, newestFirst, likeUrl, r
   });
 
   function compose(area, post, parent) {
-    editor?.form.remove();
+    editor?.close(false);
+    parent ??= post.draftParent;
     const form = node('form', 'composer');
     form.noValidate = true;
     form.method = 'post';
@@ -101,8 +108,8 @@ function xiaozhanInteractions({posts, visitor, threaded, newestFirst, likeUrl, r
         <input name="url" type="url" autocomplete="url" placeholder="网址（选填）" aria-label="访客网址（选填）" maxlength="255">
       </div>
       <div class="respond">
-        <button type="button" data-profile aria-label="访客资料" title="访客资料" aria-expanded="false">${icon('profile', 24)}</button>
-        <button type="button" data-emoji aria-label="表情" title="表情" aria-expanded="false">${icon('smile', 23)}</button>
+        <button type="button" data-profile aria-label="访客资料" title="访客资料" aria-expanded="false">${icon('profile', 19)}</button>
+        <button type="button" data-emoji aria-label="表情" title="表情" aria-expanded="false">${icon('smile', 18)}</button>
         <div class="emoji-list" hidden></div>
         <button type="submit">发送</button>
       </div>`;
@@ -203,13 +210,14 @@ function xiaozhanInteractions({posts, visitor, threaded, newestFirst, likeUrl, r
       showEmoji(false);
       insert(format(button.textContent));
     };
-    function close() {
+    function close(restoreFocus = true) {
+      post.draftParent = post.draft?.trim() ? parent : null;
       form.remove();
       editor = null;
-      area.querySelector('.ellipsis')?.focus({preventScroll:true});
+      if (restoreFocus) area.querySelector('.ellipsis')?.focus({preventScroll:true});
     }
     editor = {
-      form, hideEmoji: () => showEmoji(false),
+      form, close, hideEmoji: () => showEmoji(false),
       escape() {
         if (!picker.hidden) { showEmoji(false); smile.focus(); }
         else if (!info.hidden) { showInfo(false); text.focus(); }
@@ -247,6 +255,7 @@ function xiaozhanInteractions({posts, visitor, threaded, newestFirst, likeUrl, r
         }
         if (!visitor.loggedIn) for (const key of fields) visitor[key] = profile[key] = data.get(key);
         post.draft = '';
+        post.draftParent = null;
         if (form.isConnected) close();
         refresh(area, post);
         if (result.waiting) status.textContent = '评论已提交，等待审核';
@@ -358,11 +367,8 @@ function xiaozhanInteractions({posts, visitor, threaded, newestFirst, likeUrl, r
           comment.onclick = () => {
             closeMenu();
             if (post.sending) return;
-            if (area.contains(editor?.form || null)) {
-              editor.form.remove();
-              editor = null;
-              more.focus({preventScroll:true});
-            } else compose(area, post, null);
+            if (area.contains(editor?.form || null)) editor.close();
+            else compose(area, post, null);
           };
         }
       }
