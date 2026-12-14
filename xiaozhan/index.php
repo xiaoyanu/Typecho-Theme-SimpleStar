@@ -24,6 +24,12 @@ foreach ($settings as $key => $default) {
 $items = xiaozhanValidSidebar($settings['sidebar']) ? json_decode($settings['sidebar'], true) : [];
 $menu = xiaozhanMenu($items, $this);
 $home = xiaozhanEscape($options->siteUrl);
+$friends = xiaozhanFriends();
+$friendsPage = $friends && $this->is('index') && $this->request->get('xz_friends') === '1';
+if ($friends) {
+    $menu = '<a href="' . $home . '?xz_friends=1"' . ($friendsPage ? ' aria-current="page"' : '') . '>'
+        . xiaozhanIcon('users-round') . '<span>友人帐</span></a>' . $menu;
+}
 $assets = xiaozhanEscape(rtrim($options->themeUrl, '/') . '/');
 $avatar = '<img class="face" src="' . $assets . 'media/avatar.svg" alt="">';
 $author = xiaozhanEscape($settings['author']);
@@ -34,21 +40,25 @@ $nativeArchive = $options->frontPage !== 'recent' && $options->frontArchive;
 $archiveUrl = $nativeArchive ? xiaozhanEscape(\Typecho\Router::url('archive', [], $options->index)) : $home . '?xz_archive=1';
 $archive = $nativeArchive ? $this->is('front') : ($this->is('index') && !$single && $this->request->get('xz_archive') === '1');
 $stream = !$archive && $settings['layout'] === 'stream';
-$comments = xiaozhanComments($this);
-$likePlugin = isset($options->plugins['activated']['Xiaozhan'])
-    && class_exists(\TypechoPlugin\Xiaozhan\Plugin::class);
-$likes = $likePlugin ? \TypechoPlugin\Xiaozhan\Plugin::summaries($this->toArray('cid')) : [];
-$discussion = [
-    'visitor' => xiaozhanVisitor($this),
-    'threaded' => (bool) $options->commentsThreaded,
-    'newestFirst' => $options->commentsOrder === 'DESC',
-    'likeUrl' => $likes ? \TypechoPlugin\Xiaozhan\Plugin::actionUrl() : null,
-    'posts' => [],
-];
-// 页面含当前访客的资料和点赞状态，不能交给共享缓存。
-$this->response->setHeader('Cache-Control', 'private, no-cache');
-$heading = $archive ? '归档' : (xiaozhanEscape(html_entity_decode($single ? $this->title : ($this->getArchiveTitle() ?? '')))
-    ?: ($stream ? '最近动态' : '最近更新'));
+if ($friendsPage) {
+    $heading = '友人帐';
+} else {
+    $comments = xiaozhanComments($this);
+    $likePlugin = isset($options->plugins['activated']['Xiaozhan'])
+        && class_exists(\TypechoPlugin\Xiaozhan\Plugin::class);
+    $likes = $likePlugin ? \TypechoPlugin\Xiaozhan\Plugin::summaries($this->toArray('cid')) : [];
+    $discussion = [
+        'visitor' => xiaozhanVisitor($this),
+        'threaded' => (bool) $options->commentsThreaded,
+        'newestFirst' => $options->commentsOrder === 'DESC',
+        'likeUrl' => $likes ? \TypechoPlugin\Xiaozhan\Plugin::actionUrl() : null,
+        'posts' => [],
+    ];
+    // 页面含当前访客的资料和点赞状态，不能交给共享缓存。
+    $this->response->setHeader('Cache-Control', 'private, no-cache');
+    $heading = $archive ? '归档' : (xiaozhanEscape(html_entity_decode($single ? $this->title : ($this->getArchiveTitle() ?? '')))
+        ?: ($stream ? '最近动态' : '最近更新'));
+}
 ?>
 <!doctype html>
 <html lang="zh-CN" data-mode="<?= xiaozhanEscape($settings['mode']) ?>" data-appearance="<?= $settings['mode'] === 'dark' ? 'dark' : 'light' ?>">
@@ -68,7 +78,7 @@ $heading = $archive ? '归档' : (xiaozhanEscape(html_entity_decode($single ? $t
         <button data-appearance aria-label="切换明暗模式"><?= xiaozhanIcon('moon') ?></button>
         <div class="bio"><?= $avatar ?><strong><?= $author ?></strong><p><?= xiaozhanEscape($settings['bio']) ?></p></div>
         <nav aria-label="博客导航">
-            <a href="<?= $home ?>"<?= $this->is('index') && !$archive ? ' aria-current="page"' : '' ?>><?= xiaozhanIcon('house') ?>首页</a>
+            <a href="<?= $home ?>"<?= $this->is('index') && !$archive && !$friendsPage ? ' aria-current="page"' : '' ?>><?= xiaozhanIcon('house') ?>首页</a>
             <?php if ($nativeArchive || $options->frontPage === 'recent'): ?>
             <a href="<?= $archiveUrl ?>"<?= $archive ? ' aria-current="page"' : '' ?>><?= xiaozhanIcon('archive') ?>归档</a>
             <?php endif; ?>
@@ -81,6 +91,24 @@ $heading = $archive ? '归档' : (xiaozhanEscape(html_entity_decode($single ? $t
     </div>
 </aside>
 <section id="page" aria-label="博客内容">
+    <?php if ($friendsPage): ?>
+    <header class="head"><h1>友人帐</h1><span class="count">共 <?= count($friends) ?> 位朋友</span></header>
+    <ul class="friends">
+        <?php foreach ($friends as $friend): ?>
+        <li><a class="friend" href="<?= xiaozhanEscape($friend['url']) ?>" target="_blank" rel="noopener noreferrer">
+            <span class="friend-avatar" aria-hidden="true"><?= xiaozhanEscape(mb_substr(trim($friend['name']), 0, 1)) ?>
+                <?php if (!empty($friend['avatar'])): ?>
+                <img src="<?= xiaozhanEscape($friend['avatar']) ?>" loading="lazy" referrerpolicy="no-referrer" alt="">
+                <?php endif; ?>
+            </span>
+            <span><strong><?= xiaozhanEscape($friend['name']) ?></strong>
+                <small><?= xiaozhanEscape(trim($friend['description'] ?? '') ?: parse_url($friend['url'], PHP_URL_HOST)) ?></small>
+            </span>
+            <?= xiaozhanIcon('arrow-up-right', 16) ?>
+        </a></li>
+        <?php endforeach; ?>
+    </ul>
+    <?php else: ?>
     <?php if ($stream && !$single && $this->is('index') && $this->getCurrentPage() === 1 && $settings['showCover']): ?>
     <div class="cover"><img src="<?= $cover ?>" data-fallback="<?= $assets ?>media/cover.svg" alt="博客封面"></div>
     <?php endif; ?>
@@ -143,6 +171,7 @@ $heading = $archive ? '归档' : (xiaozhanEscape(html_entity_decode($single ? $t
         <?php endif; ?>
     </div>
     <?php endif; ?>
+    <?php endif; ?>
     <footer class="foot"><span>© <?= date('Y') ?> <?= $site ?></span><span>Powered by Typecho</span></footer>
 </section>
 </div>
@@ -156,9 +185,11 @@ $heading = $archive ? '归档' : (xiaozhanEscape(html_entity_decode($single ? $t
 </dialog>
 </div>
 </main>
+<?php if (!$friendsPage): ?>
 <script type="application/json" id="discussion-data"><?= json_encode($discussion, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
 <script src="<?= $assets ?>interactions.js"></script>
 <script src="<?= $assets ?>gallery.js"></script>
+<?php endif; ?>
 <script src="<?= $assets ?>front.js" data-source="<?= xiaozhanEscape($settings['assetSource']) ?>"></script>
 <?php $this->footer(); ?>
 </body>

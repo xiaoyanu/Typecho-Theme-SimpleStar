@@ -60,11 +60,24 @@ $settings = array_replace($defaults, [
     'assetSource' => 'cdn',
     'pageSize' => '17',
     'sidebar' => '[{"label":"常读","icon":"book-open","children":[{"label":"笔记","url":"/notes/","icon":"pencil"}]}]',
+    'friends' => '[{"name":"小满","url":"https://example.org/","avatar":"/images/avatar.png","description":"随笔","email":"xiaoman@example.org"},{"name":"阿栀","url":"http://example.com"}]',
 ]);
 switch ($argv[1]) {
     case 'save':
         check(xiaozhanReadOption($current) === $defaults, 'Activation defaults');
         check($defaults['assetSource'] === 'local', 'Assets default to local');
+        check($defaults['friends'] === '[]' && xiaozhanValidFriends('[]'), 'Friends default to empty');
+        check(xiaozhanValidFriends($settings['friends']), 'Friends with and without optional fields');
+        check(xiaozhanValidFriends('[{"name":"小满","url":"https://example.org","avatar":"","description":"","email":""}]'), 'Blank optional fields');
+        foreach (['{}', 'null', '[1]', '[{"name":"  ","url":"https://example.org"}]',
+            '[{"name":"无网址"}]', '[{"name":"相对地址","url":"/friends"}]',
+            '[{"name":"无主机","url":"https:///"}]', '[{"name":"协议","url":"javascript:alert(1)"}]',
+            '[{"name":"头像","url":"https://example.org","avatar":"//example.org/avatar.jpg"}]',
+            '[{"name":"邮箱","url":"https://example.org","email":"invalid"}]',
+            '[{"name":"邮箱","url":"https://example.org","email":null}]',
+            '[{"name":"简介","url":"https://example.org","description":[]}]'] as $invalid) {
+            check(!xiaozhanValidFriends($invalid), 'Invalid friend accepted: ' . $invalid);
+        }
         check(xiaozhanValidSidebar('[]') && xiaozhanValidSidebar('[{"label":"关于","cid":2}]'), 'Optional icons');
         foreach (['{}', '[{"label":"空","children":[]}]', '[{"label":"页面","url":"//example.com"}]',
             '[{"label":"页面","cid":0}]', '[{"label":"页面","cid":1,"url":"/"}]',
@@ -81,6 +94,10 @@ switch ($argv[1]) {
         check(xiaozhanReadOption($current) === $settings, 'Invalid page size');
         submitSettings(['assetSource' => 'invalid'] + $settings);
         check(xiaozhanReadOption($current) === $settings, 'Invalid asset source');
+        submitSettings(['friends' => '[{"name":"错误","url":"/"}]'] + $settings);
+        check(xiaozhanReadOption($current) === $settings, 'Invalid friends leave settings intact');
+        submitSettings(['friends' => str_replace('xiaoman@example.org', 'xiaoman@', $settings['friends'])] + $settings);
+        check(xiaozhanReadOption($current) === $settings, 'Invalid friend email leaves settings intact');
         break;
     case 'inactive':
         check(xiaozhanReadOption($current) === null, 'Typecho removed the inactive settings');
@@ -95,6 +112,8 @@ switch ($argv[1]) {
     case 'verify':
         check(Options::alloc()->pageSize === '17', 'Native pagination option');
         check(Options::alloc()->assetSource === 'cdn', 'Restored CDN setting');
+        check(Options::alloc()->friends === $settings['friends'], 'Restored ordered friends');
+        check(xiaozhanFriends() === json_decode($settings['friends'], true), 'Read restored friends with optional email');
         $form = Config::alloc()->config();
         check($form->getInput('bio')->value === '', 'Cleared bio stays empty');
         ob_start();
@@ -107,11 +126,15 @@ switch ($argv[1]) {
         submitSettings(['xiaozhan_action' => 'restore']);
         check(xiaozhanReadOption($current) === $settings, 'Invalid snapshot leaves live values untouched');
         $legacy = $settings;
-        unset($legacy['assetSource']);
+        unset($legacy['assetSource'], $legacy['friends']);
         $db->query($db->update('table.options')->rows(['value' => json_encode(['settings' => $legacy, 'time' => time()])])
             ->where('name = ?', $backup));
         submitSettings(['xiaozhan_action' => 'restore']);
-        check(xiaozhanReadOption($current) === $legacy + ['assetSource' => 'local'], 'Restore legacy local settings');
+        check(xiaozhanReadOption($current) === $legacy + ['assetSource' => 'local', 'friends' => '[]'], 'Restore legacy settings');
+        $db->query($db->update('table.options')->rows(['value' => json_encode($legacy)])
+            ->where('name = ?', $current));
+        submitSettings(['xiaozhan_action' => 'backup']);
+        check(xiaozhanReadOption($backup)['settings'] === $legacy + ['assetSource' => 'local', 'friends' => '[]'], 'Back up legacy settings');
         echo "Typecho settings and backup tests passed.\n";
         break;
     default:

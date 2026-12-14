@@ -27,6 +27,7 @@ function xiaozhanDefaults(): array
   {"label":"内容分类","icon":"tags","categories":true}
 ]
 JSON,
+        'friends' => '[]',
         'mode' => 'light',
         'assetSource' => 'local',
         'layout' => 'stream',
@@ -45,6 +46,44 @@ function xiaozhanValidUrl($url): bool
     }
     return preg_match('~^/(?!/)~', $url)
         || (preg_match('~^https?://~i', $url) && filter_var($url, FILTER_VALIDATE_URL));
+}
+
+function xiaozhanValidFriends($json): bool
+{
+    return xiaozhanParseFriends($json) !== null;
+}
+
+function xiaozhanFriends(): array
+{
+    static $friends;
+    return $friends ??= xiaozhanParseFriends(\Widget\Options::alloc()->friends ?? null) ?? [];
+}
+
+function xiaozhanParseFriends($json): ?array
+{
+    $friends = is_string($json) ? json_decode($json) : null;
+    if (!is_array($friends)) {
+        return null;
+    }
+    foreach ($friends as $i => $friend) {
+        if (!is_object($friend) || array_diff(array_keys((array) $friend), ['name', 'url', 'avatar', 'description', 'email'])
+            || !is_string($friend->name ?? null) || !preg_match('/\S/u', $friend->name)
+            || !xiaozhanValidUrl($friend->url ?? null) || $friend->url[0] === '/') {
+            return null;
+        }
+        if (property_exists($friend, 'avatar') && $friend->avatar !== '' && !xiaozhanValidUrl($friend->avatar)) {
+            return null;
+        }
+        if (property_exists($friend, 'description') && !is_string($friend->description)) {
+            return null;
+        }
+        if (property_exists($friend, 'email') && $friend->email !== ''
+            && (!is_string($friend->email) || !filter_var($friend->email, FILTER_VALIDATE_EMAIL))) {
+            return null;
+        }
+        $friends[$i] = (array) $friend;
+    }
+    return $friends;
 }
 
 function xiaozhanValidSidebar($json): bool

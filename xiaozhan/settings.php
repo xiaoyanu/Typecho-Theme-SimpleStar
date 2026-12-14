@@ -39,6 +39,11 @@ function xiaozhanAddSettings(Form $form): void
     $form->addInput($sidebar->addRule('required', '仅保留固定菜单请填 []。')
         ->addRule('xiaozhanValidSidebar', '请检查侧栏 JSON、菜单类型和 Lucide 图标名。'));
 
+    $friends = new Textarea('friends', null, $defaults['friends'], '友人帐',
+        '<code>[{"name":"小满","url":"https://example.org/"}]</code>，头像 avatar、简介 description 和评论匹配邮箱 email 选填。');
+    $form->addInput($friends->addRule('required', '暂无友链请填 []。')
+        ->addRule('xiaozhanValidFriends', '请检查友人帐中的名称、网址、头像、简介和邮箱。'));
+
     foreach ([
         'mode' => ['默认外观', ['light' => '日间', 'dark' => '夜间', 'auto' => '跟随系统']],
         'assetSource' => ['加速服务', ['local' => '本地', 'cdn' => 'jsDelivr CDN']],
@@ -92,9 +97,10 @@ function xiaozhanCopySettings(Form $form, bool $restore): void
     $backup = 'backup:' . $theme;
     $data = xiaozhanReadOption($restore ? $backup : $current);
     $values = $restore ? ($data['settings'] ?? null) : $data;
-    // 旧版配置与备份未记录加速服务，沿用原来的本地资源。
-    if (is_array($values) && !array_key_exists('assetSource', $values)) {
-        $values['assetSource'] = xiaozhanDefaults()['assetSource'];
+    // 只补齐旧版配置和备份中尚未引入的字段。
+    if (is_array($values)) {
+        $defaults = xiaozhanDefaults();
+        $values += ['assetSource' => $defaults['assetSource'], 'friends' => $defaults['friends']];
     }
     $error = $restore ? '备份缺失或无效，未更改当前配置。' : '当前配置无效，请先保存设置。';
     $fields = $form->getInputs();

@@ -55,6 +55,20 @@ section#page{--top:clamp(19px,3.1cqi,36px);padding:var(--top) var(--gap) 0;min-w
 .head,.line,.foot,.heading,.result,.part{justify-content:space-between}
 .head{min-height:54px;gap:6px;border-bottom:1px solid var(--line);padding-bottom:7px}
 .head h1{font-size:clamp(20px,2.9cqi,28px);line-height:1.45;letter-spacing:.022em;font-weight:700}
+.friends{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px clamp(12px,2.2cqi,24px);padding:20px 0 26px}
+.friend{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:clamp(10px,1.5cqi,16px);align-items:center;padding:14px 10px;border-radius:10px;color:var(--fg);text-decoration:none;height:100%}
+.friend:hover,.friend:focus-visible{background:var(--soft)}
+.friend-avatar{position:relative;display:grid;place-items:center;overflow:hidden;width:var(--ava);height:var(--ava);border-radius:50%;background:var(--hover);color:var(--link);font-weight:600;font-size:var(--name)}
+.friend-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--surface)}
+.friend strong,.friend small{display:block;overflow-wrap:anywhere;line-height:1.55}
+.friend strong{font-size:var(--size);font-weight:600}
+.friend small{color:var(--muted);font-size:clamp(13px,1.6cqi,14px);margin-top:3px;text-wrap:pretty}
+.friend svg{color:var(--muted);opacity:.65}
+.friend:hover svg{color:var(--link);opacity:1}
+@container screen (max-width:680px){
+ .friends{grid-template-columns:minmax(0,1fr);gap:2px;padding:10px 0 16px}
+ .friend{padding:12px 4px;gap:13px}
+}
 .post{display:grid;grid-template-columns:var(--ava) minmax(0,1fr);gap:clamp(12px,1.95cqi,17px);padding:var(--pad) 0;border-bottom:1px solid var(--line)}
 .pic{align-self:start;align-items:flex-start;overflow:hidden;border-radius:8px}
 .who{color:var(--link);font-size:var(--name);font-weight:650;line-height:1.35;letter-spacing:.03em;width:fit-content}
@@ -88,6 +102,8 @@ section#page{--top:clamp(19px,3.1cqi,36px);padding:var(--top) var(--gap) 0;min-w
 .thread p+p{margin-top:3px}
 .thread button,.thread b{display:inline;font-weight:550;color:var(--link)}
 .thread button:hover{text-decoration:underline;text-underline-offset:3px}
+.friend-tag{display:inline-block;vertical-align:1px;margin-left:5px;padding:0 4px;border-radius:4px;font-size:11px;line-height:1.45;color:#327454;background:#e3f0e8;white-space:nowrap}
+[data-appearance=dark] .friend-tag{color:#97d4ae;background:#273e34}
 .visitor-site{display:inline-block;padding-inline:3px;color:var(--muted);text-decoration:none;font-size:.9em}
 .visitor-site:hover{color:var(--link)}
 .thread .reply{margin:0 .38em;color:var(--muted);font-size:.95em}

@@ -27,6 +27,11 @@
   system.addEventListener('change', applyAppearance);
   applyAppearance();
 
+  for (const img of frame.querySelectorAll('.friend-avatar img')) {
+    if (img.complete && !img.naturalWidth) img.remove();
+    else img.addEventListener('error', () => img.remove(), {once: true});
+  }
+
   const cover = frame.querySelector('.cover img[data-fallback]');
   if (cover) {
     const fallback = () => { cover.src = cover.dataset.fallback; };
@@ -144,7 +149,7 @@
     body.after(button);
   }
 
-  const lightbox = xiaozhanGallery(document.currentScript.dataset.source);
+  const lightbox = typeof xiaozhanGallery === 'function' ? xiaozhanGallery(document.currentScript.dataset.source) : null;
   function slide(item) {
     const media = originals.get(item) || item;
     const thumb = item.querySelector('img,video') || media;
@@ -162,7 +167,7 @@
   }
   frame.addEventListener('click', event => {
     const area = event.target.closest('.post-summary,.post-content');
-    if (!area || event.target.closest('a') || event.ctrlKey || event.metaKey) return;
+    if (!lightbox || !area || event.target.closest('a') || event.ctrlKey || event.metaKey) return;
     const selector = area.matches('.post-summary') ? '[data-image],[data-video]' : mediaSelector;
     const clicked = event.target.closest(selector);
     if (!clicked) return;

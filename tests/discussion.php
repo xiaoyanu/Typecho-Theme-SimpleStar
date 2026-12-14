@@ -33,6 +33,12 @@ function check(bool $ok, string $message): void
 if (isset($argv[1])) {
     [$url, $fields, $mode] = json_decode($argv[1], true);
     $options = Options::alloc();
+    if ($mode === 'friends') {
+        $options->friends = json_encode([
+            ['name' => '小满 & 林一', 'url' => 'https://example.org/?a=1&b=2', 'avatar' => '/friends/a.png', 'description' => '<书房>'],
+            ['name' => '木子', 'url' => 'https://example.net/', 'email' => 'Guest@example.org'],
+        ]);
+    }
     $options->commentsRequireMail = false;
     $options->commentsRequireUrl = true;
     $options->commentsPostIntervalEnable = false;
@@ -85,6 +91,16 @@ function comment(string $url, array $fields, string $mode = ''): array
 }
 
 $db->query($db->update('table.contents')->rows(['created' => time() - 60]));
+check(strpos(request(), 'xz_friends') === false, 'Hide empty friends menu');
+$home = request('http://localhost/', null, 'friends');
+check(strpos($home, '?xz_friends=1') !== false && strpos($home, 'data-post=') !== false, 'Friends menu on home');
+$friends = request('http://localhost/?xz_friends=1', null, 'friends');
+check(strpos($friends, '<h1>友人帐</h1>') !== false && substr_count($friends, 'aria-current="page"') === 1, 'Friends page');
+check(strpos($friends, 'data-post=') === false && strpos($friends, 'discussion-data') === false, 'No feed on friends page');
+check(strpos($friends, '小满 &amp; 林一') !== false && strpos($friends, '&lt;书房&gt;') !== false
+    && strpos($friends, 'https://example.org/?a=1&amp;b=2') !== false && strpos($friends, '/friends/a.png') !== false, 'Friend fields');
+check(strpos($friends, '<small>example.net</small>') > strpos($friends, '&lt;书房&gt;'), 'Friend order and host fallback');
+check(stripos($home . $friends, 'guest@example.org') === false, 'Friend addresses stay private');
 $url = feed()['posts'][1]['commentUrl'];
 $fields = ['author' => '访客甲', 'mail' => 'guest@example.org', 'text' => '第一条留言[捂脸]'];
 $visitor = feed('remember')['visitor'];
@@ -94,9 +110,14 @@ foreach (['author' => '  ', 'mail' => '', 'text' => '   ', 'parent' => '9999', '
 }
 check(!comment($url, ['mail' => 'invalid'] + $fields)['ok'], 'Invalid email');
 check(!comment($url . 'broken', $fields)['ok'], 'Invalid token');
-$first = comment($url, $fields);
+$first = comment($url, $fields, 'friends');
 check($first['ok'] && !$first['waiting'] && $first['comment']['url'] === '', 'Optional URL');
 check(!isset($first['comment']['mail']), 'Email is private');
+check($first['comment']['isFriend'] && stripos(json_encode($first), $fields['mail']) === false, 'New comment matches email only');
+$friendFeed = feed('friends')['posts'][1]['comments'];
+check(array_column($friendFeed, 'isFriend') === [false, true], 'Historical comments match regardless of case');
+check(stripos(json_encode($friendFeed), $fields['mail']) === false, 'Comment list excludes emails');
+check(!feed()['posts'][1]['comments'][1]['isFriend'], 'Removing the friend removes the tag');
 $singleUrl = feed('', 'http://localhost/index.php/archives/1/')['posts'][1]['commentUrl'];
 $reply = comment($singleUrl, ['parent' => $first['comment']['coid'], 'url' => 'https://example.org/'] + $fields, 'single');
 check($reply['comment']['replyTo'] === $fields['author'] && $reply['comment']['url'] === 'https://example.org/', 'Reply');

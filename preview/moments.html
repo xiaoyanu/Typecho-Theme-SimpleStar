@@ -83,7 +83,7 @@ const deskClip={src:'media/desk.webm',poster:'media/desk.webp',width:640,height:
 const posts=[
  {date:'12-12',when:'23 分钟前',cat:'随笔',title:'窗边的新工位',
   body:['把书桌挪到了窗边。\n冲杯咖啡的工夫，工位就被占了。',photos[0],photos[1],deskClip],
-  likes:['小满','林一'],anonymous:3,comments:[['小满','看来新同事很喜欢这个工位。[偷笑]'],[null,'它已经替我敲了两行代码。[捂脸]','小满']]},
+  likes:['小满','林一'],anonymous:3,comments:[['小满','看来新同事很喜欢这个工位。[偷笑]',null,'xiaoman@example.org'],[null,'它已经替我敲了两行代码。[捂脸]','小满']]},
  {date:'12-08',when:'12 月 8 日',cat:'技术',title:'给博客加上全文搜索之后',
   body:[`给博客加上全文搜索，是为了找两年前用过的一条命令。
 
@@ -145,7 +145,8 @@ function controls(){
  const active=state.page;
  menuLinks.clear();
  aboutLink=null;
- const custom=sidebarItems(settings.sidebar);
+ const friends=settings.friends.length?`<button data-nav="friends" ${active==='friends'?'aria-current="page"':''}>${ThemePreview.menuIcon({icon:'users-round'})}友人帐</button>`:'';
+ const custom=friends+sidebarItems(settings.sidebar);
  aside.innerHTML=`<button data-appearance></button><div class="bio">${avatar}<strong>${esc(settings.author)}</strong><p>${esc(settings.bio)}</p></div>
  <nav aria-label="博客导航">${Object.entries(pages).map(([id,label])=>`<button data-nav="${id}" ${id===active&&!state.category?'aria-current="page"':''}>${icon(id)}${label}</button>`).join('')}<button data-search aria-haspopup="dialog" aria-controls="search">${icon('search')}搜索</button>
  ${custom?`<button class="menu-toggle" aria-expanded="${state.mobileMenu}" aria-controls="sidebar-items">${icon('list',17)}菜单</button>`:''}</nav>
@@ -153,9 +154,13 @@ function controls(){
  setAppearance();
 }
 const visitor={};
+// 静态样稿模拟服务端的邮箱匹配，正式主题只把匹配结果交给评论组件。
+function isFriend(mail){
+ return !!mail&&settings.friends.some(friend=>friend.email?.trim().toLowerCase()===mail.trim().toLowerCase());
+}
 const discussions=posts.map((p,i)=>({
  commentUrl:String(i),likes:{count:p.likes.length+(p.anonymous||0),names:p.likes,liked:false},
- comments:p.comments.map(([who,text,replyTo],n)=>({coid:n+1,author:who??settings.author,text,replyTo}))
+ comments:p.comments.map(([who,text,replyTo,mail],n)=>({coid:n+1,author:who??settings.author,text,replyTo,get isFriend(){return isFriend(mail)}}))
 }));
 const mountInteractions=xiaozhanInteractions({
  posts:discussions,visitor,threaded:true,likeUrl:'like',
@@ -166,7 +171,8 @@ const mountInteractions=xiaozhanInteractions({
   }
   const comments=discussions[Number(url)].comments;
   const replyTo=comments.find(c=>c.coid===Number(data.get('parent')))?.author;
-  return {comment:{coid:comments.length+1,author:data.get('author'),url:data.get('url'),text:data.get('text').trim(),replyTo}};
+  const mail=data.get('mail');
+  return {comment:{coid:comments.length+1,author:data.get('author'),url:data.get('url'),text:data.get('text').trim(),replyTo,get isFriend(){return isFriend(mail)}}};
  }
 });
 function interactions(i){
@@ -302,7 +308,7 @@ function findPosts(){
 function locatePost(i){
  searchDialog.close();
  state.mobileMenu=false;
- if(state.page==='custom')resetHome();
+ if(state.page==='custom'||state.page==='friends')resetHome();
  if(state.category!==posts[i].cat)state.category='';
  if(state.page==='home'){
   const position=homeIds().indexOf(i)+1;
@@ -338,8 +344,20 @@ searchDialog.addEventListener('click',e=>{
  if(e.target.closest('[data-close-search]')||(e.target===searchDialog&&outside))searchDialog.close();
 });
 searchDialog.addEventListener('close',()=>{if(!searchDialog.open){hits.replaceChildren()}});
+function friendsPage(){
+ const avatars=new Map(ThemePreview.defaults.friends.map((f,i)=>[f.avatar,sketches[[2,8,5,1,0,3][i]][0]]));
+ const links=settings.friends.map(({name,url,avatar,description})=>{
+  const image=avatar?`<img src="${esc(avatars.get(avatar)||avatar)}" loading="lazy" referrerpolicy="no-referrer" alt="">`:'';
+  return `<li><a class="friend" href="${esc(url)}" target="_blank" rel="noopener noreferrer">
+   <span class="friend-avatar" aria-hidden="true">${esc(Array.from(name.trim())[0])}${image}</span>
+   <span><strong>${esc(name)}</strong><small>${esc(description?.trim()||new URL(url).hostname)}</small></span>
+   ${icon('go',16)}</a></li>`;
+ });
+ return `<header class="head"><h1>友人帐</h1><span class="count">共 ${links.length} 位朋友</span></header><ul class="friends">${links.join('')}</ul>`;
+}
 function screenBody(){
  if(state.page==='home')return home();
+ if(state.page==='friends')return friendsPage();
  const title=`<header class="head"><h1>${esc(state.custom?.label||pages[state.page])}</h1></header>`;
  if(state.page==='archive')return title+'<div class="part">2026 年</div>'+posts.map((_,i)=>row(i,true)).join('');
  if(state.page==='custom'){
@@ -351,6 +369,7 @@ function screenBody(){
 }
 function draw(){
  controls();page.innerHTML=screenBody()+footer;
+ for(const img of page.querySelectorAll('.friend-avatar img'))img.addEventListener('error',()=>img.remove(),{once:true});
  mountInteractions(page);
  const coverImage=page.querySelector('.cover img');
  if(coverImage&&settings.cover)coverImage.addEventListener('error',()=>{coverImage.src=defaultCover},{once:true});
@@ -426,7 +445,7 @@ function applySettings(next){
  state.limit=next.pageSize;
  openGroups.clear();
  state.mobileMenu=false;
- if(state.page==='custom')resetHome();
+ if(state.page==='custom'||state.page==='friends'&&!settings.friends.length)resetHome();
  articles=posts.map(summary);
  draw();
 }

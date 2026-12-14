@@ -29,6 +29,7 @@ template.innerHTML=`
 <div class="tabs" role="group" aria-label="设置分区">
  <button type="button" aria-controls="site" aria-pressed="true">站点与侧栏</button>
  <button type="button" aria-controls="display" aria-pressed="false">外观与文章</button>
+ <button type="button" aria-controls="friends" aria-pressed="false">友人帐</button>
  <button type="button" aria-controls="backup" aria-pressed="false">主题备份</button>
 </div>
 <div id="site">
@@ -45,7 +46,7 @@ template.innerHTML=`
  <p id="iconHelp"><code>icon</code> 选填。到 <a href="https://lucide.dev/icons/" target="_blank" rel="noopener noreferrer">Lucide 图标库 ↗</a> 查名称，如 <code>book-open</code>、<code>camera</code>。省略时按菜单类型匹配。</p>
  <details><summary>如何配置侧栏菜单？</summary>
   <p>每项用 label 设置名称，再选一种类型。cid 填 Typecho 独立页面的数字 ID，url 填网址或以 / 开头的站内路径。children 填子菜单数组，可再嵌套分组。categories 设为 true 时自动列出文章分类。</p>
-  <p>分组和子项都可设置图标。填写 [] 只保留固定菜单。</p>
+  <p>分组和子项都可设置图标。填写 [] 可清空自定义菜单。</p>
  </details>
 </section>
 </div>
@@ -88,6 +89,31 @@ template.innerHTML=`
  </div>
 </section>
 </div>
+<div id="friends" hidden>
+ <div class="line"><h2>友情链接 <span id="friendCount"></span></h2><button type="button" id="addFriend">${ThemePreview.menuIcon({icon:'plus'})}添加友链</button></div>
+ <p id="noFriends">暂无友链，侧栏已隐藏友人帐。</p>
+ <div id="friendList"></div>
+ <template id="friendTemplate">
+  <div class="friend">
+   <div class="friendRow">
+    <button type="button" data-edit aria-expanded="false" title="编辑">
+     <span class="initial" aria-hidden="true"></span><span class="friendInfo"><b></b><small></small></span>${ThemePreview.menuIcon({icon:'pencil'})}
+    </button>
+    <button type="button" data-up title="上移">${ThemePreview.menuIcon({icon:'chevron-up'})}</button>
+    <button type="button" data-down title="下移">${ThemePreview.menuIcon({icon:'chevron-down'})}</button>
+    <button type="button" data-remove title="删除">${ThemePreview.menuIcon({icon:'trash-2'})}</button>
+   </div>
+   <div class="friendFields" hidden>
+    <label class="text">站点名称<input data-key="name" required></label>
+    <label class="text">站点网址<input data-key="url" type="url" placeholder="https://example.com" required></label>
+    <label class="text">评论邮箱（选填）<input data-key="email" type="email" autocomplete="off" placeholder="匹配后显示「好友」标签"></label>
+    <label class="text">头像 URL（选填）<input data-key="avatar" inputmode="url" placeholder="https://example.com/avatar.png"></label>
+    <label class="text">简介（选填）<input data-key="description"></label>
+    <button type="button" data-done>完成</button>
+   </div>
+  </div>
+ </template>
+</div>
 <div id="backup" hidden>
  <h2>主题配置</h2>
  <p id="backupTime" role="status">暂无备份</p>
@@ -95,15 +121,15 @@ template.innerHTML=`
   <button type="button" id="makeBackup">备份配置</button>
   <button type="button" id="loadBackup" disabled>恢复配置</button>
  </div>
- <dialog id="confirmAction"><strong id="question"></strong><div class="tools"><button type="button" id="cancel">取消</button><button type="button" id="confirm">确认</button></div></dialog>
 </div>
+<dialog id="confirmAction"><strong id="question"></strong><div class="tools"><button type="button" id="cancel">取消</button><button type="button" id="confirm">确认</button></div></dialog>
 </div>
 <aside>
  <div class="line"><h2>实时预览</h2></div>
  <div id="example">
   <div class="rail">
    <div id="miniAvatar"></div><strong id="miniAuthor"></strong><small id="miniBio"></small>
-   <nav aria-label="侧栏示意"><div>首页</div><div>归档</div><div>搜索</div><section id="mockNav"></section></nav>
+   <nav aria-label="侧栏示意"><div>首页</div><div>归档</div><div>搜索</div><div id="miniFriends" hidden>友人帐</div><section id="mockNav"></section></nav>
   </div>
   <div class="feed">
    <svg class="sky" viewBox="0 0 200 80" aria-label="封面占位图"><circle cx="145" cy="19" r="10" fill="var(--sun)"/><path d="M0 60L53 19L106 56L148 32L200 57V80H0Z" fill="currentColor" opacity=".65"/><path d="M0 63L30 52L64 65L102 39L160 65L200 45V80H0Z" fill="currentColor"/></svg>
@@ -122,17 +148,21 @@ const form=container.querySelector('#editor'),fields=form.elements;
 function fromTypecho(){
  const values=Object.fromEntries(new FormData(nativeForm));
  try{values.sidebar=JSON.parse(values.sidebar)}catch{values.sidebar=[]}
+ values.friends=ThemePreview.validateFriends(JSON.parse(values.friends||'[]'));
  values.showCover=values.showCover==='1';
  for(const k of ['pageSize','characters','images'])values[k]=Number(values[k]);
  return values;
 }
 const $=id=>container.querySelector('#'+id);
-let saved=live?fromTypecho():ThemePreview.read(),menu=saved.sidebar;
+let saved;
+try{saved=live?fromTypecho():ThemePreview.read()}
+catch{mount?.remove();return}
+let menu=saved.sidebar;
 const system=matchMedia('(prefers-color-scheme: dark)');
 const tabs=form.querySelectorAll('.tabs button');
 $('miniAvatar').innerHTML=avatar;
 form.querySelectorAll('.rail nav>div').forEach((node,i)=>{
- node.insertAdjacentHTML('afterbegin',ThemePreview.menuIcon({icon:['house','archive','search'][i]}));
+ node.insertAdjacentHTML('afterbegin',ThemePreview.menuIcon({icon:['house','archive','search','users-round'][i]}));
 });
 function switchPanel(id){
  for(const tab of tabs){
@@ -140,6 +170,7 @@ function switchPanel(id){
   $(tab.getAttribute('aria-controls')).hidden=!active;
   tab.setAttribute('aria-pressed',String(active));
  }
+ render();
 }
 for(const tab of tabs)tab.onclick=()=>switchPanel(tab.getAttribute('aria-controls'));
 function showStatus(message,error=false){
@@ -179,6 +210,86 @@ function updateMenu(){
   setError('sidebar',error instanceof SyntaxError?'JSON 格式有误，请检查双引号、逗号和括号。':error.message);
  }
 }
+const friendList=$('friendList');
+function editFriend(row,open){
+ row.querySelector('.friendFields').hidden=!open;
+ row.querySelector('[data-edit]').setAttribute('aria-expanded',String(open));
+ row.querySelector(open?'input':'[data-edit]').focus();
+}
+function addFriend(friend={}){
+ const row=$('friendTemplate').content.firstElementChild.cloneNode(true);
+ for(const field of row.querySelectorAll('input'))field.value=friend[field.dataset.key]||'';
+ row.querySelector('[data-edit]').onclick=()=>editFriend(row,row.querySelector('.friendFields').hidden);
+ row.querySelector('[data-done]').onclick=()=>{
+  const invalid=row.querySelector(':invalid');
+  if(invalid)invalid.reportValidity();
+  else editFriend(row,false);
+ };
+ row.querySelector('[data-up]').onclick=()=>{
+  row.previousElementSibling.before(row);
+  friendsChanged();
+  row.querySelector('[data-edit]').focus();
+ };
+ row.querySelector('[data-down]').onclick=()=>{
+  row.nextElementSibling.after(row);
+  friendsChanged();
+  row.querySelector('[data-edit]').focus();
+ };
+ row.querySelector('[data-remove]').onclick=()=>{
+  $('question').textContent='删除「'+row.querySelector('b').textContent+'」？';
+  $('confirm').textContent='删除';
+  $('confirm').onclick=()=>{
+   $('confirmAction').close();
+   const next=row.nextElementSibling||row.previousElementSibling;
+   row.remove();
+   friendsChanged();
+   (next?.querySelector('[data-edit]')||$('addFriend')).focus();
+  };
+  $('confirmAction').showModal();
+ };
+ friendList.append(row);
+ return row;
+}
+function friendsChanged(){
+ render();
+ showStatus('有未保存的修改');
+}
+$('addFriend').onclick=()=>{
+ const row=addFriend();
+ friendsChanged();
+ editFriend(row,true);
+};
+function friendValues(row){
+ return Object.fromEntries([...row.querySelectorAll('input')].map(field=>[field.dataset.key,field.value.trim()]));
+}
+function renderFriends(){
+ const rows=friendList.children;
+ $('noFriends').hidden=rows.length>0;
+ $('friendCount').textContent=rows.length;
+ $('miniTitle').textContent='友人帐';
+ $('pageCount').textContent=rows.length?'共 '+rows.length+' 位朋友':'暂无友链';
+ for(const row of rows){
+  const {name,url,email,avatar,description}=friendValues(row);
+  row.querySelector('[data-key=email]').setCustomValidity(!email||ThemePreview.validEmail(email)?'':'请填写有效的评论邮箱。');
+  row.querySelector('[data-key=name]').setCustomValidity(name?'':'请填写站点名称。');
+  row.querySelector('[data-key=url]').setCustomValidity(/^https?:\/\/[^/]/i.test(url)&&ThemePreview.validUrl(url)?'':'请填写以 https:// 或 http:// 开头的站点网址。');
+  row.querySelector('[data-key=avatar]').setCustomValidity(!avatar||ThemePreview.validUrl(avatar)?'':'请填写以 https://、http:// 或 / 开头的头像地址。');
+  const title=name||'新友链';
+  const initial=row.querySelector('.initial');
+  initial.textContent=Array.from(name)[0]||'·';
+  row.querySelector('b').textContent=title;
+  row.querySelector('small').textContent=url.replace(/^https?:\/\//i,'');
+  row.querySelector('[data-up]').disabled=!row.previousElementSibling;
+  row.querySelector('[data-down]').disabled=!row.nextElementSibling;
+  for(const button of row.querySelectorAll('.friendRow button'))button.setAttribute('aria-label',button.title+title);
+  const item=document.createElement('div');
+  item.className='friendSample';
+  const summary=row.querySelector('.friendInfo').cloneNode(true);
+  if(description)summary.querySelector('small').textContent=description;
+  item.append(initial.cloneNode(true),summary);
+  $('sample').append(item);
+ }
+}
 function render(){
  const stream=fields.layout.value==='stream',cover=fields.cover.value.trim();
  $('coverTools').hidden=!fields.showCover.checked;
@@ -193,14 +304,18 @@ function render(){
  const author=fields.author.value.trim()||'博主';
  $('miniAuthor').textContent=author;
  $('miniBio').textContent=fields.bio.value.trim();
- form.querySelector('.sky').style.display=fields.cover.disabled?'none':'block';
+ const friendsOpen=!$('friends').hidden;
+ $('miniFriends').hidden=!friendList.childElementCount;
+ $('example').classList.toggle('friendsOpen',friendsOpen);
+ form.querySelector('.sky').style.display=friendsOpen||fields.cover.disabled?'none':'block';
+ $('sample').replaceChildren();
+ if(friendsOpen)return renderFriends();
  $('miniTitle').textContent=stream?'最近动态':'最近更新';
  const count=fields.pageSize.valueAsNumber;
  const pageSize=Number.isSafeInteger(count)&&count>0?count:saved.pageSize;
  $('pageCount').textContent='每页 '+pageSize+' 篇';
  const lines=Math.min(4,Math.max(1,Math.ceil(fields.characters.valueAsNumber/35)||1));
  const pictures=Math.min(9,Math.max(0,fields.images.valueAsNumber||0));
- $('sample').replaceChildren();
  for(let i=0;i<Math.min(pageSize,stream?3:6);i++){
   const post=document.createElement('div');
   post.className=stream?'samplePost':'samplePost compact';
@@ -215,6 +330,8 @@ function restore(){
  for(const name of ['mode','assetSource','layout','author','bio','characters','images','pageSize','cover'])fields[name].value=saved[name];
  fields.showCover.checked=saved.showCover;
  fields.sidebar.value=live?nativeForm.elements.sidebar.value:JSON.stringify(saved.sidebar,null,2);
+ friendList.replaceChildren();
+ for(const friend of saved.friends||[])addFriend(friend);
  updateMenu();
  render();
 }
@@ -226,7 +343,7 @@ form.addEventListener('input',e=>{
 system.addEventListener('change',render);
 $('addGroup').onclick=()=>{
  if(!fields.sidebar.reportValidity())return;
- const group={label:'更多',icon:'folder',children:[{label:'友链',icon:'link',cid:3},{label:'项目',icon:'folder-git-2',url:'/projects/'}]};
+ const group={label:'更多',icon:'folder',children:[{label:'阅读',icon:'book-open',cid:3},{label:'项目',icon:'folder-git-2',url:'/projects/'}]};
  fields.sidebar.value=JSON.stringify([...menu,group],null,2);
  fields.sidebar.dispatchEvent(new Event('input',{bubbles:true}));
  fields.sidebar.scrollTop=fields.sidebar.scrollHeight;
@@ -238,16 +355,24 @@ form.onsubmit=e=>{
  e.preventDefault();
  const invalid=form.querySelector(':invalid');
  if(invalid){
-  switchPanel(invalid.closest('#site')?'site':'display');
+  const row=invalid.closest('.friend');
+  switchPanel(row?'friends':invalid.closest('#site')?'site':'display');
+  if(row)editFriend(row,true);
   invalid.reportValidity();
   showStatus('请检查填写的内容',true);
   return;
  }
  const next={
+  friends:Array.from(friendList.children,friendValues),
   author:fields.author.value.trim(),bio:fields.bio.value.trim(),sidebar:menu,
   mode:fields.mode.value,assetSource:fields.assetSource.value,layout:fields.layout.value,showCover:fields.showCover.checked,
   cover:fields.cover.value.trim(),pageSize:fields.pageSize.valueAsNumber
  };
+ try{ThemePreview.validateFriends(next.friends)}catch(error){
+  switchPanel('friends');
+  showStatus(error.message,true);
+  return;
+ }
  if(next.cover&&!ThemePreview.validUrl(next.cover))next.cover=fields.cover.value=saved.cover;
  for(const name of ['characters','images']){
   const field=fields[name];
@@ -255,7 +380,7 @@ form.onsubmit=e=>{
   next[name]=field.valueAsNumber;
  }
  if(live){
-  const payload={...next,showCover:next.showCover?'1':'0',sidebar:fields.sidebar.value};
+  const payload={...next,showCover:next.showCover?'1':'0',sidebar:fields.sidebar.value,friends:JSON.stringify(next.friends)};
   for(const [name,value] of Object.entries(payload))nativeForm.elements[name].value=value;
   nativeForm.submit();
   return;
@@ -299,7 +424,8 @@ function confirmOperation(action){
   try{
    if(restoring){
     ThemePreview.validateSidebar(snapshot.settings.sidebar);
-    const next={assetSource:ThemePreview.defaults.assetSource,...snapshot.settings};
+    const next={assetSource:ThemePreview.defaults.assetSource,friends:[],...snapshot.settings};
+    ThemePreview.validateFriends(next.friends);
     if(!['local','cdn'].includes(next.assetSource))throw new Error();
     if(storage)ThemePreview.save(next);
     saved=next;

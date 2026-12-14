@@ -27,12 +27,29 @@ function xiaozhanVisitor(Archive $archive): array
     ];
 }
 
+// 只在服务端按邮箱匹配，公开评论不包含邮箱或邮箱摘要。
+function xiaozhanIsFriend(string $mail): bool
+{
+    static $addresses;
+    $mail = strtolower(trim($mail));
+    if ($mail === '') return false;
+    if ($addresses === null) {
+        $addresses = [];
+        foreach (xiaozhanFriends() as $friend) {
+            $address = strtolower(trim($friend['email'] ?? ''));
+            if ($address !== '') $addresses[$address] = true;
+        }
+    }
+    return isset($addresses[$mail]);
+}
+
 function xiaozhanPublicComment(array $row, string $replyTo): array
 {
     $url = $row['url'] ?? '';
     return [
         'coid' => (int) $row['coid'],
         'author' => (string) $row['author'],
+        'isFriend' => xiaozhanIsFriend($row['mail'] ?? ''),
         'url' => Options::alloc()->commentsShowUrl && preg_match('~^https?://~i', $url) && xiaozhanValidUrl($url) ? $url : '',
         'text' => (string) $row['text'],
         'parent' => (int) $row['parent'],
@@ -51,7 +68,7 @@ function xiaozhanComments(Archive $archive): array
 
     $db = Db::get();
     $order = Options::alloc()->commentsOrder === 'DESC' ? Db::SORT_DESC : Db::SORT_ASC;
-    $rows = $db->fetchAll($db->select('cid', 'coid', 'author', 'url', 'text', 'parent')
+    $rows = $db->fetchAll($db->select('cid', 'coid', 'author', 'mail', 'url', 'text', 'parent')
         ->from('table.comments')->where('cid IN ?', $ids)
         ->where('status = ? AND type = ?', 'approved', 'comment')->order('coid', $order));
     $authors = $comments = [];
@@ -115,7 +132,7 @@ function xiaozhanHandleComment(Archive $archive): void
         $feedback->action();
         $waiting = $feedback->status !== 'approved';
         $comment = $waiting ? null : xiaozhanPublicComment(
-            $feedback->toColumn(['coid', 'author', 'url', 'text', 'parent']), $replyTo
+            $feedback->toColumn(['coid', 'author', 'mail', 'url', 'text', 'parent']), $replyTo
         );
         $result = ['ok' => true, 'waiting' => $waiting, 'comment' => $comment];
     } catch (CommentException $error) {

@@ -321,6 +321,7 @@ function xiaozhanInteractions({posts, visitor, threaded, newestFirst, likeUrl, r
         name.onclick = () => { if (!post.sending) compose(area, post, comment); };
       }
       row.append(name);
+      if (comment.isFriend) row.append(node('span', 'friend-tag', '好友'));
       if (/^https?:\/\//i.test(comment.url)) {
         const link = node('a', 'visitor-site', '↗');
         link.href = comment.url;
