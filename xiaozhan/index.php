@@ -1,0 +1,146 @@
+<?php
+/**
+ * 以时间线展示文章的简约个人博客。
+ *
+ * @package 小栈
+ * @version 0.1.0
+ */
+
+if (!defined('__TYPECHO_ROOT_DIR__')) exit;
+require_once __DIR__ . '/helpers.php';
+
+$options = $this->options;
+if ($this->is('index') && isset($_GET['xz_search'])) {
+    $query = is_string($_GET['xz_search']) ? trim($_GET['xz_search']) : '';
+    $this->response->throwJson(xiaozhanSearch(mb_substr($query, 0, 120), $options->time));
+}
+
+$settings = xiaozhanDefaults();
+foreach ($settings as $key => $default) {
+    $settings[$key] = $key === 'bio' ? (string) $options->bio : ($options->{$key} ?? $default);
+}
+$items = xiaozhanValidSidebar($settings['sidebar']) ? json_decode($settings['sidebar'], true) : [];
+$menu = xiaozhanMenu($items, $this);
+$home = xiaozhanEscape($options->siteUrl);
+$assets = xiaozhanEscape(rtrim($options->themeUrl, '/') . '/');
+$avatar = '<img class="face" src="' . $assets . 'media/avatar.svg" alt="">';
+$author = xiaozhanEscape($settings['author']);
+$site = xiaozhanEscape(html_entity_decode($options->title));
+$cover = xiaozhanValidUrl($settings['cover']) ? xiaozhanEscape($settings['cover']) : $assets . 'media/cover.svg';
+$single = $this->is('single');
+$nativeArchive = $options->frontPage !== 'recent' && $options->frontArchive;
+$archiveUrl = $nativeArchive ? xiaozhanEscape(\Typecho\Router::url('archive', [], $options->index)) : $home . '?xz_archive=1';
+$archive = $nativeArchive ? $this->is('front') : ($this->is('index') && !$single && $this->request->get('xz_archive') === '1');
+$stream = !$archive && $settings['layout'] === 'stream';
+$heading = $archive ? '归档' : (xiaozhanEscape(html_entity_decode($single ? $this->title : ($this->getArchiveTitle() ?? '')))
+    ?: ($stream ? '最近动态' : '最近更新'));
+?>
+<!doctype html>
+<html lang="zh-CN" data-mode="<?= xiaozhanEscape($settings['mode']) ?>" data-appearance="<?= $settings['mode'] === 'dark' ? 'dark' : 'light' ?>">
+<head>
+    <meta charset="<?= xiaozhanEscape($options->charset) ?>">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title><?= $heading ?> · <?= $site ?></title>
+    <link rel="stylesheet" href="<?= $assets ?>vendor/photoswipe.css">
+    <link rel="stylesheet" href="<?= $assets ?>style.css">
+    <?php $this->header(); ?>
+</head>
+<body>
+<main id="sandbox">
+<div id="frame" data-home="<?= $home ?>" data-characters="<?= (int) $settings['characters'] ?>" data-images="<?= (int) $settings['images'] ?>">
+<div id="layout">
+<aside>
+    <div class="sidebar">
+        <button data-appearance aria-label="切换明暗模式"><?= xiaozhanIcon('moon') ?></button>
+        <div class="bio"><?= $avatar ?><strong><?= $author ?></strong><p><?= xiaozhanEscape($settings['bio']) ?></p></div>
+        <nav aria-label="博客导航">
+            <a href="<?= $home ?>"<?= $this->is('index') && !$archive ? ' aria-current="page"' : '' ?>><?= xiaozhanIcon('house') ?>首页</a>
+            <?php if ($nativeArchive || $options->frontPage === 'recent'): ?>
+            <a href="<?= $archiveUrl ?>"<?= $archive ? ' aria-current="page"' : '' ?>><?= xiaozhanIcon('archive') ?>归档</a>
+            <?php endif; ?>
+            <button data-search aria-haspopup="dialog" aria-controls="search"><?= xiaozhanIcon('search') ?>搜索</button>
+            <?php if ($menu): ?>
+            <button class="menu-toggle" aria-expanded="false" aria-controls="sidebar-items"><?= xiaozhanIcon('menu') ?>菜单</button>
+            <?php endif; ?>
+        </nav>
+        <?php if ($menu): ?><div class="topics" id="sidebar-items"><?= $menu ?></div><?php endif; ?>
+    </div>
+</aside>
+<section id="page" aria-label="博客内容">
+    <?php if ($stream && !$single && $this->is('index') && $this->getCurrentPage() === 1 && $settings['showCover']): ?>
+    <div class="cover"><img src="<?= $cover ?>" data-fallback="<?= $assets ?>media/cover.svg" alt="博客封面"></div>
+    <?php endif; ?>
+    <header class="head">
+        <h1><?= $heading ?></h1>
+        <?php if (!$single && $this->have()): ?><span class="count">共 <?= $this->getTotal() ?> 篇文章</span><?php endif; ?>
+    </header>
+    <?php if (!$this->have()): ?><p class="empty">暂无文章</p><?php endif; ?>
+    <?php while ($this->next()): ?>
+        <?php
+        $cid = (int) $this->cid;
+        $title = xiaozhanEscape(html_entity_decode($this->title));
+        $permalink = xiaozhanEscape($this->permalink);
+        $date = $this->date->format('Y-m-d');
+        $category = $this->categories[0] ?? null;
+        ?>
+        <article class="<?= $single ? 'detail' : ($stream ? 'post' : 'row') ?>" data-post="<?= $cid ?>" id="post-<?= $cid ?>" data-title="<?= $title ?>">
+            <?php if ($single): ?>
+                <div class="post-content"><?php $this->content(false); ?></div>
+            <?php elseif ($stream): ?>
+                <a href="<?= $permalink ?>" class="pic" aria-label="<?= $title ?>"><?= $avatar ?></a>
+                <div class="body">
+                    <a href="<?= $permalink ?>" class="who"><?= $author ?></a>
+                    <div class="post-content"><?php $this->content(false); ?></div>
+                    <div class="line"><div class="details">
+                        <a href="<?= $permalink ?>"><time datetime="<?= $date ?>"><?= $date ?></time></a>
+                        <?php if ($category): ?>
+                        <i class="sep"></i><a href="<?= xiaozhanEscape($category['permalink']) ?>"><?= xiaozhanEscape(html_entity_decode($category['name'])) ?></a>
+                        <?php endif; ?>
+                    </div></div>
+                </div>
+            <?php else: ?>
+                <button class="textrow" data-row="<?= $cid ?>" aria-controls="row-<?= $cid ?>" aria-expanded="false">
+                    <time><?= $date ?></time><span><?= $title ?></span><?= xiaozhanIcon('chevron-down', 16) ?>
+                </button>
+                <div class="row-body" id="row-<?= $cid ?>" hidden>
+                    <div class="post-content"><?php $this->content(false); ?></div>
+                    <a class="back" href="<?= $permalink ?>">文章链接</a>
+                </div>
+            <?php endif; ?>
+        </article>
+    <?php endwhile; ?>
+    <?php if (!$single && $this->have() && $this->getTotalPage() > 1): ?>
+    <div class="older">
+        <?php if ($archive && !$nativeArchive): ?>
+            <?php foreach ([-1 => '上一页', 1 => '下一页'] as $offset => $word):
+                $number = $this->getCurrentPage() + $offset;
+                if ($number < 1 || $number > $this->getTotalPage()) continue;
+                $url = \Typecho\Router::url('index_page', ['page' => $number], $options->index);
+            ?>
+            <a href="<?= xiaozhanEscape($url) ?>?xz_archive=1"><?= $word ?></a>
+            <?php endforeach; ?>
+        <?php else: ?>
+            <?php $this->pageLink('上一页', 'prev'); $this->pageLink('下一页', 'next'); ?>
+        <?php endif; ?>
+    </div>
+    <?php endif; ?>
+    <footer class="foot"><span>© <?= date('Y') ?> <?= $site ?></span><span>Powered by Typecho</span></footer>
+</section>
+</div>
+<dialog id="search" aria-label="搜索文章">
+    <div class="field">
+        <?= xiaozhanIcon('search', 21) ?>
+        <input type="search" aria-label="搜索文章" aria-controls="results" placeholder="搜索标题或正文" maxlength="120" autocomplete="off">
+        <button data-close-search aria-label="关闭搜索"><?= xiaozhanIcon('x', 20) ?></button>
+    </div>
+    <div id="results"><p role="status" class="hint"></p><div id="hits"></div></div>
+</dialog>
+</div>
+</main>
+<script src="<?= $assets ?>vendor/photoswipe.umd.min.js"></script>
+<script src="<?= $assets ?>vendor/photoswipe-lightbox.umd.min.js"></script>
+<script src="<?= $assets ?>vendor/photoswipe-video-plugin.min.js"></script>
+<script src="<?= $assets ?>front.js"></script>
+<?php $this->footer(); ?>
+</body>
+</html>

@@ -1,0 +1,184 @@
+<?php
+
+use Typecho\Common;
+use Typecho\Date;
+use Typecho\Db;
+use Typecho\Request;
+use Typecho\Response;
+use Typecho\Validate;
+use Typecho\Widget\Helper\Form;
+use Typecho\Widget\Helper\Form\Element\Radio;
+use Typecho\Widget\Helper\Form\Element\Text;
+use Typecho\Widget\Helper\Form\Element\Textarea;
+use Typecho\Widget\Helper\Layout;
+use Widget\Notice;
+use Widget\Options;
+use Widget\Security;
+use Widget\User;
+
+if (!defined('__TYPECHO_ROOT_DIR__')) {
+    exit;
+}
+
+function xiaozhanAddSettings(Form $form): void
+{
+    $form->setAttribute('id', 'xiaozhan-settings');
+    $defaults = xiaozhanDefaults();
+    $author = new Text('author', null, $defaults['author'], '博主名称');
+    $form->addInput($author->addRule('required', '请填写博主名称。')
+        ->addRule(static fn($name) => trim($name) !== '', '请填写博主名称。'));
+    // Typecho 把留空的输入存为 null，配置页不能再用初次启用的简介回填。
+    $form->addInput(new Text('bio', null, $form->getAttribute('action') ? '' : $defaults['bio'], '个人简介'));
+
+    $sidebar = new Textarea('sidebar', null, $defaults['sidebar'], '侧栏菜单 JSON',
+        '首页、归档、搜索固定显示。每项填写 label 和 cid（独立页面）、url、children（子菜单）或 categories（自动分类）之一。'
+        . '<br>可选的 icon 填 <a href="https://lucide.dev/icons/" target="_blank" rel="noopener noreferrer">Lucide 图标库</a>'
+        . '中的名称，如 <code>user-round</code>、<code>tags</code>、<code>book-open</code>。'
+        . '<br><code>{"label":"阅读","icon":"book-open","url":"/books/"}</code>');
+    $sidebar->input->setAttribute('rows', 9)->setAttribute('spellcheck', 'false');
+    $form->addInput($sidebar->addRule('required', '仅保留固定菜单请填 []。')
+        ->addRule('xiaozhanValidSidebar', '请检查侧栏 JSON、菜单类型和 Lucide 图标名。'));
+
+    foreach ([
+        'mode' => ['默认外观', ['light' => '日间', 'dark' => '夜间', 'auto' => '跟随系统']],
+        'layout' => ['首页布局', ['stream' => '朋友圈式', 'list' => '紧凑列表']],
+        'showCover' => ['朋友圈封面', ['1' => '开启', '0' => '关闭']],
+    ] as $name => [$label, $choices]) {
+        $item = new Radio($name, $choices, $defaults[$name], $label);
+        $form->addInput($item->addRule('required', "请选择{$label}。")
+            ->addRule('enum', "请选择{$label}。", array_keys($choices)));
+    }
+    $cover = new Text('cover', null, '', '封面图片 URL', '留空使用内置封面。');
+    $form->addInput($cover->addRule('xiaozhanValidUrl', '请填写 http://、https:// 或 / 开头的地址。'));
+    foreach ([
+        'pageSize' => ['每页文章数', PHP_INT_MAX],
+        'characters' => ['摘要字数', 2000],
+        'images' => ['预览图片数', 9],
+    ] as $name => [$label, $max]) {
+        $item = new Text($name, null, $defaults[$name], $label);
+        $item->input->setAttribute('type', 'number')->setAttribute('min', 1);
+        if ($max < PHP_INT_MAX) {
+            $item->input->setAttribute('max', $max);
+        }
+        $message = $max === PHP_INT_MAX ? '请填写正整数。' : "请填写 1 至 {$max} 的整数。";
+        $form->addInput($item->addRule('required', $message)->addRule(
+            static fn($value) => filter_var($value, FILTER_VALIDATE_INT, [
+                'options' => ['min_range' => 1, 'max_range' => $max]
+            ]) !== false,
+            $message
+        ));
+    }
+}
+
+function xiaozhanReadOption(string $name): ?array
+{
+    $db = Db::get();
+    $row = $db->fetchRow($db->select('value')->from('table.options')
+        ->where('name = ?', $name)->where('user = ?', 0));
+    if (!$row) {
+        return null;
+    }
+    $data = json_decode($row['value'] ?? '', true);
+    return is_array($data) ? $data : [];
+}
+
+// 备份独立于 Typecho 切换主题时删除的 theme:* 配置，恢复后仍保留。
+function xiaozhanCopySettings(Form $form, bool $restore): void
+{
+    $db = Db::get();
+    $theme = basename(__DIR__);
+    $current = 'theme:' . $theme;
+    $backup = 'backup:' . $theme;
+    $data = xiaozhanReadOption($restore ? $backup : $current);
+    $values = $restore ? ($data['settings'] ?? null) : $data;
+    $error = $restore ? '备份缺失或无效，未更改当前配置。' : '当前配置无效，请先保存设置。';
+    $fields = $form->getInputs();
+    if (($restore && !is_int($data['time'] ?? null)) || !is_array($values)
+        || array_diff_key($values, $fields) || array_diff_key($fields, $values)) {
+        throw new UnexpectedValueException($error);
+    }
+    $rules = [];
+    foreach ($fields as $key => $field) {
+        // Typecho 对留空的可选输入项返回 null。
+        if (!is_string($values[$key]) && $values[$key] !== null) {
+            throw new UnexpectedValueException($error);
+        }
+        $rules[$key] = $field->rules;
+    }
+    if ((new Validate())->run($values, $rules)) {
+        throw new UnexpectedValueException($error);
+    }
+
+    $name = $restore ? $current : $backup;
+    $value = json_encode($restore ? $values : ['time' => time(), 'settings' => $values],
+        JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    if (xiaozhanReadOption($name) === null) {
+        $db->query($db->insert('table.options')->rows(['name' => $name, 'user' => 0, 'value' => $value]));
+    } else {
+        $db->query($db->update('table.options')->rows(['value' => $value])
+            ->where('name = ?', $name)->where('user = ?', 0));
+    }
+}
+
+function xiaozhanBackupPanel(Form $form): void
+{
+    $request = Request::getInstance();
+    if ($request->isPost() && isset($_POST['xiaozhan_action'])) {
+        User::alloc()->pass('administrator');
+        Security::alloc()->protect();
+        $action = $_POST['xiaozhan_action'];
+        $options = Options::alloc();
+        if ($options->theme !== basename(__DIR__) || $request->get('config') !== $options->theme
+            || !in_array($action, ['backup', 'restore'], true)) {
+            throw new Typecho\Widget\Exception('主题操作无效。', 400);
+        }
+        try {
+            xiaozhanCopySettings($form, $action === 'restore');
+            Notice::alloc()->set($action === 'restore' ? '已恢复主题配置。' : '已备份主题配置。', 'success');
+        } catch (UnexpectedValueException $e) {
+            Notice::alloc()->set($e->getMessage(), 'error');
+        } catch (Typecho\Db\Exception $e) {
+            Notice::alloc()->set('数据库操作失败，请重试。', 'error');
+        }
+        (new Typecho\Widget\Response($request, Response::getInstance()))
+            ->redirect(Common::url('options-theme.php', $options->adminUrl));
+    }
+
+    $saved = xiaozhanReadOption('backup:' . basename(__DIR__));
+    $exists = is_int($saved['time'] ?? null) && is_array($saved['settings'] ?? null);
+    $stamp = $exists ? '上次备份 ' . (new Date($saved['time']))->format('Y-m-d H:i:s')
+        : ($saved === null ? '暂无备份' : '备份无效');
+    $question = $saved === null ? '备份已保存的主题配置？' : '用已保存的主题配置覆盖上次备份？';
+    $disabled = $exists ? '' : ' disabled';
+    $assets = htmlspecialchars(rtrim(Options::alloc()->themeUrl, '/'), ENT_QUOTES, 'UTF-8');
+    // 使用独立 POST，只提交操作名，避免把未保存的草稿写回设置或被回车误触发。
+    $panel = new Layout('div', ['class' => 'typecho-option', 'id' => 'xiaozhan-backup']);
+    $panel->html(<<<HTML
+<strong class="typecho-label">主题备份</strong>
+<p class="description">{$stamp}</p>
+<div style="display:flex;gap:12px;flex-wrap:wrap">
+  <button type="button" class="btn" value="backup" data-confirm="{$question}">备份配置</button>
+  <button type="button" class="btn" value="restore" data-confirm="用备份覆盖当前主题配置？"{$disabled}>恢复配置</button>
+</div>
+<script>
+document.currentScript.previousElementSibling.addEventListener('click', function (event) {
+    const button = event.target.closest('button');
+    if (!button || (!button.form.hidden && !confirm(button.dataset.confirm))) return;
+    const form = document.createElement('form');
+    form.method = 'post';
+    form.action = button.form.action;
+    const action = document.createElement('input');
+    action.type = 'hidden';
+    action.name = 'xiaozhan_action';
+    action.value = button.value;
+    form.append(action);
+    document.body.append(form);
+    form.submit();
+});
+</script>
+<script defer src="{$assets}/icons.js"></script>
+<script defer src="{$assets}/settings.js"></script>
+<script defer src="{$assets}/admin.js"></script>
+HTML);
+    $form->addItem($panel);
+}
