@@ -87,7 +87,7 @@ function xiaozhanInteractions({posts, visitor, threaded, newestFirst, likeUrl, r
     }
   });
 
-  function compose(area, post, parent, focus) {
+  function compose(area, post, parent) {
     editor?.form.remove();
     const form = node('form', 'composer');
     form.noValidate = true;
@@ -258,7 +258,7 @@ function xiaozhanInteractions({posts, visitor, threaded, newestFirst, likeUrl, r
       }
     };
     status.before(form);
-    if (focus) text.focus();
+    text.focus();
   }
 
   function refresh(area, post) {
@@ -282,7 +282,7 @@ function xiaozhanInteractions({posts, visitor, threaded, newestFirst, likeUrl, r
       const name = node(reply ? 'button' : 'b', '', comment.author);
       if (reply) {
         name.setAttribute('aria-label', '回复' + comment.author);
-        name.onclick = () => { if (!post.sending) compose(area, post, comment, true); };
+        name.onclick = () => { if (!post.sending) compose(area, post, comment); };
       }
       row.append(name);
       if (/^https?:\/\//i.test(comment.url)) {
@@ -303,8 +303,8 @@ function xiaozhanInteractions({posts, visitor, threaded, newestFirst, likeUrl, r
     box.append(thread);
   }
 
-  return function mount(container, openFirst = false) {
-    container.querySelectorAll('[data-area]').forEach((area, index) => {
+  return function mount(container) {
+    container.querySelectorAll('[data-area]').forEach(area => {
       const cid = area.dataset.area;
       const post = posts[cid];
       if (!post) return;
@@ -362,9 +362,8 @@ function xiaozhanInteractions({posts, visitor, threaded, newestFirst, likeUrl, r
               editor.form.remove();
               editor = null;
               more.focus({preventScroll:true});
-            } else compose(area, post, null, true);
+            } else compose(area, post, null);
           };
-          if (openFirst && !index) compose(area, post, null, false);
         }
       }
       refresh(area, post);

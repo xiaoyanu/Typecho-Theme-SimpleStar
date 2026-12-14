@@ -349,9 +349,9 @@ function screenBody(){
   return title+`<article class="detail">${content}<button data-nav="home" class="back">${icon('prev',16)}回到首页</button></article>`;
  }
 }
-function draw(openFirst=false){
+function draw(){
  controls();page.innerHTML=screenBody()+footer;
- mountInteractions(page,openFirst);
+ mountInteractions(page);
  const coverImage=page.querySelector('.cover img');
  if(coverImage&&settings.cover)coverImage.addEventListener('error',()=>{coverImage.src=defaultCover},{once:true});
 }
@@ -433,7 +433,7 @@ function applySettings(next){
 window.addEventListener('storage',event=>{
  if(event.key===ThemePreview.key)applySettings(ThemePreview.read());
 });
-draw(true);
+draw();
 
 </script>
 </body>
