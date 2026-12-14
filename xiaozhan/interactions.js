@@ -180,12 +180,16 @@ function xiaozhanInteractions({posts, visitor, threaded, newestFirst, likeUrl, r
       };
     }
     text.append(format(post.draft || ''));
-    send.disabled = !post.draft?.trim() || !!post.sending;
+    function updateDraft() {
+      post.draft = plainText(text);
+      text.toggleAttribute('data-empty', !post.draft);
+      send.disabled = !post.draft.trim() || !!post.sending;
+    }
+    updateDraft();
     form.oninput = event => {
       status.textContent = '';
       if (event.target === text) {
-        post.draft = plainText(text);
-        send.disabled = !post.draft.trim() || !!post.sending;
+        updateDraft();
       } else {
         event.target.setCustomValidity('');
         profile[event.target.name] = event.target.value;

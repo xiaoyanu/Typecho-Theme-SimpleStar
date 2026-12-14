@@ -96,8 +96,8 @@ section#page{--top:clamp(19px,3.1cqi,36px);padding:var(--top) var(--gap) 0;min-w
 .composer{container:composer / inline-size;position:relative;margin:10px 0 0;border:1px solid var(--line);border-radius:9px;padding:8px 10px 6px;background:var(--surface);--hint:#878f99;font-size:var(--comment-size);line-height:1.5}
 [data-appearance=dark] .composer{--hint:#adb5bd}
 .composer:focus-within{border-color:color-mix(in srgb,var(--muted) 28%,var(--line))}
-.comment-text{min-height:3em;max-height:210px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text;outline:none}
-.comment-text:empty:before,.comment-text:has(>br:only-child):before{content:"评论";color:var(--hint);pointer-events:none}
+.comment-text{position:relative;min-height:3em;max-height:210px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text;outline:none}
+.comment-text[data-empty]::before{content:"评论";position:absolute;top:0;left:2px;color:var(--hint);pointer-events:none;user-select:none}
 .composer input::placeholder{color:var(--hint);opacity:1}
 .respond{position:relative;margin:3px 0 0 -6px;gap:3px;color:var(--hint)}
 .respond button{border-radius:6px;width:32px;height:32px}
