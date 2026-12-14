@@ -35,19 +35,25 @@ body{background:var(--surface);color:var(--fg)}
 aside{background:var(--surface);min-width:0;border-right:1px solid var(--line)}
 .sidebar{position:sticky;top:0;max-height:100dvb;overflow-y:auto;scrollbar-width:none;padding:52px clamp(15px,2.45cqi,30px) 30px}
 .sidebar::-webkit-scrollbar{display:none}
+.bio,.who,.detail h2,.head h1,.topics{overflow-wrap:anywhere}
 .bio{display:flex;align-items:center;flex-direction:column;text-align:center}
 .face{width:var(--ava);height:var(--ava);background:#edf0ee;border-radius:8px}
 .bio .face{width:clamp(78px,11.5cqi,105px);height:auto;border-radius:50%}
 .bio strong{font-size:clamp(18px,2.54cqi,23px);font-weight:700;letter-spacing:.025em;line-height:1.45;margin:13px 0 5px}
-.bio p{font-size:clamp(12px,1.66cqi,14px);color:var(--muted);letter-spacing:.015em}
+.bio p{white-space:pre-line;font-size:clamp(12px,1.66cqi,14px);color:var(--muted);letter-spacing:.015em}
 nav{display:grid;gap:5px;margin:clamp(25px,4.4cqi,40px) auto 0}
 nav button,.topics button{justify-content:flex-start;gap:clamp(10px,1.7cqi,19px);padding-inline:clamp(12px,2.4cqi,28px);min-height:45px;font-size:clamp(14px,1.91cqi,16px);color:var(--fg);border-radius:10px}
 nav button[aria-current],nav button:hover{background:var(--hover);color:var(--brand);font-weight:600}
-.topics{border-top:1px solid var(--line);margin:clamp(24px,3.7cqi,36px) 3px 0;padding-top:10px}
-.topics button{font-size:14px;padding-inline:13px;width:100%;min-height:39px}
+.topics{border-top:1px solid var(--line);margin:16px 3px 0;padding-top:10px}
+.topics .children{padding-left:10px}
+.topics button:hover,.topics a:hover{background:var(--hover)}
+.topics a,.pic,.who{text-decoration:none}
+.topics a{display:flex;align-items:center;gap:10px;color:var(--fg)}
+.menu-toggle{display:none}
+.topics button,.topics a{font-size:14px;padding-inline:12px;width:100%;min-height:42px;border-radius:9px}
 .topics .toggle-topics{justify-content:space-between;min-height:44px;font-size:var(--sub);color:var(--muted)}
 .toggle-topics[aria-expanded=true] svg{transform:rotate(90deg)}
-.topics button.active{font-weight:600;color:var(--brand);background:var(--hover)}
+.topics button.active,.topics button[aria-current]{font-weight:600;color:var(--brand);background:var(--hover)}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;flex-shrink:0;background:var(--blue)}
 .dot.daily{background:var(--green)}.dot.notes{background:var(--amber)}
 section#page{--top:clamp(19px,3.1cqi,36px);padding:var(--top) var(--gap) 0;min-width:0}
@@ -181,10 +187,13 @@ html:has(.pswp--open){overflow:hidden}
  .bio .face{grid-row:span 2;width:57px}
  .bio strong{margin:0;align-self:end;font-size:18px}
  .bio p{align-self:start;font-size:13px;margin-top:2px}
- nav{grid-template-columns:repeat(4,1fr);margin:13px 0 0;gap:5px}
+ nav{grid-auto-flow:column;grid-auto-columns:1fr;margin:13px 0 0;gap:5px}
  nav button{gap:6px;justify-content:center;min-height:44px;padding:0;font-size:14px;border-radius:8px}
  nav svg{width:17px}
- .topics{display:none}
+ .menu-toggle{display:inline-flex}
+ .menu-toggle[aria-expanded=true]{background:var(--hover)}
+ .topics{margin:8px 0 0;padding-top:6px}
+ nav:has(.menu-toggle[aria-expanded=false])+.topics{display:none}
  section#page{--top:9px}
  .head{padding:0;min-height:53px}.head h1{font-size:19px}
  .post{gap:11px}.copy{text-wrap:pretty;line-height:1.73;margin-top:4px;letter-spacing:.01em}
@@ -271,11 +280,10 @@ const sketches=[
  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="${background}"/><g stroke="#383d42" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none">${art}</g></svg>`;
  return ['data:image/svg+xml,'+encodeURIComponent(svg),alt];
 });
-const embedded=window.parent!==window&&(location.hash==='#preview'||location.href==='about:srcdoc');
-let settings=embedded?ThemePreview.defaults:ThemePreview.read();
+let settings=ThemePreview.read();
 const systemMode=matchMedia('(prefers-color-scheme: dark)');
 let readerMode='';
-try{if(!embedded)readerMode=localStorage.getItem('xiaozhan.reader.mode')||''}catch{}
+try{readerMode=localStorage.getItem('xiaozhan.reader.mode')||''}catch{}
 function setAppearance(){
  const mode=readerMode||settings.mode;
  const dark=mode==='dark'||(mode==='auto'&&systemMode.matches);
@@ -293,7 +301,7 @@ const deskClip={src:'media/desk.webm',poster:'media/desk.webp',width:640,height:
 const posts=[
  {date:'12-12',when:'23 分钟前',cat:'随笔',title:'窗边的新工位',
   body:['把书桌挪到了窗边。\n冲杯咖啡的工夫，工位就被占了。',photos[0],photos[1],deskClip],
-  likes:['小满','林一','木子','阿哲'],comments:[['小满','看来新同事很喜欢这个工位。'],['阿屿','它已经替我敲了两行代码。','小满']]},
+  likes:['小满','林一','木子','阿哲'],comments:[['小满','看来新同事很喜欢这个工位。'],[null,'它已经替我敲了两行代码。','小满']]},
  {date:'12-08',when:'12 月 8 日',cat:'技术',title:'给博客加上全文搜索之后',
   body:[`给博客加上全文搜索，是为了找两年前用过的一条命令。
 
@@ -321,32 +329,55 @@ const posts=[
   likes:['木子','阿哲'],comments:[]}
 ];
 const frame=document.querySelector('#frame'),page=document.querySelector('#page'),aside=document.querySelector('.sidebar'),tools=document.querySelector('#switches');
-const pages={home:'首页',archive:'归档',about:'关于'},topics={技术:'tech',随笔:'daily',笔记:'notes'};
-const state={page:'home',mode:settings.layout,phone:false,category:'',topicsOpen:false,limit:3,menu:-1,composer:-1,to:''};
+const pages={home:'首页',archive:'归档'},topics={技术:'tech',随笔:'daily',笔记:'notes'};
+const state={page:'home',mode:settings.layout,phone:false,category:'',mobileMenu:false,custom:null,limit:settings.pageSize,menu:-1,composer:-1,to:''};
 const likes=new Set(),expanded=new Set(),draft={};
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dot=cat=>`<i class="dot ${topics[cat]}"></i>`;
 const category=cat=>`<button data-category="${cat}">${dot(cat)}<span>${cat}</span></button>`;
 const footer='<footer class="foot"><span>© 2026 阿屿的小栈</span><span>Powered by Typecho</span></footer>';
+const openGroups=new Set();
+const menuLinks=new Map();
+let aboutLink;
+function sidebarItems(items,path='item'){
+ return items.map((item,index)=>{
+  const id=`${path}-${index}`,label=esc(item.label);
+  if(item.children||item.categories){
+   const expanded=openGroups.has(id);
+   const children=item.categories
+    ?Object.keys(topics).map(cat=>`<button data-category="${cat}" class="${cat===state.category?'active':''}">${dot(cat)}${cat}</button>`).join('')
+    :sidebarItems(item.children,id);
+   return `<button class="toggle-topics" aria-expanded="${expanded}" aria-controls="${id}">${label}${icon('right',16)}</button>
+    <div class="children" id="${id}" ${expanded?'':'hidden'}>${children}</div>`;
+  }
+  menuLinks.set(id,item);
+  if(!aboutLink&&item.label.trim()==='关于')aboutLink=id;
+  const symbol=icon(item.label.trim()==='关于'?'about':item.url?'go':'archive',17);
+  return item.url
+   ?`<a href="${esc(item.url)}">${symbol}${label}</a>`
+   :`<button data-link="${id}" ${state.custom===item?'aria-current="page"':''}>${symbol}${label}</button>`;
+ }).join('');
+}
 function controls(){
  tools.innerHTML=`<div aria-label="首页布局">${[['stream','朋友圈式'],['list','紧凑列表']].map(([id,name])=>`<button data-mode="${id}" aria-pressed="${state.mode===id}">${icon(id,17)}${name}</button>`).join('')}</div><div class="devices">${['desktop','phone'].map((id,i)=>`<button title="${i?'手机':'桌面'}预览" aria-label="${i?'手机':'桌面'}预览" aria-pressed="${state.phone===!!i}" data-device="${id}">${icon(id,19)}</button>`).join('')}</div>`;
  frame.classList.toggle('small',state.phone);
  const active=state.page;
- aside.innerHTML=`<button data-appearance></button><div class="bio">${avatar}<strong>阿屿的小栈</strong><p>写代码，也写生活。</p></div>
- <nav aria-label="博客导航">${Object.entries(pages).map(([id,label])=>`<button data-nav="${id}" ${id===active&&!state.category?'aria-current="page"':''}>${icon(id)}${label}</button>`).join('')}<button data-search aria-haspopup="dialog" aria-controls="search">${icon('search')}搜索</button></nav>
- <div class="topics">
-  <button class="toggle-topics" aria-expanded="${state.topicsOpen}" aria-controls="topic-list">内容分类${icon('right',16)}</button>
-  <div id="topic-list" ${state.topicsOpen?'':'hidden'}>${Object.keys(topics).map(cat=>`<button data-category="${cat}" class="${cat===state.category?'active':''}">${dot(cat)}${cat}</button>`).join('')}</div>
- </div>`;
+ menuLinks.clear();
+ aboutLink=null;
+ const custom=sidebarItems(settings.sidebar);
+ aside.innerHTML=`<button data-appearance></button><div class="bio">${avatar}<strong>${esc(settings.author)}</strong><p>${esc(settings.bio)}</p></div>
+ <nav aria-label="博客导航">${Object.entries(pages).map(([id,label])=>`<button data-nav="${id}" ${id===active&&!state.category?'aria-current="page"':''}>${icon(id)}${label}</button>`).join('')}<button data-search aria-haspopup="dialog" aria-controls="search">${icon('search')}搜索</button>
+ ${custom?`<button class="menu-toggle" aria-expanded="${state.mobileMenu}" aria-controls="sidebar-items">${icon('list',17)}菜单</button>`:''}</nav>
+ ${custom?`<div id="sidebar-items" class="topics">${custom}</div>`:''}`;
  setAppearance();
 }
 function interactions(i){
  const p=posts[i],liked=likes.has(i),names=liked?[...p.likes,'我']:p.likes;
  const menu=state.menu===i?`<div class="action"><button data-like="${i}">${icon('heart',17,liked)}${liked?'取消':'赞'}</button><i></i><button data-reply="${i}">${icon('comment',17)}评论</button></div>`:'';
  const hearts=names.length?`<div class="likeNames">${icon('heart',16,liked)}<span>${names.join('、')}</span></div>`:'';
- const msgs=p.comments.length?`<div class="thread">${p.comments.map(([who,text,to],n)=>`<p><button data-reply="${i}" data-person="${n}" aria-label="回复${who}">${who}</button>${to?`<span class="reply">回复</span><b>${to}</b>`:''}<span class="says">${esc(text)}</span></p>`).join('')}</div>`:'';
+ const msgs=p.comments.length?`<div class="thread">${p.comments.map(([who,text,to],n)=>`<p><button data-reply="${i}" data-person="${n}" aria-label="回复${esc(who??settings.author)}">${esc(who??settings.author)}</button>${to?`<span class="reply">回复</span><b>${esc(to)}</b>`:''}<span class="says">${esc(text)}</span></p>`).join('')}</div>`:'';
  const comments=hearts||msgs?`<div class="reactions">${hearts}${msgs}</div>`:'';
- const editor=state.composer===i?`<form class="composer" data-form="${i}"><div class="respond"><input aria-label="评论内容" maxlength="240" autocomplete="off" placeholder="${state.to?'回复 '+state.to:'写下评论…'}" value="${esc(draft[i]||'')}" required><button type="submit">发送</button></div><div class="under">仅在本次预览中显示<button type="button" data-dismiss>取消</button></div></form>`:'';
+ const editor=state.composer===i?`<form class="composer" data-form="${i}"><div class="respond"><input aria-label="评论内容" maxlength="240" autocomplete="off" placeholder="${state.to?'回复 '+esc(state.to):'写下评论…'}" value="${esc(draft[i]||'')}" required><button type="submit">发送</button></div><div class="under">仅在本次预览中显示<button type="button" data-dismiss>取消</button></div></form>`:'';
  return `<div class="line"><div class="details"><time datetime="2026-${p.date}">${p.when}</time><i class="sep"></i>${category(p.cat)}</div>${menu}<button class="ellipsis" data-menu="${i}" title="点赞或评论" aria-expanded="${state.menu===i}" aria-label="点赞或评论"><span></span></button></div>${comments}${editor}`;
 }
 
@@ -394,8 +425,11 @@ function expandLabel(i,open){
 }
 function story(i){
  const open=expanded.has(i);
- return `<article class="post" data-post="${i}" aria-label="${esc(posts[i].title)}"><button data-nav="about" class="pic" aria-label="关于阿屿">${avatar}</button><div class="body">
- <button class="who" data-nav="about">阿屿</button>
+ const about=menuLinks.get(aboutLink);
+ const tag=about?.url?'a':about?'button':'span';
+ const target=about?.url?`href="${esc(about.url)}"`:about?`data-link="${aboutLink}"`:'';
+ return `<article class="post" data-post="${i}" aria-label="${esc(posts[i].title)}"><${tag} ${target} class="pic" ${about?`aria-label="关于${esc(settings.author)}"`:''}>${avatar}</${tag}><div class="body">
+ <${tag} class="who" ${target}>${esc(settings.author)}</${tag}>
  <div id="body-${i}">${content(i,open)}</div>
  ${articles[i].folded?`<button class="expand" data-expand="${i}" aria-controls="body-${i}" aria-expanded="${open}">${expandLabel(i,open)}</button>`:''}
  <div data-area="${i}">${interactions(i)}</div></div></article>`;
@@ -427,17 +461,21 @@ function toggleRow(button){
  btn.setAttribute('aria-expanded',String(!el.hidden));
  if(el.hidden&&btn.getBoundingClientRect().bottom<0)btn.scrollIntoView({block:'start'});
 }
+const defaultCover='media/cover.svg';
 function cover(){
- return settings.showCover?`<div class="cover"><img src="${esc(settings.cover||'media/cover.svg')}" alt="博客封面"></div>`:'';
+ return settings.showCover?`<div class="cover"><img src="${esc(settings.cover||defaultCover)}" alt="博客封面"></div>`:'';
+}
+function homeIds(){
+ return posts.map((_,i)=>i).filter(i=>!state.category||posts[i].cat===state.category);
 }
 function home(){
- const ids=posts.map((_,i)=>i).filter(i=>!state.category||posts[i].cat===state.category);
+ const ids=homeIds();
  const stream=state.mode==='stream',cap=state.category||(stream?'最近动态':'最近更新');
- const limit=stream?state.limit:posts.length;
+ const limit=state.limit;
  const meta=state.category?`<button class="back" data-nav="home">全部文章 ${icon('right',15)}</button>`:`<span class="count">共 ${ids.length} 篇文章</span>`;
  return (stream&&!state.category?cover():'')+`<header class="head"><h1>${cap}</h1>${meta}</header>`+
  ids.slice(0,limit).map(i=>stream?story(i):row(i)).join('')+
- `<div class="older">${ids.length>limit?`<button data-more>更早的动态 ${icon('down',16)}</button>`:`<button data-nav="archive">查看归档 ${icon('go',16)}</button>`}</div>`;
+ `<div class="older">${ids.length>limit?`<button data-more>${stream?'更早的动态':'更多文章'} ${icon('down',16)}</button>`:`<button data-nav="archive">查看归档 ${icon('go',16)}</button>`}</div>`;
 }
 const searchDialog=document.querySelector('#search'),searchInput=searchDialog.querySelector('input');
 const results=searchDialog.querySelector('#results'),hits=results.querySelector('#hits');
@@ -470,11 +508,14 @@ function findPosts(){
 }
 function locatePost(i){
  searchDialog.close();
- if(state.page==='about')resetHome();
+ state.mobileMenu=false;
+ if(state.page==='custom')resetHome();
  if(state.category!==posts[i].cat)state.category='';
- const stream=state.page==='home'&&state.mode==='stream';
- if(stream){
-  state.limit=Math.max(state.limit,i+1);
+ if(state.page==='home'){
+  const position=homeIds().indexOf(i)+1;
+  state.limit=Math.max(state.limit,Math.ceil(position/settings.pageSize)*settings.pageSize);
+ }
+ if(state.page==='home'&&state.mode==='stream'){
   if(articles[i].folded)expanded.add(i);
  }else unfolded.add(i);
  draw();
@@ -506,12 +547,19 @@ searchDialog.addEventListener('click',e=>{
 searchDialog.addEventListener('close',()=>{if(!searchDialog.open){shutMenu();hits.replaceChildren()}});
 function screenBody(){
  if(state.page==='home')return home();
- const title=`<header class="head"><h1>${pages[state.page]}</h1></header>`;
+ const title=`<header class="head"><h1>${esc(state.custom?.label||pages[state.page])}</h1></header>`;
  if(state.page==='archive')return title+'<div class="part">2026 年</div>'+posts.map((_,i)=>row(i,true)).join('');
- if(state.page==='about')return title+`<article class="detail"><h2>你好，我是阿屿。</h2><p class="fulltext">平时写代码，周末读闲书，偶尔跟猫争一争书桌。</p><p class="fulltext">这里有我的技术文章、读书笔记，还有那些随手记下的日常。</p><button data-nav="home" class="back">${icon('prev',16)}回到首页</button></article>`;
+ if(state.page==='custom'){
+  const content=state.custom.cid===2
+   ?`<h2>你好，我是${esc(settings.author)}。</h2><p class="fulltext">${esc(settings.bio)}</p><p class="fulltext">这里有我的技术文章、读书笔记，还有那些随手记下的日常。</p>`
+   :`<h2>独立页面 · CID ${esc(state.custom.cid)}</h2><p class="fulltext">静态预览仅提供 CID 为 2 的示例页面。</p>`;
+  return title+`<article class="detail">${content}<button data-nav="home" class="back">${icon('prev',16)}回到首页</button></article>`;
+ }
 }
 function draw(){
  controls();page.innerHTML=screenBody()+footer;
+ const coverImage=page.querySelector('.cover img');
+ if(coverImage&&settings.cover)coverImage.addEventListener('error',()=>{coverImage.src=defaultCover},{once:true});
 }
 function refresh(i){
  frame.querySelectorAll(`[data-area="${i}"]`).forEach(area=>area.innerHTML=interactions(i));
@@ -540,25 +588,33 @@ function shutMenu(){
  if(id!==-1){state.menu=-1;refresh(id)}
 }
 function resetHome(){
- Object.assign(state,{page:'home',category:'',limit:3});
+ Object.assign(state,{page:'home',category:'',custom:null,mobileMenu:false,limit:settings.pageSize});
 }
 document.addEventListener('click',e=>{
  const el=e.target.closest('button');
  if(lightbox.pswp)return;
  if(!el){shutMenu();return}
  const d=el.dataset;
+ if(el.classList.contains('menu-toggle')){
+  shutMenu();
+  state.mobileMenu=!state.mobileMenu;
+  el.setAttribute('aria-expanded',String(state.mobileMenu));
+  return;
+ }
  if(el.classList.contains('toggle-topics')){
   shutMenu();
-  state.topicsOpen=!state.topicsOpen;
-  el.setAttribute('aria-expanded',String(state.topicsOpen));
-  document.getElementById('topic-list').hidden=!state.topicsOpen;
-  if(state.topicsOpen)aside.scrollTop=aside.scrollHeight;
+  const id=el.getAttribute('aria-controls'),children=document.getElementById(id);
+  const open=children.hidden;
+  if(open)openGroups.add(id);else openGroups.delete(id);
+  el.setAttribute('aria-expanded',String(open));
+  children.hidden=!open;
+  if(open)aside.scrollTop+=Math.max(0,children.getBoundingClientRect().bottom-aside.getBoundingClientRect().bottom);
   return;
  }
  if('appearance'in d){
   const value=document.documentElement.dataset.appearance==='dark'?'light':'dark';
   readerMode=value;
-  try{if(!embedded)localStorage.setItem('xiaozhan.reader.mode',value)}catch{}
+  try{localStorage.setItem('xiaozhan.reader.mode',value)}catch{}
   setAppearance();return;
  }
  if('search'in d){
@@ -579,7 +635,7 @@ document.addEventListener('click',e=>{
  }
  if('reply'in d){
   const i=Number(d.reply),old=state.composer;
-  shutMenu();state.composer=i;state.to='person'in d?posts[i].comments[Number(d.person)][0]:'';
+  shutMenu();state.composer=i;state.to='person'in d?(posts[i].comments[Number(d.person)][0]??settings.author):'';
   refresh(old);refresh(i);page.querySelector('.composer input').focus();return;
  }
  shutMenu();
@@ -588,11 +644,12 @@ document.addEventListener('click',e=>{
  if('image'in d||'video'in d){openGallery(el);return}
  if('expand'in d){toggleFull(el);return}
  if('row'in d){toggleRow(el);return}
- if('more'in d){state.limit+=3;draw();return}
+ if('more'in d){state.limit+=settings.pageSize;draw();return}
  if('device'in d){state.phone=d.device==='phone';controls();return}
  state.composer=-1;
- if('mode'in d){state.mode=d.mode;if(state.page!=='home')resetHome()}
+ if('mode'in d){state.mode=d.mode;if(state.page!=='home')resetHome();else state.limit=settings.pageSize}
  else if('nav'in d){resetHome();state.page=d.nav}
+ else if('link'in d){resetHome();state.page='custom';state.custom=menuLinks.get(d.link)}
  else if('category'in d){const current=state.category;resetHome();state.category=current===d.category?'':d.category}
  else return;
  draw();window.scrollTo(0,0);
@@ -619,23 +676,15 @@ document.addEventListener('keydown',e=>{
 function applySettings(next){
  settings=next;
  state.mode=next.layout;
+ state.limit=next.pageSize;
+ openGroups.clear();
+ state.mobileMenu=false;
+ if(state.page==='custom')resetHome();
  articles=posts.map(summary);
  draw();
 }
-if(embedded){
- tools.style.display='none';
- window.addEventListener('message',event=>{
-  if(event.source!==window.parent||event.origin!==window.origin||event.data?.type!=='preview')return;
-  readerMode='';
-  resetHome();
-  expanded.clear();
-  unfolded.clear();
-  applySettings(event.data.settings);
-  window.scrollTo(0,0);
- });
-}
 window.addEventListener('storage',event=>{
- if(!embedded&&event.key===ThemePreview.key)applySettings(ThemePreview.read());
+ if(event.key===ThemePreview.key)applySettings(ThemePreview.read());
 });
 draw();
 
