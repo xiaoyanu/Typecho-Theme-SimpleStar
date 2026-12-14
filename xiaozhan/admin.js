@@ -24,14 +24,35 @@ template.innerHTML=`
 <form id="editor">
 <header><div class="line"><b>Typecho</b><i>/</i> 控制台 <i>/</i> 外观</div><span class="site">阿屿的小栈</span></header>
 <div class="mast"><h1>主题设置</h1><span>小栈 · 后台预览</span></div>
-<div class="workspace">
-<div class="controls">
+<div class="settingsBar">
 <div class="tabs" role="group" aria-label="设置分区">
  <button type="button" aria-controls="site" aria-pressed="true">站点与侧栏</button>
  <button type="button" aria-controls="display" aria-pressed="false">外观与文章</button>
  <button type="button" aria-controls="friends" aria-pressed="false">友人帐</button>
+ <button type="button" aria-controls="assets" aria-pressed="false">加速服务</button>
  <button type="button" aria-controls="backup" aria-pressed="false">主题备份</button>
 </div>
+<button type="button" id="togglePreview" aria-controls="livePreview" aria-expanded="false" aria-label="实时预览">
+ ${ThemePreview.menuIcon({icon:'eye'})}
+</button>
+<aside id="livePreview" popover="manual" aria-label="实时预览" hidden>
+ <div class="previewHead">
+  <h2>实时预览</h2><span id="previewHint"></span>
+  <button type="button" id="closePreview" aria-label="关闭预览">${ThemePreview.menuIcon({icon:'x'})}</button>
+ </div>
+ <div id="example">
+  <div class="rail">
+   <div id="miniAvatar"></div><strong id="miniAuthor"></strong><small id="miniBio"></small>
+   <nav aria-label="侧栏示意"><div>首页</div><div>归档</div><div>搜索</div><div id="miniFriends" hidden>友人帐</div><section id="mockNav"></section></nav>
+  </div>
+  <div class="feed">
+   <svg class="sky" viewBox="0 0 200 80" aria-label="封面占位图"><circle cx="145" cy="19" r="10" fill="var(--sun)"/><path d="M0 60L53 19L106 56L148 32L200 57V80H0Z" fill="currentColor" opacity=".65"/><path d="M0 63L30 52L64 65L102 39L160 65L200 45V80H0Z" fill="currentColor"/></svg>
+   <strong id="miniTitle"></strong><div id="sampleIntro" class="sampleIntro"></div><div id="sample"></div><small id="pageCount"></small>
+  </div>
+ </div>
+</aside>
+</div>
+<div class="controls">
 <div id="site">
 <section>
  <h2>站点资料</h2>
@@ -59,21 +80,6 @@ template.innerHTML=`
   <label><input type="radio" name="mode" value="auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-5 0h10"/></svg>跟随系统</label>
  </div>
 </fieldset>
-<section>
- <h2>加速服务</h2>
- <p class="cdn-help">控制点击图片、视频时加载的预览脚本和样式。图片和视频本身仍从原地址加载。</p>
- <div class="options" role="group" aria-label="加速服务">
-  <label><input type="radio" name="assetSource" value="local" required>本地</label>
-  <label><input type="radio" name="assetSource" value="cdn">CDN 加速 / 自定义</label>
- </div>
- <div id="cdnUrls" aria-label="公共库地址" hidden>
-  <p>下方列出 jsDelivr 默认地址。只需填写想替换的项，留空沿用默认地址。脚本请使用可信来源的同版本 ESM 文件。</p>
-  <label class="text">PhotoSwipe 核心库<small></small><input name="cdnCore" type="url" placeholder="自定义地址（选填）"></label>
-  <label class="text">PhotoSwipe 灯箱<small></small><input name="cdnLightbox" type="url" placeholder="自定义地址（选填）"></label>
-  <label class="text">PhotoSwipe 视频插件<small></small><input name="cdnVideo" type="url" placeholder="自定义地址（选填）"></label>
-  <label class="text">PhotoSwipe 样式表<small></small><input name="cdnCss" type="url" placeholder="自定义地址（选填）"></label>
- </div>
-</section>
 <section>
  <div class="line"><h2><label for="showCover">朋友圈封面</label></h2><input class="toggle" type="checkbox" role="switch" id="showCover" name="showCover"></div>
  <div id="coverTools">
@@ -121,6 +127,21 @@ template.innerHTML=`
  </template>
  </section>
 </div>
+<div id="assets" hidden>
+ <h2>加速服务</h2>
+ <p class="cdn-help">控制点击图片、视频时加载的预览脚本和样式。图片和视频本身仍从原地址加载。</p>
+ <div class="options" role="group" aria-label="加速服务">
+  <label><input type="radio" name="assetSource" value="local" required>本地</label>
+  <label><input type="radio" name="assetSource" value="cdn">CDN 加速 / 自定义</label>
+ </div>
+ <div id="cdnUrls" aria-label="公共库地址" hidden>
+  <p>下方列出 jsDelivr 默认地址。只需填写想替换的项，留空沿用默认地址。脚本请使用可信来源的同版本 ESM 文件。</p>
+  <label class="text">PhotoSwipe 核心库<small></small><input name="cdnCore" type="url" placeholder="自定义地址（选填）"></label>
+  <label class="text">PhotoSwipe 灯箱<small></small><input name="cdnLightbox" type="url" placeholder="自定义地址（选填）"></label>
+  <label class="text">PhotoSwipe 视频插件<small></small><input name="cdnVideo" type="url" placeholder="自定义地址（选填）"></label>
+  <label class="text">PhotoSwipe 样式表<small></small><input name="cdnCss" type="url" placeholder="自定义地址（选填）"></label>
+ </div>
+</div>
 <div id="backup" hidden>
  <h2>主题配置</h2>
  <p id="backupTime" role="status">暂无备份</p>
@@ -130,20 +151,6 @@ template.innerHTML=`
  </div>
 </div>
 <dialog id="confirmAction"><strong id="question"></strong><div class="tools"><button type="button" id="cancel">取消</button><button type="button" id="confirm">确认</button></div></dialog>
-</div>
-<aside>
- <div class="line"><h2>实时预览</h2></div>
- <div id="example">
-  <div class="rail">
-   <div id="miniAvatar"></div><strong id="miniAuthor"></strong><small id="miniBio"></small>
-   <nav aria-label="侧栏示意"><div>首页</div><div>归档</div><div>搜索</div><div id="miniFriends" hidden>友人帐</div><section id="mockNav"></section></nav>
-  </div>
-  <div class="feed">
-   <svg class="sky" viewBox="0 0 200 80" aria-label="封面占位图"><circle cx="145" cy="19" r="10" fill="var(--sun)"/><path d="M0 60L53 19L106 56L148 32L200 57V80H0Z" fill="currentColor" opacity=".65"/><path d="M0 63L30 52L64 65L102 39L160 65L200 45V80H0Z" fill="currentColor"/></svg>
-   <strong id="miniTitle"></strong><div id="sampleIntro" class="sampleIntro"></div><div id="sample"></div><small id="pageCount"></small>
-  </div>
- </div>
-</aside>
 </div>
 <footer><span id="note" role="status">只保存在当前浏览器</span><div class="tools"><button type="button" id="undo">撤销修改</button><button type="submit">保存设置</button></div></footer>
 </form>
@@ -197,6 +204,60 @@ function switchPanel(id){
  render();
 }
 for(const tab of tabs)tab.onclick=()=>switchPanel(tab.getAttribute('aria-controls'));
+const previewToggle=$('togglePreview'),preview=$('livePreview');
+let previewPinned=false,previewTimer;
+function positionPreview(){
+ if(preview.hidden)return;
+ const rect=previewToggle.getBoundingClientRect();
+ const {clientWidth:width,clientHeight:height}=document.documentElement;
+ const maxHeight=580;
+ const above=height-rect.bottom<Math.min(maxHeight,rect.top);
+ const offset=Math.max(12,(above?height-rect.top:rect.bottom)+8);
+ preview.style.right=Math.max(12,width-rect.right)+'px';
+ preview.style.top=above?'auto':offset+'px';
+ preview.style.bottom=above?offset+'px':'auto';
+ preview.style.maxHeight=Math.min(maxHeight,height-offset-12)+'px';
+}
+function openPreview(pin){
+ clearTimeout(previewTimer);
+ previewPinned=pin;
+ $('previewHint').textContent=pin?'已固定':'点击眼睛图标固定';
+ if(!preview.hidden)return;
+ preview.hidden=false;
+ positionPreview();
+ preview.showPopover?.();
+ previewToggle.setAttribute('aria-expanded','true');
+}
+function closePreview(){
+ if(preview.hidden)return;
+ clearTimeout(previewTimer);
+ previewPinned=false;
+ if(preview.matches(':focus-within'))previewToggle.focus({preventScroll:true});
+ preview.hidePopover?.();
+ preview.hidden=true;
+ previewToggle.setAttribute('aria-expanded','false');
+}
+previewToggle.onpointerenter=event=>{
+ if(event.pointerType==='mouse'&&!previewPinned)openPreview(false);
+};
+preview.onpointerenter=()=>clearTimeout(previewTimer);
+previewToggle.onpointerleave=preview.onpointerleave=()=>{
+ // 给鼠标从眼睛移到浮窗留出时间。
+ if(!previewPinned&&!preview.hidden)previewTimer=setTimeout(closePreview,180);
+};
+previewToggle.onclick=()=>previewPinned?closePreview():openPreview(true);
+$('closePreview').onclick=closePreview;
+document.addEventListener('pointerdown',event=>{
+ if(preview.hidden)return;
+ const path=event.composedPath();
+ if(path.includes(previewToggle)||path.includes(preview))return;
+ if(!previewPinned||event.pointerType!=='mouse'||!path.includes(form))closePreview();
+});
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&!preview.hidden&&!container.querySelector('dialog[open]'))closePreview();
+});
+window.addEventListener('resize',positionPreview);
+window.addEventListener('scroll',positionPreview,{passive:true});
 function showStatus(message,error=false){
  $('note').textContent=message;
  $('note').toggleAttribute('data-error',error);
@@ -399,7 +460,8 @@ form.onsubmit=e=>{
  e.preventDefault();
  const invalid=form.querySelector(':invalid');
  if(invalid){
-  switchPanel(invalid.closest('#site')?'site':'display');
+  closePreview();
+  switchPanel(invalid.closest('.controls > [id]').id);
   invalid.reportValidity();
   showStatus('请检查填写的内容',true);
   return;
