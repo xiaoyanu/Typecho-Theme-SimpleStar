@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 200" preserveAspectRatio="xMidYMid slice" role="img" aria-label="晴空中的纸飞机">
+ <defs>
+  <linearGradient id="sky" x2=".92" y2=".36"><stop stop-color="#97bccf"/><stop offset=".48" stop-color="#c4dce7"/><stop offset="1" stop-color="#f0e8da"/></linearGradient>
+  <linearGradient id="paper" x2=".45" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#e4edf0"/></linearGradient>
+  <radialGradient id="sun"><stop stop-color="#fff4c5"/><stop offset="1" stop-color="#f0e3ca" stop-opacity="0"/></radialGradient>
+ </defs>
+ <rect width="800" height="200" fill="url(#sky)"/><circle cx="665" cy="113" r="165" fill="url(#sun)"/>
+ <g fill="#fff" opacity=".34"><path d="M0 94Q46 63 89 102Q121 89 140 131Q185 119 224 155Q247 145 283 164Q365 128 403 200H0Z"/><path d="M800 72Q750 43 707 86Q656 73 633 117Q595 110 573 144Q494 114 448 200H800Z"/></g>
+ <path d="M0 147Q50 118 95 144Q155 129 182 171Q229 161 252 183Q322 156 370 200H0ZM800 98Q765 87 746 108Q694 102 682 149Q637 129 602 163Q563 155 531 200H800Z" fill="#fff" opacity=".52"/>
+ <path d="M89 172C172 95 270 183 308 105S210 67 260 108Q310 148 428 100" stroke="#fff" stroke-width="3" fill="none" stroke-dasharray="7 9" stroke-linecap="round"/>
+ <g fill="#fff"><path d="M173 29q0 13-13 13 13 0 13 13 0-13 13-13-13 0-13-13M393 35q0 8-8 8 8 0 8 8 0-8 8-8-8 0-8-8M573 86q0 13-13 13 13 0 13 13 0-13 13-13-13 0-13-13M649 34q0 8-8 8 8 0 8 8 0-8 8-8-8 0-8-8"/>
+ <circle cx="221" cy="80" r="3"/><circle cx="356" cy="80" r="2.4"/><circle cx="527" cy="134" r="2.8"/><circle cx="601" cy="57" r="2.3"/></g>
+ <g transform="rotate(-8 479 88)"><path d="M405 70 552 40 452 99Z" fill="url(#paper)"/><path d="M452 99 552 40 465 137Z" fill="#87a5b3"/><path d="M465 137 477 92 510 109Z" fill="#526b79"/><path d="M477 92 552 40 514 136Z" fill="url(#paper)"/></g>
+</svg>

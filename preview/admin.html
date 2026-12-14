@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小栈主题设置 · Typecho 后台预览</title>
+<style>
+*{box-sizing:border-box}
+body,h1,h2,p,fieldset{margin:0;padding:0}
+body{font:14px/1.6 "PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+main{max-width:1024px;margin:auto;--text:#23272a;--sub:#626a70;--line:#e2e5e7;--accent:#22333d;color:var(--text);container:editor/inline-size;color-scheme:light}
+form{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;border:1px solid var(--line);background:#fff;padding:8px 14px;min-height:40px;border-radius:8px;white-space:nowrap}
+button:hover{background:#f2f4f5}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible,input:focus-visible,label:has(input:focus-visible){outline:2px solid #4b778d;outline-offset:2px}
+svg{width:18px;height:18px;display:block;flex:none}
+header,footer,.line,.tools,.mast{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{padding:12px 24px;color:#e4e9ed;background:#25292c;font-size:13px}
+header b{font:bold 19px Georgia,serif;color:#fff;letter-spacing:-.4px}
+header .line{gap:14px}
+header i{font-style:normal;color:#a8b2b9}
+.mast{padding:20px 24px;border-bottom:1px solid var(--line)}
+h1{font-size:22px;line-height:1.5;letter-spacing:.02em}
+.mast span{font-size:13px;color:var(--sub)}
+.workspace{display:grid;grid-template-columns:1.17fr 1fr}
+.controls{min-width:0;padding:22px 24px}
+fieldset{border:0;min-width:0}
+fieldset+fieldset,section+section,fieldset+section{border-top:1px solid var(--line);margin-top:20px;padding-top:20px}
+legend,h2{font-size:15px;font-weight:600;padding:0}
+.options{display:flex;gap:4px;padding:4px;border-radius:10px;background:#f1f3f4;margin:10px 0}
+.options label{display:flex;align-items:center;justify-content:center;gap:5px;flex:1;border-radius:7px;min-height:37px;position:relative;font-size:13px;cursor:pointer;color:#50595e;white-space:nowrap}
+.options label:has(:checked){background:white;color:#18232b;box-shadow:0 1px 4px #1b27331a;font-weight:600}
+.options input{position:absolute;opacity:0;inset:0;cursor:pointer;width:100%;margin:0}
+.options svg{width:16px;height:16px}
+p{font-size:13px;color:var(--sub)}
+.toggle{appearance:none;width:40px;height:23px;border-radius:16px;background:#c7cdd0;margin:0;display:flex;padding:3px;cursor:pointer;align-items:center}
+.toggle:before{content:"";display:block;border-radius:50%;width:17px;height:17px;background:white}
+.toggle:checked{background:#27765f;justify-content:flex-end}
+#cover{width:100%;aspect-ratio:4/1;object-fit:cover;display:block;margin:13px 0 12px;border-radius:9px}
+.tools{justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:9px}
+.tools button{font-size:13px;padding:6px 12px}
+.tools button:last-child{border-color:transparent;color:var(--sub)}
+.numbers{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:15px 0 8px}
+.numbers label{font-size:13px;color:#414c54}
+.numbers span{display:flex;align-items:center;border:1px solid #d7dce0;border-radius:8px;overflow:hidden;margin-top:6px;padding:0 10px;color:var(--sub)}
+.numbers input{background:none;color:var(--text);min-width:0;width:100%;padding:9px 0;border:none;outline:none;font-weight:600;font-size:15px}
+aside{background:#f5f6f7;border-left:1px solid var(--line);padding:22px;min-width:0}
+aside>.line{margin-bottom:14px}
+aside>.line button{font-size:13px;padding:0 8px;min-height:32px}
+#example{display:block;width:100%;max-width:390px;height:585px;border-radius:15px;border:1px solid #dadddf;box-shadow:0 8px 24px #242b3309;margin:auto;background:#fff}
+.workspace.expanded{display:block}
+.workspace.expanded .controls{display:none}
+.workspace.expanded aside{border-left:0}
+.workspace.expanded #example{max-width:none;height:610px}
+footer{border-top:1px solid var(--line);padding:15px 24px;flex-wrap:wrap}
+footer button[type=submit]{background:var(--accent);color:white;border-color:var(--accent)}
+footer button[type=submit]:hover{background:#394c56}
+footer .tools{margin:0}
+footer .tools button:last-child{color:white}
+#note{font-size:13px;color:var(--sub)}
+#note[data-error]{color:#a33d32}
+@container editor (max-width:760px){
+ .controls,aside{padding:18px}
+ .options label{gap:4px}
+ .mast,footer,header{padding-inline:18px}
+}
+@container editor (max-width:620px){
+ .workspace{grid-template-columns:1fr}
+ aside{border:0;border-top:1px solid var(--line)}
+ .mast{padding-block:14px}
+ header .line{gap:8px}
+ .options label{min-height:40px}
+ footer{align-items:stretch}
+ footer .tools{width:100%;justify-content:space-between}
+}
+@container editor (max-width:355px){.options svg{display:none} .controls,aside,.mast,header,footer{padding-inline:13px}header .site{display:none}}
+@media(min-width:1080px){main{margin-block:24px}}
+</style>
+</head>
+<body>
+<main>
+<form id="editor">
+<header><div class="line"><b>Typecho</b><i>/</i> 控制台 <i>/</i> 外观</div><span class="site">阿屿的小栈</span></header>
+<div class="mast"><h1>主题设置</h1><span>小栈 · 后台预览</span></div>
+<div class="workspace">
+<div class="controls">
+<fieldset>
+ <legend>默认外观</legend>
+ <div class="options">
+  <label><input type="radio" name="mode" value="light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/></svg>日间</label>
+  <label><input type="radio" name="mode" value="dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.8 13.2A9 9 0 0 1 10.9 3.3a9 9 0 1 0 9.9 9.9Z"/></svg>夜间</label>
+  <label><input type="radio" name="mode" value="auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-5 0h10"/></svg>跟随系统</label>
+ </div>
+ <p>读者可在前台切换明暗，浏览器会记住个人选择。</p>
+</fieldset>
+<section>
+ <div class="line"><h2><label for="showCover">朋友圈封面</label></h2><input class="toggle" type="checkbox" role="switch" id="showCover" name="showCover"></div>
+ <div id="coverTools">
+  <img id="cover" alt="首页封面裁切预览">
+  <div class="tools">
+   <input type="file" id="upload" accept="image/jpeg,image/png,image/webp" hidden>
+   <button type="button" id="choose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6"/></svg>上传封面</button>
+   <button type="button" id="resetCover">恢复默认</button>
+  </div>
+  <p>建议使用 1600 × 400 的横图，主体尽量居中。</p>
+ </div>
+</section>
+<section>
+ <h2>文章列表</h2>
+ <div class="options" role="group" aria-label="首页布局">
+  <label><input type="radio" name="layout" value="stream">朋友圈式</label>
+  <label><input type="radio" name="layout" value="list">紧凑列表</label>
+ </div>
+ <div id="summary">
+  <div class="numbers">
+   <label>摘要长度<span><input type="number" name="characters" min="1" max="2000" required>字</span></label>
+   <label>预览图片上限<span><input type="number" name="images" min="1" max="9" required>张</span></label>
+  </div>
+  <p>超过任一上限，读者可点「全文」原地展开。</p>
+ </div>
+</section>
+</div>
+<aside>
+ <div class="line"><h2>实时预览</h2><button type="button" id="enlarge" aria-expanded="false" aria-controls="example">放大预览</button></div>
+ <iframe id="example" title="博客首页实时预览" src="moments.html#preview"></iframe>
+</aside>
+</div>
+<footer><span id="note" role="status">只保存在当前浏览器</span><div class="tools"><button type="button" id="undo">撤销修改</button><button type="submit">保存设置</button></div></footer>
+</form>
+</main>
+<script src="settings.js"></script>
+<script>
+const form=document.querySelector('#editor'),fields=form.elements;
+const $=id=>document.getElementById(id);
+let saved=ThemePreview.read(),coverData=saved.cover;
+const example=$('example');
+const workspace=form.querySelector('.workspace');
+function values(){
+ return {cover:coverData,mode:fields.mode.value,layout:fields.layout.value,showCover:fields.showCover.checked,characters:fields.characters.valueAsNumber,images:fields.images.valueAsNumber};
+}
+function showStatus(message,error=false){
+ $('note').textContent=message;
+ $('note').toggleAttribute('data-error',error);
+}
+function render(){
+ const v=values(),stream=v.layout==='stream';
+ $('coverTools').hidden=!stream||!v.showCover;
+ fields.showCover.closest('section').hidden=!stream;
+ $('cover').src=v.cover||'media/cover.svg';
+ $('summary').hidden=!stream;
+ fields.characters.disabled=fields.images.disabled=!stream;
+ const draft={...v};
+ for(const name of ['characters','images']){
+  if(!stream||!fields[name].validity.valid)draft[name]=saved[name];
+ }
+ example.contentWindow.postMessage({type:'preview',settings:draft},window.origin==='null'?'*':window.origin);
+}
+example.addEventListener('load',render);
+$('enlarge').onclick=()=>{
+ const full=workspace.classList.toggle('expanded');
+ $('enlarge').setAttribute('aria-expanded',String(full));
+ $('enlarge').textContent=full?'返回设置':'放大预览';
+ if(full)workspace.scrollIntoView({block:'start'});
+ else form.scrollIntoView({block:'start'});
+};
+function restore(){
+ for(const name of ['mode','layout','characters','images'])fields[name].value=saved[name];
+ fields.showCover.checked=saved.showCover;
+ coverData=saved.cover;render();
+}
+function changed(){render();showStatus('有未保存的修改')}
+form.addEventListener('input',e=>{if(e.target!==$('upload'))changed()});
+$('choose').onclick=()=>$('upload').click();
+$('resetCover').onclick=()=>{coverData='';changed()};
+$('undo').onclick=()=>{restore();showStatus('已恢复上次保存的设置')};
+$('upload').onchange=async e=>{
+ const file=e.target.files[0];
+ if(!file)return;
+ e.target.value='';
+ const url=URL.createObjectURL(file),img=new Image();
+ const buttons=form.querySelectorAll('button');
+ buttons.forEach(b=>b.disabled=true);
+ try{
+  img.src=url;await img.decode();
+  const canvas=document.createElement('canvas'),scale=Math.min(1,1800/Math.max(img.naturalWidth,img.naturalHeight));
+  canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+  canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+  canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+  coverData=canvas.toDataURL('image/webp',.89);
+  changed();
+ }catch{showStatus('无法读取图片，请换一张 JPG、PNG 或 WebP。',true)}
+ finally{URL.revokeObjectURL(url);buttons.forEach(b=>b.disabled=false)}
+};
+form.onsubmit=e=>{
+ e.preventDefault();
+ const next=values();
+ if(next.layout==='list'){
+  for(const name of ['characters','images'])next[name]=fields[name].value=saved[name];
+ }
+ try{ThemePreview.save(next);saved=next;showStatus('已保存在当前浏览器')}
+ catch{showStatus('未能保存，请检查浏览器存储权限或缩小图片。',true)}
+};
+restore();
+</script>
+</body>
+</html>
