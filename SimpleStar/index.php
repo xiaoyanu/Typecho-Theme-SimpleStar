@@ -1,9 +1,13 @@
 <?php
 /**
- * 以时间线展示文章的简约个人博客。
+ * 用朋友圈式时间线或紧凑列表展示文章，支持原地展开全文、图片和视频预览、文章搜索与评论回复。
+ * GitHub 开源地址 <a href="https://github.com/xiaoyanu/Typecho-Theme-SimpleStar" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">https://github.com/xiaoyanu/Typecho-Theme-SimpleStar</a>
  *
  * @package SimpleStar
+ * @author 周星星
  * @version 0.2.0
+ * @link https://github.com/xiaoyanu/Typecho-Theme-SimpleStar
+ * @since 1.3.0
  */
 
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
@@ -20,7 +24,8 @@ if ($this->is('index') && isset($_GET['simplestar_search'])) {
 
 $settings = simpleStarDefaults();
 foreach ($settings as $key => $default) {
-    $settings[$key] = $key === 'bio' ? (string) $options->bio : ($options->{$key} ?? $default);
+    $settings[$key] = in_array($key, ['bio', 'footerLeft', 'footerRight'], true)
+        ? (string) $options->{$key} : ($options->{$key} ?? $default);
 }
 $items = simpleStarValidSidebar($settings['sidebar']) ? json_decode($settings['sidebar'], true) : [];
 $about = null;
@@ -35,7 +40,9 @@ if ($hasFriendsPage) {
         . simpleStarIcon('users-round') . '<span>友人帐</span></a>' . $menu;
 }
 $assets = simpleStarEscape(rtrim($options->themeUrl, '/') . '/');
-$avatar = '<img class="face" src="' . $assets . 'media/avatar.svg" alt="">';
+$defaultAvatar = $assets . 'media/avatar.svg';
+$avatarUrl = simpleStarValidUrl($settings['blogAvatar']) ? simpleStarEscape($settings['blogAvatar']) : $defaultAvatar;
+$avatar = '<img class="face" src="' . $avatarUrl . '" data-fallback="' . $defaultAvatar . '" alt="">';
 $author = simpleStarEscape($settings['author']);
 $site = simpleStarEscape(html_entity_decode($options->title));
 $cover = simpleStarValidUrl($settings['cover']) ? simpleStarEscape($settings['cover']) : $assets . 'media/cover.svg';
@@ -140,7 +147,19 @@ if ($friendsPage) {
     </header>
     <?php require __DIR__ . '/articles.php'; ?>
     <?php endif; ?>
-    <footer class="foot"><span>© <?= date('Y') ?> <?= $site ?></span><span>Powered by Typecho</span></footer>
+    <?php
+    $variables = [
+        '{year}' => (new \Typecho\Date())->year, '{site}' => html_entity_decode($options->title),
+        '{url}' => $options->siteUrl, '{author}' => $settings['author'], '{theme}' => 'SimpleStar', '{typecho}' => 'Typecho',
+    ];
+    $left = simpleStarFooterText($settings['footerLeft'], $variables);
+    $right = simpleStarFooterText($settings['footerRight'], $variables);
+    if ($left !== '' || $right !== ''): ?>
+    <footer class="foot">
+        <?php if ($left !== ''): ?><span><?= $left ?></span><?php endif; ?>
+        <?php if ($right !== ''): ?><span class="foot-right"><?= $right ?></span><?php endif; ?>
+    </footer>
+    <?php endif; ?>
 </section>
 </div>
 <dialog id="search" aria-label="搜索文章">

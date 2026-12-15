@@ -53,6 +53,17 @@ foreach ($posts as $cid => $row) {
     $db->query($db->insert('table.relationships')->rows(['cid' => $cid, 'mid' => 10]));
 }
 $db->query($db->insert('table.relationships')->rows(['cid' => 4, 'mid' => 1]));
+$theme = json_decode($db->fetchRow($db->select('value')->from('table.options')->where('name = ?', 'theme:SimpleStar'))['value'], true);
+$theme['friends'] = json_encode([['name' => '小满的阳台', 'url' => 'https://example.org/', 'email' => 'xiaoman@example.org']]);
+$db->query($db->update('table.options')->rows(['value' => json_encode($theme)])->where('name = ?', 'theme:SimpleStar'));
+$parent = $db->query($db->insert('table.comments')->rows([
+    'cid' => 3, 'author' => '小满', 'mail' => 'XiaoMan@example.org', 'url' => 'https://example.org/garden',
+    'text' => '看来新同事很喜欢这个工位。[偷笑]', 'created' => $now - 1100, 'ownerId' => 1,
+]));
 $db->query($db->insert('table.comments')->rows([
-    'cid' => 3, 'author' => '小满', 'text' => '看来新同事很喜欢这个工位。[偷笑]', 'created' => $now - 1100,
+    'cid' => 3, 'author' => '阿屿', 'mail' => 'author@example.org', 'authorId' => 1, 'ownerId' => 1,
+    'parent' => $parent, 'text' => '它已经替我敲了两行代码。[捂脸]', 'created' => $now - 980,
+]));
+$db->query($db->insert('table.comments')->rows([
+    'cid' => 3, 'author' => '林一', 'text' => '窗边的光线真好。', 'created' => $now - 610,
 ]));

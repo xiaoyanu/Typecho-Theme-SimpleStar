@@ -33,7 +33,21 @@ function check(bool $ok, string $message): void
 if (isset($argv[1])) {
     [$url, $fields, $mode] = json_decode($argv[1], true);
     $options = Options::alloc();
+    if ($mode === 'custom') {
+        $options->blogAvatar = '/head.png?a=1&b=2';
+        $options->gravatarMirror = 'https://img.example.org';
+        $options->commentsAvatarRating = 'PG';
+        $options->footerLeft = '© {year} [{site}]({url}) · {author} / {theme}';
+        $options->footerRight = '[备案号](https://example.org/show?a=1&b=2) <img src=x> [坏链接](javascript:bad)';
+    }
+    if ($mode === 'disabled') {
+        $options->commentsAvatar = false;
+        $options->commentsShowUrl = false;
+        $options->footerLeft = null;
+        $options->footerRight = '';
+    }
     if ($mode === 'friends') {
+        $options->gravatarMirror = 'https://cdn.example.org/custom/avatar/';
         $options->friends = json_encode([
             ['name' => '小满 & 林一', 'url' => 'https://example.org/?a=1&b=2', 'avatar' => '/friends/a.png', 'description' => '<书房>'],
             ['name' => '木子', 'url' => 'https://example.net/', 'email' => 'Guest@example.org'],
@@ -120,6 +134,13 @@ function comment(string $url, array $fields, string $mode = ''): array
 }
 
 $db->query($db->update('table.contents')->rows(['created' => time() - 60]));
+$custom = request('http://localhost/', null, 'custom');
+check(substr_count($custom, 'src="/head.png?a=1&amp;b=2"') === 2, 'Custom avatar in both sidebar and feed');
+check(strpos($custom, '© ' . (new Typecho\Date())->year . ' <a href="http://localhost/"') !== false
+    && strpos($custom, '· 阿屿 / SimpleStar') !== false, 'Footer variables and home link');
+check(strpos($custom, 'href="https://example.org/show?a=1&amp;b=2"') !== false
+    && strpos($custom, '&lt;img src=x&gt;') !== false && strpos($custom, 'href="javascript:') === false, 'Safe footer links and text');
+check(strpos(request('http://localhost/', null, 'disabled'), '<footer class="foot"') === false, 'Hide empty footer');
 check(strpos(request(), 'simplestar_friends') === false, 'Hide empty friends menu');
 $home = request('http://localhost/', null, 'friends');
 check(strpos($home, '?simplestar_friends=1') !== false && strpos($home, 'data-post=') !== false, 'Friends menu on home');
@@ -156,11 +177,20 @@ check($visitor['author'] === $fields['author'] && $visitor['mail'] === $fields['
 foreach (['author' => '  ', 'mail' => '', 'text' => '   ', 'parent' => '9999', 'url' => 'https://'] as $key => $bad) {
     check(!comment($url, [$key => $bad] + $fields)['ok'], "Invalid $key");
 }
+foreach (['author', 'mail'] as $key) {
+    check(!comment($url, array_diff_key($fields, [$key => true]))['ok'], "Missing guest $key");
+}
 check(!comment($url, ['mail' => 'invalid'] + $fields)['ok'], 'Invalid email');
 check(!comment($url . 'broken', $fields)['ok'], 'Invalid token');
 $first = comment($url, $fields, 'friends');
 check($first['ok'] && !$first['waiting'] && $first['comment']['url'] === '', 'Optional URL');
 check(!isset($first['comment']['mail']), 'Email is private');
+$hash = hash('sha256', $fields['mail']);
+check(strpos($first['comment']['avatar'], 'https://cdn.example.org/custom/avatar/' . $hash . '?') === 0, 'Custom mirror path on submitted comment');
+check(!$first['comment']['isAuthor'] && preg_match('/^\d{4}-\d\d-\d\dT\d\d:\d\d$/', $first['comment']['created']), 'Visitor and local time');
+check(feed('custom')['posts'][1]['comments'][1]['avatar'] === 'https://img.example.org/avatar/' . $hash . '?s=96&d=404&r=pg', 'Bare mirror domain and Typecho rating');
+check(strpos(feed()['posts'][1]['comments'][1]['avatar'], 'https://gravatar.com/avatar/' . $hash . '?') === 0, 'Default Gravatar');
+check(feed('disabled')['posts'][1]['comments'][1]['avatar'] === '', 'Respect Typecho avatar privacy switch');
 check($first['comment']['isFriend'] && stripos(json_encode($first), $fields['mail']) === false, 'New comment matches email only');
 $friendFeed = feed('friends')['posts'][1]['comments'];
 check(array_column($friendFeed, 'isFriend') === [false, true], 'Historical comments match regardless of case');
@@ -169,6 +199,7 @@ check(!feed()['posts'][1]['comments'][1]['isFriend'], 'Removing the friend remov
 $singleUrl = feed('', 'http://localhost/index.php/archives/1/')['posts'][1]['commentUrl'];
 $reply = comment($singleUrl, ['parent' => $first['comment']['coid'], 'url' => 'https://example.org/'] + $fields, 'single');
 check($reply['comment']['replyTo'] === $fields['author'] && $reply['comment']['url'] === 'https://example.org/', 'Reply');
+check(feed('disabled')['posts'][1]['comments'][2]['url'] === '', 'Respect hidden visitor sites');
 $pending = comment($url, ['text' => '审核中的留言'] + $fields, 'moderated');
 check($pending['waiting'] && !$pending['comment'], 'Moderated response');
 $feed = feed();
@@ -178,6 +209,10 @@ $account = feed('login');
 check($account['visitor']['loggedIn'] && !$account['visitor']['mail'], 'Account email stays private');
 $login = comment($account['posts'][1]['commentUrl'], ['text' => '博主留言'], 'login');
 check($login['ok'] && $login['comment']['author'] === $account['visitor']['author'], 'Logged-in comment');
+check($login['comment']['isAuthor'] && feed()['posts'][1]['comments'][3]['isAuthor'], 'Author badge persists after refresh');
+$db->query($db->update('table.comments')->rows(['author' => $account['visitor']['author'], 'authorId' => 0])
+    ->where('coid = ?', $first['comment']['coid']));
+check(!feed()['posts'][1]['comments'][1]['isAuthor'], 'A guest with the same name is not the post author');
 $native = 'http://localhost/index.php/archives/1/comment';
 check(strpos(request($native, ['mail' => ''] + $fields, 'native'), '邮箱') !== false, 'Native route requires mail');
 check(request($native, $fields, 'native') === '', 'Native route accepts missing URL');

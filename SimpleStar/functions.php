@@ -21,6 +21,9 @@ function simpleStarDefaults(): array
     return [
         'author' => '阿屿',
         'bio' => '写代码，也写生活。',
+        'blogAvatar' => '',
+        'footerLeft' => '© {year} {site}',
+        'footerRight' => 'Powered by {typecho}',
         'sidebar' => <<<'JSON'
 [
   {"label":"关于","icon":"user-round","cid":2},
@@ -37,6 +40,7 @@ JSON,
         'cdnLightbox' => '',
         'cdnVideo' => '',
         'cdnCss' => '',
+        'gravatarMirror' => '',
         'cover' => '',
         'pageSize' => '3',
         'characters' => '100',
@@ -56,6 +60,12 @@ function simpleStarValidUrl($url): bool
 function simpleStarValidHttpUrl($url): bool
 {
     return $url === null || $url === '' || (simpleStarValidUrl($url) && $url[0] !== '/');
+}
+
+function simpleStarValidMirror($url): bool
+{
+    return $url === null || $url === '' || (simpleStarValidHttpUrl($url)
+        && parse_url($url, PHP_URL_USER) === null && strpbrk($url, '?#') === false);
 }
 
 function simpleStarValidFriends($json): bool

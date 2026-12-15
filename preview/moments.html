@@ -117,7 +117,12 @@ const expanded=new Set();
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dot=cat=>`<i class="dot ${topics[cat]}"></i>`;
 const category=cat=>`<button data-category="${cat}">${dot(cat)}<span>${cat}</span></button>`;
-const footer='<footer class="foot"><span>© 2026 阿屿的小栈</span><span>Powered by Typecho</span></footer>';
+function blogAvatar(){
+ return settings.blogAvatar?`<img class="face" src="${esc(settings.blogAvatar)}" alt="">`:avatar;
+}
+frame.addEventListener('error',event=>{
+ if(event.target.matches('img.face'))event.target.outerHTML=avatar;
+},true);
 const openGroups=new Set();
 const menuLinks=new Map();
 let aboutLink;
@@ -147,7 +152,7 @@ function controls(){
  aboutLink=null;
  const friends=settings.friends.length||settings.friendsIntro.trim()?`<button data-nav="friends" ${active==='friends'?'aria-current="page"':''}>${ThemePreview.menuIcon({icon:'users-round'})}友人帐</button>`:'';
  const custom=friends+sidebarItems(settings.sidebar);
- aside.innerHTML=`<button data-appearance></button><div class="bio">${avatar}<strong>${esc(settings.author)}</strong><p>${esc(settings.bio)}</p></div>
+ aside.innerHTML=`<button data-appearance></button><div class="bio">${blogAvatar()}<strong>${esc(settings.author)}</strong><p>${esc(settings.bio)}</p></div>
  <nav aria-label="博客导航">${Object.entries(pages).map(([id,label])=>`<button data-nav="${id}" ${id===active&&!state.category?'aria-current="page"':''}>${icon(id)}${label}</button>`).join('')}<button data-search aria-haspopup="dialog" aria-controls="search">${icon('search')}搜索</button>
  ${custom?`<button class="menu-toggle" aria-expanded="${state.mobileMenu}" aria-controls="sidebar-items">${icon('list',17)}菜单</button>`:''}</nav>
  ${custom?`<div id="sidebar-items" class="topics">${custom}</div>`:''}`;
@@ -160,8 +165,20 @@ function isFriend(mail){
 }
 const discussions=posts.map((p,i)=>({
  commentUrl:String(i),likes:{count:p.likes.length+(p.anonymous||0),names:p.likes,liked:false},
- comments:p.comments.map(([who,text,replyTo,mail],n)=>({coid:n+1,author:who??settings.author,text,replyTo,get isFriend(){return isFriend(mail)}}))
+ comments:p.comments.map(([who,text,replyTo,mail],n)=>({
+  coid:n+1,get author(){return who??settings.author},text,replyTo,isAuthor:who==null,get isFriend(){return isFriend(mail)},
+  created:'2026-'+p.date+(n?'T21:44':'T21:42'),url:mail?'https://example.org/xiaoman':'',
+  avatar:who==null?'../SimpleStar/media/avatar.svg':sketches[mail?2:8][0]
+ }))
 }));
+async function previewGravatar(mail){
+ if(!mail||!crypto.subtle)return '';
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(mail.trim().toLowerCase()));
+ const hash=Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
+ const mirror=new URL(settings.gravatarMirror||'https://gravatar.com');
+ const base=mirror.origin+(mirror.pathname.replace(/\/+$/,'')||'/avatar');
+ return base+'/'+hash+'?s=96&d=404&r=g';
+}
 const mountInteractions=simpleStarInteractions({
  posts:discussions,visitor,threaded:true,likeUrl:'like',
  async request(url,data){
@@ -172,7 +189,9 @@ const mountInteractions=simpleStarInteractions({
   const comments=discussions[Number(url)].comments;
   const replyTo=comments.find(c=>c.coid===Number(data.get('parent')))?.author;
   const mail=data.get('mail');
-  return {comment:{coid:comments.length+1,author:data.get('author'),url:data.get('url'),text:data.get('text').trim(),replyTo,get isFriend(){return isFriend(mail)}}};
+  const now=new Date(),created=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,16);
+  return {comment:{coid:comments.length+1,author:data.get('author'),url:data.get('url'),text:data.get('text').trim(),replyTo,
+   created,avatar:await previewGravatar(mail),get isFriend(){return isFriend(mail)}}};
  }
 });
 function interactions(i){
@@ -227,7 +246,7 @@ function story(i){
  const about=menuLinks.get(aboutLink);
  const tag=about?.url?'a':about?'button':'span';
  const target=about?.url?`href="${esc(about.url)}"`:about?`data-link="${aboutLink}"`:'';
- return `<article class="post" data-post="${i}" aria-label="${esc(posts[i].title)}"><${tag} ${target} class="pic" ${about?`aria-label="关于${esc(settings.author)}"`:''}>${avatar}</${tag}><div class="body">
+ return `<article class="post" data-post="${i}" aria-label="${esc(posts[i].title)}"><${tag} ${target} class="pic" ${about?`aria-label="关于${esc(settings.author)}"`:''}>${blogAvatar()}</${tag}><div class="body">
  <${tag} class="who" ${target}>${esc(settings.author)}</${tag}>
  <div id="body-${i}">${content(i,open)}</div>
  ${articles[i].folded?`<button class="expand" data-expand="${i}" aria-controls="body-${i}" aria-expanded="${open}">${expandLabel(i,open)}</button>`:''}
@@ -370,7 +389,11 @@ function screenBody(){
  }
 }
 function draw(){
- controls();page.innerHTML=screenBody()+footer;
+ controls();page.innerHTML=screenBody();
+ const footer=document.createElement('footer');
+ footer.className='foot';
+ footer.append(ThemePreview.footer(settings));
+ if(footer.childElementCount)page.append(footer);
  for(const img of page.querySelectorAll('.friend-avatar img'))img.addEventListener('error',()=>img.remove(),{once:true});
  mountInteractions(page);
  const coverImage=page.querySelector('.cover img');

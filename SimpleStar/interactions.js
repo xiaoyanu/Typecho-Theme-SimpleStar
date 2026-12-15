@@ -98,7 +98,7 @@ function simpleStarInteractions({posts, visitor, threaded, newestFirst, likeUrl,
   }
   // 在评论和回复按钮打开新编辑器之前处理外部点击，保留当前点击目标的焦点。
   document.addEventListener('click', event => {
-    if (!editor || editor.form.contains(event.target)) return;
+    if (!editor || editor.form.contains(event.target) || event.target.closest('a.comment-avatar')) return;
     if (event.target.closest('.ellipsis,.action') && editor.form.parentElement?.contains(event.target)) return;
     editor.close(false);
   }, true);
@@ -126,9 +126,9 @@ function simpleStarInteractions({posts, visitor, threaded, newestFirst, likeUrl,
       <div class="reply-target" hidden><span></span><button type="button">取消回复</button></div>
       <div class="comment-text" contenteditable="true" role="textbox" aria-label="评论内容" aria-multiline="true" aria-required="true"></div>
       <div class="visitor-fields" hidden>
-        <input name="author" autocomplete="nickname" placeholder="名称" aria-label="访客名称" maxlength="150" required>
-        <input name="mail" type="email" autocomplete="email" placeholder="邮箱" aria-label="访客邮箱" maxlength="150" required>
-        <input name="url" type="url" autocomplete="url" placeholder="网址（选填）" aria-label="访客网址（选填）" maxlength="255">
+        <label><input name="author" autocomplete="nickname" placeholder="昵称" aria-label="昵称" maxlength="150" required></label>
+        <label><input name="mail" type="email" autocomplete="email" placeholder="邮箱" aria-label="邮箱" maxlength="150" required></label>
+        <label><input name="url" type="url" autocomplete="url" placeholder="网址" aria-label="网址" maxlength="255"></label>
       </div>
       <div class="respond">
         <button type="button" data-profile aria-label="访客资料" title="访客资料" aria-expanded="false">${icon('profile', 19)}</button>
@@ -297,6 +297,28 @@ function simpleStarInteractions({posts, visitor, threaded, newestFirst, likeUrl,
     text.focus();
   }
 
+  function commentAvatar(comment) {
+    const linked = /^https?:\/\//i.test(comment.url);
+    const avatar = node(linked ? 'a' : 'span', 'comment-avatar', Array.from(comment.author.trim())[0] || '访');
+    if (linked) {
+      avatar.href = comment.url;
+      avatar.target = '_blank';
+      avatar.rel = 'ugc nofollow noopener noreferrer';
+      avatar.title = comment.author + '的主页';
+      avatar.setAttribute('aria-label', avatar.title);
+    } else avatar.setAttribute('aria-hidden', 'true');
+    if (comment.avatar) {
+      const image = new Image();
+      image.alt = '';
+      image.loading = 'lazy';
+      image.referrerPolicy = 'no-referrer';
+      image.onerror = () => image.remove();
+      image.src = comment.avatar;
+      avatar.append(image);
+    }
+    return avatar;
+  }
+
   function refresh(area, post) {
     const {likes, comments, commentUrl} = post;
     const box = area.querySelector('.reactions');
@@ -313,28 +335,39 @@ function simpleStarInteractions({posts, visitor, threaded, newestFirst, likeUrl,
     if (!comments.length) return;
     const thread = node('div', 'thread');
     for (const comment of comments) {
-      const row = node('p', '');
+      const row = node('div', 'comment-row');
       const reply = !!(threaded && commentUrl && comment.coid);
-      const name = node(reply ? 'button' : 'b', '', comment.author);
+      const name = node(reply ? 'button' : 'b', 'comment-name', comment.author);
       if (reply) {
+        row.classList.add('can-reply');
+        name.type = 'button';
         name.setAttribute('aria-label', '回复' + comment.author);
-        name.onclick = () => { if (!post.sending) compose(area, post, comment); };
+        // 昵称按钮保留键盘入口，鼠标和触屏可点击整行。拖选文字时不抢走焦点。
+        row.onclick = event => {
+          if (post.sending || event.target.closest('a')) return;
+          const selection = window.getSelection();
+          if (selection && !selection.isCollapsed && selection.containsNode(row, true)) return;
+          compose(area, post, comment);
+        };
       }
-      row.append(name);
-      if (comment.isFriend) row.append(node('span', 'friend-tag', '好友'));
-      if (/^https?:\/\//i.test(comment.url)) {
-        const link = node('a', 'visitor-site', '↗');
-        link.href = comment.url;
-        link.target = '_blank';
-        link.rel = 'ugc nofollow noopener noreferrer';
-        link.title = comment.author + '的主页';
-        link.setAttribute('aria-label', link.title);
-        row.append(link);
-      }
-      if (comment.replyTo) row.append(node('span', 'reply', '回复'), node('b', '', comment.replyTo));
+      const content = node('div', 'comment-content');
+      const meta = node('div', 'comment-meta');
+      meta.append(name);
+      if (comment.isAuthor) meta.append(node('span', 'author-tag', '作者'));
+      else if (comment.isFriend) meta.append(node('span', 'friend-tag', '好友'));
+      // 按站点时区显示，避免浏览器再次转换时间。
+      const [date, clock] = comment.created.split('T');
+      const [, month, day] = date.split('-');
+      const time = node('time', '', Number(month) + '月' + Number(day) + '日 ' + clock);
+      time.dateTime = comment.created;
+      meta.append(time);
+      const line = node('p', '');
+      if (comment.replyTo) line.append('回复 ', node('b', 'comment-name', comment.replyTo), '：');
       const body = node('span', 'says');
       body.append(format(comment.text));
-      row.append(body);
+      line.append(body);
+      content.append(meta, line);
+      row.append(commentAvatar(comment), content);
       thread.append(row);
     }
     box.append(thread);

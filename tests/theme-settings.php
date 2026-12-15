@@ -54,6 +54,10 @@ $defaults = simpleStarDefaults();
 $settings = array_replace($defaults, [
     'author' => '阿屿的小站',
     'bio' => null,
+    'blogAvatar' => '/images/avatar.webp',
+    'gravatarMirror' => 'https://avatar.example.org/gravatar/avatar/',
+    'footerLeft' => '© 2020–{year} [{site}]({url})',
+    'footerRight' => null,
     'cover' => null,
     'showCover' => '0',
     'mode' => 'dark',
@@ -71,6 +75,7 @@ switch ($argv[1]) {
     case 'save':
         check(simpleStarReadOption($current) === $defaults, 'Activation defaults');
         check($defaults['assetSource'] === 'local', 'Assets default to local');
+        check(($defaults['footerLeft'] ?? null) === '© {year} {site}' && $defaults['footerRight'] === 'Powered by {typecho}', 'Default footer');
         check($defaults['friends'] === '[]' && simpleStarValidFriends('[]'), 'Friends default to empty');
         check($defaults['friendsIntro'] === '' && $defaults['cdnCore'] === '', 'Friends notice and CDN overrides default to empty');
         foreach (['https://cdn.example.org/a.js', 'http://cdn.example.org/a.css', '', null] as $url) {
@@ -100,6 +105,12 @@ switch ($argv[1]) {
         check(simpleStarReadOption($backup)['settings'] === $defaults, 'Initial backup');
         submitSettings($settings);
         check(simpleStarReadOption($current) === $settings, 'Native settings save');
+        foreach (['//other.org/avatar/', 'https://a.org/?id=', 'https://a.org/#frag', 'https://user@a.org/'] as $bad) {
+            submitSettings(['gravatarMirror' => $bad] + $settings);
+            check(simpleStarReadOption($current) === $settings, 'Reject invalid Gravatar endpoint');
+        }
+        submitSettings(['blogAvatar' => 'javascript:alert(1)'] + $settings);
+        check(simpleStarReadOption($current) === $settings, 'Reject invalid blog avatar');
         submitSettings(['simplestar_action' => 'backup', 'author' => '未保存']);
         check(simpleStarReadOption($backup)['settings'] === $settings, 'Backup replaces saved values only');
         submitSettings(['pageSize' => '0'] + $settings);
@@ -132,6 +143,9 @@ switch ($argv[1]) {
         check(simpleStarFriends() === json_decode($settings['friends'], true), 'Read restored friends with optional email');
         $form = Config::alloc()->config();
         check($form->getInput('bio')->value === '', 'Cleared bio stays empty');
+        check($form->getInput('footerRight')->value === '', 'Cleared footer stays empty');
+        check($form->getInput('blogAvatar')->value === $settings['blogAvatar']
+            && $form->getInput('gravatarMirror')->value === $settings['gravatarMirror'], 'Restore avatar options');
         ob_start();
         $form->render();
         $html = ob_get_clean();

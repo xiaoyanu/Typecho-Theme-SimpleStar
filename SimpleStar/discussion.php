@@ -1,6 +1,7 @@
 <?php
 
 use Typecho\Config;
+use Typecho\Date;
 use Typecho\Db;
 use Typecho\Request;
 use Typecho\Response;
@@ -27,7 +28,7 @@ function simpleStarVisitor(Archive $archive): array
     ];
 }
 
-// 只在服务端按邮箱匹配，公开评论不包含邮箱或邮箱摘要。
+// 友链邮箱仅在服务端匹配，公开评论不包含邮箱原文。
 function simpleStarIsFriend(string $mail): bool
 {
     static $addresses;
@@ -43,13 +44,29 @@ function simpleStarIsFriend(string $mail): bool
     return isset($addresses[$mail]);
 }
 
+function simpleStarCommentAvatar(string $mail): string
+{
+    $mail = strtolower(trim($mail));
+    $options = Options::alloc();
+    if ($mail === '' || !$options->commentsAvatar) return '';
+    $base = $options->gravatarMirror;
+    if (!$base || !simpleStarValidMirror($base)) $base = 'https://gravatar.com';
+    $base = rtrim($base, '/');
+    if (!parse_url($base, PHP_URL_PATH)) $base .= '/avatar';
+    return $base . '/' . hash('sha256', $mail) . '?s=96&d=404&r=' . strtolower($options->commentsAvatarRating);
+}
+
 function simpleStarPublicComment(array $row, string $replyTo): array
 {
     $url = $row['url'] ?? '';
+    $isAuthor = (int) $row['authorId'] > 0 && (int) $row['authorId'] === (int) $row['ownerId'];
     return [
         'coid' => (int) $row['coid'],
         'author' => (string) $row['author'],
-        'isFriend' => simpleStarIsFriend($row['mail'] ?? ''),
+        'isAuthor' => $isAuthor,
+        'isFriend' => !$isAuthor && simpleStarIsFriend($row['mail'] ?? ''),
+        'created' => (new Date((int) $row['created']))->format('Y-m-d\TH:i'),
+        'avatar' => simpleStarCommentAvatar($row['mail'] ?? ''),
         'url' => Options::alloc()->commentsShowUrl && preg_match('~^https?://~i', $url) && simpleStarValidUrl($url) ? $url : '',
         'text' => (string) $row['text'],
         'parent' => (int) $row['parent'],
@@ -68,7 +85,7 @@ function simpleStarComments(Archive $archive): array
 
     $db = Db::get();
     $order = Options::alloc()->commentsOrder === 'DESC' ? Db::SORT_DESC : Db::SORT_ASC;
-    $rows = $db->fetchAll($db->select('cid', 'coid', 'author', 'mail', 'url', 'text', 'parent')
+    $rows = $db->fetchAll($db->select('cid', 'coid', 'author', 'authorId', 'ownerId', 'created', 'mail', 'url', 'text', 'parent')
         ->from('table.comments')->where('cid IN ?', $ids)
         ->where('status = ? AND type = ?', 'approved', 'comment')->order('coid', $order));
     $authors = $comments = [];
@@ -132,7 +149,7 @@ function simpleStarHandleComment(Archive $archive): void
         $feedback->action();
         $waiting = $feedback->status !== 'approved';
         $comment = $waiting ? null : simpleStarPublicComment(
-            $feedback->toColumn(['coid', 'author', 'mail', 'url', 'text', 'parent']), $replyTo
+            $feedback->toColumn(['coid', 'author', 'authorId', 'ownerId', 'created', 'mail', 'url', 'text', 'parent']), $replyTo
         );
         $result = ['ok' => true, 'waiting' => $waiting, 'comment' => $comment];
     } catch (CommentException $error) {

@@ -27,8 +27,15 @@ function simpleStarAddSettings(Form $form): void
     $author = new Text('author', null, $defaults['author'], '博主名称');
     $form->addInput($author->addRule('required', '请填写博主名称。')
         ->addRule(static fn($name) => trim($name) !== '', '请填写博主名称。'));
-    // Typecho 把留空的输入存为 null，配置页不能再用初次启用的简介回填。
-    $form->addInput(new Text('bio', null, $form->getAttribute('action') ? '' : $defaults['bio'], '个人简介'));
+    // Typecho 把留空的输入存为 null，仅在启用主题时填入默认文案。
+    $activating = !$form->getAttribute('action');
+    $form->addInput(new Text('bio', null, $activating ? $defaults['bio'] : '', '个人简介'));
+    $avatar = new Text('blogAvatar', null, '', '博客头像 URL', '用于侧栏和文章列表，留空使用主题内置头像。');
+    $form->addInput($avatar->addRule('simpleStarValidUrl', '请填写 http://、https:// 或 / 开头的头像地址。'));
+    foreach (['footerLeft' => '页脚左侧', 'footerRight' => '页脚右侧'] as $name => $label) {
+        $form->addInput(new Text($name, null, $activating ? $defaults[$name] : '', $label,
+            '留空隐藏。支持 {year}、{site}、{author}、{url}、{theme}、{typecho} 和链接，如 [{site}]({url})。'));
+    }
 
     $sidebar = new Textarea('sidebar', null, $defaults['sidebar'], '侧栏菜单 JSON',
         '首页、归档、搜索固定显示。每项填写 label 和 cid（独立页面）、url、children（子菜单）或 categories（自动分类）之一。'
@@ -70,6 +77,9 @@ function simpleStarAddSettings(Form $form): void
         $item->input->setAttribute('type', 'url')->setAttribute('placeholder', '留空使用 jsDelivr 默认地址');
         $form->addInput($item->addRule('simpleStarValidHttpUrl', '请填写完整的 http:// 或 https:// 地址，或留空使用默认地址。'));
     }
+    $mirror = new Text('gravatarMirror', null, '', 'Gravatar 加速镜像',
+        '留空使用官方服务。可填镜像域名或完整路径前缀，如 https://example.org/avatar/。');
+    $form->addInput($mirror->addRule('simpleStarValidMirror', '请填写不含登录信息、查询参数和片段的 HTTP 或 HTTPS 地址。'));
     $cover = new Text('cover', null, '', '封面图片 URL', '留空使用内置封面。');
     $form->addInput($cover->addRule('simpleStarValidUrl', '请填写 http://、https:// 或 / 开头的地址。'));
     foreach ([
@@ -144,6 +154,9 @@ function simpleStarCopySettings(Form $form, bool $restore): void
 
 function simpleStarBackupPanel(Form $form): void
 {
+    $form->setAttribute('data-site', htmlspecialchars(html_entity_decode(Options::alloc()->title), ENT_QUOTES, 'UTF-8'));
+    $form->setAttribute('data-url', htmlspecialchars(Options::alloc()->siteUrl, ENT_QUOTES, 'UTF-8'));
+    $form->setAttribute('data-year', (new Date())->year);
     $request = Request::getInstance();
     if ($request->isPost() && isset($_POST['simplestar_action'])) {
         User::alloc()->pass('administrator');

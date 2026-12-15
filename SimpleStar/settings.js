@@ -1,8 +1,9 @@
-// 仅在本地预览中代替 Typecho 的主题设置。
+// 后台和独立预览共用的设置校验与展示。仅独立预览使用本地存储。
 const ThemePreview=(()=>{
  const key='simplestar.preview.settings';
  const defaults={
-  author:'阿屿',bio:'写代码，也写生活。',
+  author:'阿屿',bio:'写代码，也写生活。',blogAvatar:'',gravatarMirror:'',
+  footerLeft:'© {year} {site}',footerRight:'Powered by {typecho}',
   sidebar:[{label:'关于',icon:'user-round',cid:2},{label:'内容分类',icon:'tags',categories:true}],
   friends:[
    {name:'小满的阳台',url:'https://example.org/xiaoman',email:'xiaoman@example.org',avatar:'https://example.org/avatars/plant.svg',description:'种花，记录四季。'},
@@ -23,6 +24,34 @@ const ThemePreview=(()=>{
  }
  function validHttpUrl(value){
   return /^https?:\/\/[^/]/i.test(value)&&validUrl(value);
+ }
+ function validMirror(value){
+  return validHttpUrl(value)&&!/[?#]/.test(value)&&!/^https?:\/\/[^/]*@/i.test(value);
+ }
+ function footer({author,footerLeft,footerRight},{site='阿屿的小栈',url='/',year=new Date().getFullYear()}={}){
+  const variables={year,site,url,author,theme:'SimpleStar',typecho:'Typecho'};
+  const expand=text=>text.replace(/\{(year|site|url|author|theme|typecho)\}/g,(_,name)=>variables[name]);
+  const result=document.createDocumentFragment();
+  for(const [index,value] of [footerLeft,footerRight].entries()){
+   const template=value.trim();
+   if(!template)continue;
+   const side=document.createElement('span');
+   if(index)side.className='foot-right';
+   const parts=template.split(/\[([^\[\]]+)\]\(([^\s)]+)\)/);
+   side.append(expand(parts[0]));
+   for(let i=1;i<parts.length;i+=3){
+    const label=expand(parts[i]),href=expand(parts[i+1]);
+    if(validUrl(href)){
+     const link=document.createElement('a');
+     link.href=href;
+     link.textContent=label;
+     side.append(link);
+    }else side.append(label);
+    side.append(expand(parts[i+2]));
+   }
+   result.append(side);
+  }
+  return result;
  }
  function validateSidebar(items,parent='侧栏'){
   if(!Array.isArray(items))throw new Error(parent+'需要填写 JSON 数组。');
@@ -66,6 +95,9 @@ const ThemePreview=(()=>{
    if(typeof saved.friendsIntro!=='string')saved.friendsIntro='';
    if(saved.assetSource!=='cdn')saved.assetSource='local';
    if(!validUrl(saved.cover))saved.cover='';
+   if(!validUrl(saved.blogAvatar))saved.blogAvatar='';
+   if(!validMirror(saved.gravatarMirror))saved.gravatarMirror='';
+   for(const key of ['footerLeft','footerRight'])if(typeof saved[key]!=='string')saved[key]=defaults[key];
    if(!Number.isSafeInteger(saved.pageSize)||saved.pageSize<1)saved.pageSize=defaults.pageSize;
    try{validateSidebar(saved.sidebar)}catch{saved.sidebar=defaults.sidebar}
    try{validateFriends(saved.friends)}catch{saved.friends=[]}
@@ -119,6 +151,6 @@ const ThemePreview=(()=>{
    return '<p>'+lines.map(inline).join('<br>')+'</p>';
   }).join('');
  }
- return {read,save,defaults,key,validUrl,validHttpUrl,validEmail,validateSidebar,validateFriends,menuIcon,markdown};
+ return {read,save,defaults,key,validUrl,validHttpUrl,validMirror,footer,validEmail,validateSidebar,validateFriends,menuIcon,markdown};
 })();
 const avatar="<svg class=\"face\" viewBox=\"0 0 120 120\" aria-hidden=\"true\">\n<circle cx=\"60\" cy=\"60\" r=\"60\" fill=\"#edf0ee\"/><g stroke=\"#373938\" stroke-width=\"3.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<path d=\"M21 65C17 4 100 3 99 65\" stroke-width=\"8\" fill=\"none\"/><path d=\"M23 66Q19 12 85 28\" stroke=\"#9babae\" stroke-width=\"3\" fill=\"none\"/>\n<path fill=\"#ffcd81\" d=\"M26 62Q24 47 32 28 42 29 54 39q11-2 18 0 10-10 21-12 6 16 4 35 17 33-30 36-57 1-41-36Z\"/>\n<path d=\"M34 46l2-10 10 6m34 0 10-7 1 12\" fill=\"#e69476\" stroke=\"none\"/>\n<path d=\"M46 87Q36 76 49 73q10-2 15-15 5 14 13 14 15 1 11 15-1 6-22 7-16 0-20-7Z\" fill=\"#fff7e3\" stroke=\"none\"/>\n<path d=\"M60 42v6m8-6-1 6m-15-5 2 5\" stroke=\"#dd9158\"/>\n<path d=\"M47 64v4m33-4v4\" stroke-width=\"4.8\"/>\n<path d=\"M57 73q3 5 7 0 3 5 7 0m-9-4h4l-2 2z\" stroke-width=\"2.1\"/>\n<path fill=\"#58717a\" d=\"M24 56q11-2 10 8l-1 14q-1 8-11 5-9-3-8-14t10-13ZM96 55q-7-1-6 9l1 13q0 9 9 6 8-3 7-16-1-10-11-12Z\"/>\n<path d=\"M24 62q-3 7-1 14m75-14 1 13\" stroke=\"#bdcdd1\"/>\n<path d=\"M29 115q3-25 18-24 20 7 33-1 11 0 15 23\" fill=\"#82999f\"/>\n<path d=\"m43 93 18 12 18-12m-24 9-1 10m14-10 2 10\" fill=\"none\" stroke-width=\"2\"/>\n</g><g fill=\"#fff\"><path d=\"M14 23q0 8-6 8 6 0 6 8 0-8 6-8-6 0-6-8m90 7q0 9-6 9 6 0 6 8 0-8 6-8-6 0-6-9\"/></g></svg>";

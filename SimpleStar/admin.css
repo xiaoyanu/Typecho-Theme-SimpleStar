@@ -48,7 +48,8 @@ p{font-size:13px;color:var(--sub)}
 textarea{font:13px/1.65 Consolas,"Microsoft YaHei",monospace;resize:vertical;tab-size:2;background:#f8f9fa;min-height:125px}
 textarea:focus-visible{outline:2px solid #4b778d}
 [aria-invalid=true]{border-color:#b44434}
-#sidebarError,#coverError{color:#ac3729;overflow-wrap:anywhere;margin-top:5px}
+[role=alert]{color:#ac3729;overflow-wrap:anywhere;margin-top:5px}
+[role=alert]:empty{display:none}
 #site section+section,#display section{margin-top:17px;padding-top:17px}
 #site .line button{font-size:12px;min-height:32px;padding:4px 9px}
 #site .line+p{margin:6px 0 9px}
@@ -56,6 +57,15 @@ textarea:focus-visible{outline:2px solid #4b778d}
 #site summary{cursor:pointer;color:#365a71}
 #site a{color:#365a71;text-underline-offset:3px}
 #site code{font:13px Consolas,monospace;white-space:nowrap}
+.footerFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#footerExample{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 14px;padding:10px 12px;background:#f5f7f8;border-radius:8px;font-size:13px;color:var(--sub);overflow-wrap:anywhere;margin:2px 0 10px}
+#footerExample:empty{display:none}
+#footerExample .foot-right{margin-left:auto;text-align:right}
+#footerExample+p{overflow-wrap:anywhere}
+#site #footerExample+p code{white-space:normal}
+#footerVars{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+#footerVars button{font-size:12px;min-height:32px;padding:4px 9px;color:#365a71}
+@container editor (max-width:565px){.footerFields{grid-template-columns:minmax(0,1fr);gap:0}}
 #friends{--hint:var(--sub);--soft:#f0f4f5}
 #friends>section+section{border-top:1px solid var(--line);margin-top:20px;padding-top:18px}
 #friends .introEditor>p{margin-top:4px}
@@ -126,7 +136,7 @@ textarea:focus-visible{outline:2px solid #4b778d}
 .sampleIntro :is(ul,ol){padding-left:17px}
 .sampleIntro blockquote{border-left:2px solid var(--block);padding-left:7px}
 .rail{padding:20px 9px;border-right:1px solid var(--rule);min-width:0;text-align:center}
-.rail .face{width:46px;height:46px;margin:0 auto 7px}
+.rail .face{display:block;width:46px;height:46px;object-fit:cover;border-radius:50%;margin:0 auto 7px}
 .rail strong{font-size:14px}
 .rail small{display:block;color:var(--hint);margin-top:4px;font-size:11px}
 .rail nav{text-align:left;margin-top:14px}

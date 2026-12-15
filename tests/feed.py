@@ -1,9 +1,14 @@
 """Against the disposable Typecho site installed by test-feed.sh only."""
+import hashlib
 import os
+import re
 import unittest
+from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
 HOME = f"http://127.0.0.1:{int(os.environ.get('PORT', 18083))}/"
+ROOT = Path(__file__).resolve().parents[1]
+VERSION = re.search(r"@version (\d+\.\d+\.\d+)\b", (ROOT / "SimpleStar/index.php").read_text(encoding="utf-8"))[1]
 
 
 class SiteTest(unittest.TestCase):
@@ -26,6 +31,8 @@ class SiteTest(unittest.TestCase):
         self.page.set_default_timeout(8000)
         self.errors = []
         self.page.on("pageerror", lambda error: self.errors.append(str(error)))
+        self.page.context.route("https://gravatar.com/**", lambda route: route.fulfill(
+            path=ROOT / "preview/media/cat.webp"))
         self.initial = self.page.goto(HOME, wait_until="domcontentloaded").text()
         self.find = self.page.locator
         self.assertIn('data-title="窗边的新工位"', self.initial)
@@ -41,7 +48,10 @@ class SiteTest(unittest.TestCase):
         self.find("#name").fill("typecho")
         self.find("#password").fill("test.local")
         self.find("form[name=login] button").click()
-        self.page.wait_for_url(target, wait_until="domcontentloaded")
+        welcome = HOME + "admin/welcome.php"
+        self.page.wait_for_url(lambda url: url in (target, welcome), wait_until="domcontentloaded")
+        if self.page.url == welcome:
+            self.page.goto(target, wait_until="domcontentloaded")
 
 
 class Touch(SiteTest):
@@ -91,16 +101,56 @@ class Touch(SiteTest):
         positions = self.find(".tabs button, #togglePreview").evaluate_all(
             "buttons => buttons.map(button => button.getBoundingClientRect().top)")
         self.assertEqual(positions.count(positions[-1]), 3)
-        self.check_inputs("#site .text input, #site textarea", 3)
+        self.check_inputs("#site .text input, #site textarea", 6)
         self.find('#editor [aria-controls="display"]').tap()
         self.check_inputs("#display .text input, #display .numbers input", 4)
         self.find('#editor [aria-controls="assets"]').tap()
+        self.check_inputs('#assets [name="gravatarMirror"]', 1)
         self.find('#editor [name="assetSource"][value="cdn"]').check()
         self.check_inputs("#cdnUrls input", 4)
         self.find('#editor [aria-controls="friends"]').tap()
         self.check_inputs("#friendsIntro", 1)
         self.find("#addFriend").tap()
         self.check_inputs("#friendForm input", 5)
+
+    def test_comment_row_tap(self):
+        self.page.set_viewport_size({"width": 320, "height": 568})
+        first = self.find("#post-3 .comment-row").first
+        self.assertTrue(first.evaluate("row => row.scrollWidth <= row.clientWidth"))
+        first.locator(".says").tap()
+        expect(self.find(".reply-target span")).to_have_text("回复 小满")
+        self.check_inputs(".comment-text", 1)
+        self.find(".comment-text").fill("我的草稿")
+        self.find("#post-3 .comment-row").nth(1).locator(".comment-avatar").tap()
+        expect(self.find(".reply-target span")).to_have_text("回复 阿屿")
+        expect(self.find(".comment-text")).to_have_text("我的草稿")
+
+    def test_visitor_fields_required_markers_and_submission(self):
+        self.page.set_viewport_size({"width": 320, "height": 680})
+        self.find("#post-4 .ellipsis").tap()
+        self.find("#post-4").get_by_text("评论", exact=True).tap()
+        self.find(".comment-text").fill("没有个人网站也能留言。")
+        submit = self.find(".composer [type=submit]")
+        submit.tap()
+        fields = self.find(".visitor-fields input")
+        expect(fields.first).to_be_focused()
+        self.assertEqual(fields.evaluate_all("""inputs => inputs.map(el => [el.placeholder, el.required,
+            getComputedStyle(el.parentElement, '::before').content.includes('*')])"""),
+            [["昵称", True, True], ["邮箱", True, True], ["网址", False, False]])
+        fields.first.fill("    ")
+        submit.tap()
+        expect(fields.first).to_be_focused()
+        fields.first.fill("小雨")
+        submit.tap()
+        expect(fields.nth(1)).to_be_focused()
+        fields.nth(1).fill("invalid")
+        submit.tap()
+        expect(fields.nth(1)).to_be_focused()
+        fields.nth(1).fill("rain@example.org")
+        submit.tap()
+        row = self.find("#post-4 .comment-row").last
+        expect(row.locator(".says")).to_have_text("没有个人网站也能留言。")
+        expect(row.locator("a")).to_have_count(0)
 
     def test_search_waits_for_ime_confirmation(self):
         self.find("[data-search]").tap()
@@ -122,10 +172,120 @@ class Touch(SiteTest):
 
 
 class Feed(SiteTest):
+    def test_whole_comment_replies_except_linked_avatar(self):
+        rows = self.find("#post-3 .comment-row")
+        first, second = rows.first, rows.nth(1)
+        expect(first.locator(".friend-tag")).to_have_text("好友")
+        expect(second.locator(".author-tag")).to_have_text("作者")
+        expect(first.locator("time")).to_have_text(re.compile(r"^\d+月\d+日 \d\d:\d\d$"))
+        expect(second.locator("p")).to_contain_text("回复 小满：它已经")
+        expect(first.locator("a")).to_have_count(1)
+        expect(first).not_to_contain_text("↗")
+        digest = hashlib.sha256(b"xiaoman@example.org").hexdigest()
+        avatar = first.locator("a.comment-avatar")
+        expect(avatar.locator("img")).to_have_attribute("src", re.compile("^https://gravatar.com/avatar/" + digest))
+        self.page.context.route("https://example.org/garden", lambda route: route.fulfill(body="garden"))
+        with self.page.expect_popup() as other:
+            avatar.click()
+        other.value.wait_for_url("https://example.org/garden")
+        other.value.close()
+        expect(self.find(".composer")).to_have_count(0)
+        for target in [".says", "time", ".comment-name", ".friend-tag", ".wechat-emoji"]:
+            first.locator(target).click()
+            expect(self.find(".reply-target span")).to_have_text("回复 小满")
+            expect(self.find(".comment-text")).to_be_focused()
+            self.page.keyboard.press("Escape")
+        first.click(position={"x": 3, "y": 3})
+        expect(self.find(".reply-target span")).to_have_text("回复 小满")
+        self.page.keyboard.press("Escape")
+        rows.nth(2).locator(".comment-avatar").click()
+        expect(self.find(".reply-target span")).to_have_text("回复 林一")
+        self.page.keyboard.press("Escape")
+        second.locator("button.comment-name").press("Enter")
+        expect(self.find(".reply-target span")).to_have_text("回复 阿屿")
+        self.page.keyboard.press("Escape")
+        first.locator(".says").evaluate("el => {getSelection().selectAllChildren(el); el.click()}")
+        expect(self.find(".composer")).to_have_count(0)
+        self.page.evaluate("getSelection().removeAllRanges()")
+        second.locator("p b").click()
+        expect(self.find(".reply-target span")).to_have_text("回复 阿屿")
+        self.find(".comment-text").fill("给新同事留点空间。")
+        self.find("[data-profile]").click()
+        form = self.find(".composer")
+        form.locator("[name=author]").fill("晴天")
+        form.locator("[name=mail]").fill("reader@example.org")
+        form.locator("[name=url]").fill("https://example.org/reader")
+        form.locator("[type=submit]").click()
+        expect(rows.last.locator("p")).to_have_text("回复 阿屿：给新同事留点空间。")
+        expect(rows.last.locator("a.comment-avatar")).to_have_attribute("href", "https://example.org/reader")
+        expect(rows.last.locator(".comment-avatar img")).to_be_visible()
+        self.page.reload(wait_until="domcontentloaded")
+        expect(rows.last.locator("p")).to_have_text("回复 阿屿：给新同事留点空间。")
+        self.assertEqual(self.page.url, HOME)
+
+    def test_avatar_mirror_and_footer_settings(self):
+        self.login("options-theme.php")
+        admin = HOME + "admin/options-theme.php"
+        editor = self.find("#editor")
+        avatar = editor.locator('[name="blogAvatar"]')
+        mirror = editor.locator('[name="gravatarMirror"]')
+        left = editor.locator('[name="footerLeft"]')
+        right = editor.locator('[name="footerRight"]')
+        defaults = [field.input_value() for field in [avatar, mirror, left, right]]
+        self.page.route("https://img.example.org/**", lambda route: route.abort())
+
+        def save():
+            with self.page.expect_navigation():
+                editor.locator('[type="submit"]').click()
+
+        try:
+            avatar.fill("/usr/uploads/test/workspace.webp")
+            left.fill("© {year} [{site}]({url}) · {author} / ")
+            editor.locator('#footerVars [value="{theme}"]').click()
+            expect(left).to_have_value("© {year} [{site}]({url}) · {author} / {theme}")
+            expect(editor.locator("#footerExample")).to_contain_text("阿屿 / SimpleStar")
+            right.fill("")
+            editor.locator('[aria-controls="assets"]').click()
+            mirror.fill("https://img.example.org/?param=")
+            editor.locator('[type="submit"]').click()
+            expect(editor.locator("#gravatarMirrorError")).to_be_visible()
+            mirror.fill("https://img.example.org")
+            save()
+            expect(right).to_have_value("")
+            expect(mirror).to_have_value("https://img.example.org")
+            self.page.goto(HOME, wait_until="domcontentloaded")
+            expect(self.find(".foot span")).to_have_count(1)
+            expect(self.find(".foot a")).to_have_attribute("href", HOME)
+            expect(self.find(".foot")).to_contain_text("阿屿 / SimpleStar")
+            self.assertIn("https://img.example.org/avatar/", self.find("#discussion-data").text_content().replace("\\/", "/"))
+            fallback = self.find("#post-3 .comment-avatar").first
+            fallback.scroll_into_view_if_needed()
+            expect(fallback.locator("img")).to_have_count(0)
+            expect(fallback).to_have_text("小")
+            self.find(".older .next").click()
+            expect(self.find("#post-6 .face")).to_be_visible()
+            for image in self.find(".face").all():
+                expect(image).to_have_attribute("src", "/usr/uploads/test/workspace.webp")
+                self.assertTrue(image.evaluate("el => el.offsetWidth === el.offsetHeight"))
+            self.page.route("**/workspace.webp", lambda route: route.abort())
+            self.page.reload(wait_until="domcontentloaded")
+            self.find(".older .next").click()
+            for selector in [".bio", "#post-3", "#post-6"]:
+                expect(self.find(selector + " .face")).to_have_attribute("src", re.compile(r"/media/avatar\.svg$"))
+        finally:
+            self.page.goto(admin)
+            for field, value in zip([avatar, mirror, left, right], defaults):
+                editor.locator('[aria-controls="assets"]' if field is mirror else '[aria-controls="site"]').click()
+                field.fill(value)
+            save()
+
     def test_plugin_list_shows_activated_simplestar_plugin(self):
         self.login("plugins.php")
         plugin = self.find("#plugin-SimpleStarPlugin")
         expect(plugin.locator("td").first).to_have_text("SimpleStar 点赞")
+        expect(plugin.locator("td").nth(1)).to_contain_text("文章和独立页面")
+        expect(plugin.locator("td").nth(2)).to_have_text(VERSION)
+        expect(plugin.locator("td").nth(3)).to_have_text("周星星")
         expect(plugin.locator('a[href*="deactivate=SimpleStarPlugin"]')).to_be_visible()
 
     def test_single_category_dot(self):
@@ -278,8 +438,15 @@ class Feed(SiteTest):
     def test_compact_layout_saved_in_typecho(self):
         self.login("themes.php")
         theme = self.find("#theme-SimpleStar")
-        expect(theme).to_contain_text("SimpleStar")
-        expect(theme).to_contain_text("0.2.0")
+        expect(theme.locator("h3")).to_have_text("SimpleStar")
+        expect(theme.locator("cite")).to_contain_text("周星星")
+        expect(theme.locator("cite")).to_contain_text(VERSION)
+        expect(theme.locator("p").first).to_contain_text("朋友圈式时间线")
+        repo = "https://github.com/xiaoyanu/Typecho-Theme-SimpleStar"
+        expect(theme.locator("p a").first).to_have_attribute("href", repo)
+        expect(theme.locator("p a").first).to_have_text(repo)
+        expect(theme.locator("p").first).to_contain_text("GitHub 开源地址")
+        expect(theme.locator("cite a")).to_have_attribute("href", repo)
         expect(theme.locator("img")).to_have_attribute("src", HOME + "usr/themes/SimpleStar/screenshot.png")
         self.assertGreater(theme.locator("img").evaluate("image => image.naturalWidth"), 0)
 

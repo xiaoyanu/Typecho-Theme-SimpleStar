@@ -13,6 +13,20 @@ function simpleStarEscape(?string $text): string
     return htmlspecialchars($text ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+function simpleStarFooterText(string $template, array $variables): string
+{
+    // 先分离链接，再替换变量，避免把站名中的标点当作链接语法。
+    $parts = preg_split('~\[([^\[\]]+)\]\(([^\s)]+)\)~u', trim($template), -1, PREG_SPLIT_DELIM_CAPTURE);
+    $html = simpleStarEscape(strtr($parts[0], $variables));
+    for ($i = 1; $i < count($parts); $i += 3) {
+        $label = simpleStarEscape(strtr($parts[$i], $variables));
+        $url = strtr($parts[$i + 1], $variables);
+        $html .= simpleStarValidUrl($url) ? '<a href="' . simpleStarEscape($url) . '">' . $label . '</a>' : $label;
+        $html .= simpleStarEscape(strtr($parts[$i + 2], $variables));
+    }
+    return $html;
+}
+
 function simpleStarFriendsIntro(string $text): string
 {
     // 使用 Typecho 的 Markdown 解析器，保留引用和代码语法，关闭正文编辑器的原始 HTML 模式。

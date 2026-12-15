@@ -17,10 +17,11 @@ if (!defined('__TYPECHO_ROOT_DIR__')) {
 }
 
 /**
- * 为 SimpleStar 主题提供文章和独立页面点赞，停用后保留数据。
+ * 为 SimpleStar 的文章和独立页面提供点赞、取消赞和点赞名单。停用插件后保留点赞记录。
  *
  * @package SimpleStar 点赞
- * @version 1.0.0
+ * @author 周星星
+ * @version 0.2.0
  * @since 1.3.0
  */
 class Plugin implements PluginInterface

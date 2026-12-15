@@ -58,6 +58,26 @@ template.innerHTML=`
  <h2>站点资料</h2>
  <label class="text">博主名称<input name="author" required></label>
  <label class="text">个人简介<input name="bio" placeholder="用一句话介绍自己"></label>
+ <label class="text">博客头像 URL<input name="blogAvatar" inputmode="url" placeholder="https://example.com/avatar.png" aria-describedby="blogAvatarError" autocapitalize="off"></label>
+ <p id="blogAvatarError" role="alert"></p>
+ <p>用于侧栏和文章列表。留空或加载失败时显示内置头像。</p>
+</section>
+<section>
+ <h2>页脚</h2>
+ <div class="footerFields">
+  <label class="text">页脚左侧<input name="footerLeft" placeholder="留空隐藏左侧"></label>
+  <label class="text">页脚右侧<input name="footerRight" placeholder="留空隐藏右侧"></label>
+ </div>
+ <div id="footerExample" aria-label="页脚预览"></div>
+ <p>先点左侧或右侧输入框，再点击变量插入。支持链接，例如 <code>[备案号](https://beian.miit.gov.cn/)</code>。</p>
+ <div id="footerVars">
+  <button type="button" value="{year}">年份 {year}</button>
+  <button type="button" value="{site}">站名 {site}</button>
+  <button type="button" value="{author}">博主 {author}</button>
+  <button type="button" value="{url}">首页地址 {url}</button>
+  <button type="button" value="{theme}">主题 {theme}</button>
+  <button type="button" value="{typecho}">程序 {typecho}</button>
+ </div>
 </section>
 <section>
  <div class="line"><h2><label for="sidebar">侧栏菜单 JSON</label></h2><button id="addGroup" type="button">＋ 添加分组示例</button></div>
@@ -128,7 +148,14 @@ template.innerHTML=`
  </section>
 </div>
 <div id="assets" hidden>
- <h2>加速服务</h2>
+ <section>
+ <h2>评论头像</h2>
+ <label class="text">Gravatar 加速镜像<input name="gravatarMirror" type="url" placeholder="https://example.org/avatar/" aria-describedby="gravatarMirrorError" autocapitalize="off"></label>
+ <p id="gravatarMirrorError" role="alert"></p>
+ <p>留空使用 Gravatar 官方服务。只填域名时自动补上 /avatar/，也可填写完整的头像路径前缀。请使用支持 SHA-256 的镜像。</p>
+ </section>
+ <section>
+ <h2>图片与视频预览</h2>
  <p class="cdn-help">控制点击图片、视频时加载的预览脚本和样式。图片和视频本身仍从原地址加载。</p>
  <div class="options" role="group" aria-label="加速服务">
   <label><input type="radio" name="assetSource" value="local" required>本地</label>
@@ -141,6 +168,7 @@ template.innerHTML=`
   <label class="text">PhotoSwipe 视频插件<small></small><input name="cdnVideo" type="url" placeholder="自定义地址（选填）"></label>
   <label class="text">PhotoSwipe 样式表<small></small><input name="cdnCss" type="url" placeholder="自定义地址（选填）"></label>
  </div>
+ </section>
 </div>
 <div id="backup" hidden>
  <h2>主题配置</h2>
@@ -191,7 +219,30 @@ catch{mount?.remove();return}
 let menu=saved.sidebar;
 const system=matchMedia('(prefers-color-scheme: dark)');
 const tabs=form.querySelectorAll('.tabs button');
-$('miniAvatar').innerHTML=avatar;
+let footerInput=fields.footerLeft;
+for(const input of [fields.footerLeft,fields.footerRight])input.onfocus=()=>{footerInput=input};
+$('footerVars').onclick=event=>{
+ const button=event.target.closest('button');
+ if(!button)return;
+ footerInput.setRangeText(button.value,footerInput.selectionStart,footerInput.selectionEnd,'end');
+ footerInput.focus();
+ footerInput.dispatchEvent(new Event('input',{bubbles:true}));
+};
+$('footerExample').onclick=event=>event.preventDefault();
+function renderAvatar(url){
+ const box=$('miniAvatar');
+ if(box.dataset.url===url)return;
+ box.dataset.url=url;
+ if(!url){box.innerHTML=avatar;return}
+ const img=new Image();
+ img.className='face';
+ img.alt='';
+ img.loading='lazy';
+ img.referrerPolicy='no-referrer';
+ img.onerror=()=>{if(box.contains(img))box.innerHTML=avatar};
+ img.src=url;
+ box.replaceChildren(img);
+}
 form.querySelectorAll('.rail nav>div').forEach((node,i)=>{
  node.insertAdjacentHTML('afterbegin',ThemePreview.menuIcon({icon:['house','archive','search','users-round'][i]}));
 });
@@ -406,6 +457,11 @@ function render(){
  const intro=fields.friendsIntro.value.trim();
  $('example').classList.toggle('dark',fields.mode.value==='dark'||fields.mode.value==='auto'&&system.matches);
  const author=fields.author.value.trim()||'博主';
+ const avatarUrl=fields.blogAvatar.value.trim(),mirror=fields.gravatarMirror.value.trim();
+ setError('blogAvatar',avatarUrl&&!ThemePreview.validUrl(avatarUrl)?'请填写以 https://、http:// 或 / 开头的头像地址。':'');
+ setError('gravatarMirror',mirror&&!ThemePreview.validMirror(mirror)?'请填写完整的 HTTP 或 HTTPS 地址，去掉登录信息、查询参数和片段。':'');
+ renderAvatar(fields.blogAvatar.validity.valid?avatarUrl:'');
+ $('footerExample').replaceChildren(ThemePreview.footer({author,footerLeft:fields.footerLeft.value,footerRight:fields.footerRight.value},nativeForm?.dataset));
  $('miniAuthor').textContent=author;
  $('miniBio').textContent=fields.bio.value.trim();
  const friendsOpen=!$('friends').hidden;
@@ -432,7 +488,7 @@ function render(){
  }
 }
 function restore(){
- for(const name of ['mode','assetSource',...cdnKeys,'layout','author','bio','friendsIntro','characters','images','pageSize','cover'])fields[name].value=saved[name]??'';
+ for(const name of ['mode','assetSource',...cdnKeys,'layout','author','bio','blogAvatar','gravatarMirror','footerLeft','footerRight','friendsIntro','characters','images','pageSize','cover'])fields[name].value=saved[name]??'';
  fields.showCover.checked=saved.showCover;
  fields.sidebar.value=live?nativeForm.elements.sidebar.value:JSON.stringify(saved.sidebar,null,2);
  friendList.replaceChildren();
@@ -469,6 +525,8 @@ form.onsubmit=e=>{
  const next={
   friends:Array.from(friendList.children,row=>row._friend),
   author:fields.author.value.trim(),bio:fields.bio.value.trim(),sidebar:menu,friendsIntro:fields.friendsIntro.value.trim(),
+  blogAvatar:fields.blogAvatar.value.trim(),gravatarMirror:fields.gravatarMirror.value.trim(),
+  footerLeft:fields.footerLeft.value.trim(),footerRight:fields.footerRight.value.trim(),
   mode:fields.mode.value,assetSource:fields.assetSource.value,layout:fields.layout.value,showCover:fields.showCover.checked,
   cover:fields.cover.value.trim(),pageSize:fields.pageSize.valueAsNumber
  };
@@ -537,6 +595,8 @@ function confirmOperation(action){
     ThemePreview.validateSidebar(next.sidebar);
     ThemePreview.validateFriends(next.friends);
     if(!['local','cdn'].includes(next.assetSource)||typeof next.friendsIntro!=='string'||
+       typeof next.footerLeft!=='string'||typeof next.footerRight!=='string'||
+       (next.blogAvatar&&!ThemePreview.validUrl(next.blogAvatar))||(next.gravatarMirror&&!ThemePreview.validMirror(next.gravatarMirror))||
        cdnKeys.some(key=>next[key]&&!ThemePreview.validHttpUrl(next[key])))throw new Error();
     if(storage)ThemePreview.save(next);
     saved=next;

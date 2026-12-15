@@ -32,12 +32,15 @@
     else img.addEventListener('error', () => img.remove(), {once: true});
   }
 
-  const cover = frame.querySelector('.cover img[data-fallback]');
-  if (cover) {
-    const fallback = () => { cover.src = cover.dataset.fallback; };
-    if (cover.complete && !cover.naturalWidth) fallback();
-    else cover.addEventListener('error', fallback, {once: true});
+  function fallbackImages(container) {
+    for (const img of container.querySelectorAll('.cover img[data-fallback],.face[data-fallback]')) {
+      if (img.getAttribute('src') === img.dataset.fallback) continue;
+      const fallback = () => { img.src = img.dataset.fallback; };
+      if (img.complete && !img.naturalWidth) fallback();
+      else img.addEventListener('error', fallback, {once: true});
+    }
   }
+  fallbackImages(frame);
 
   function disclosure(button) {
     const expanded = button.getAttribute('aria-expanded') !== 'true';
@@ -230,6 +233,7 @@
       for (const article of articles) {
         if (document.getElementById(article.id)) continue;
         older.before(article);
+        fallbackImages(article);
         arrangeMedia(article);
         mount(article, posts);
       }
