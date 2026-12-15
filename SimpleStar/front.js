@@ -58,6 +58,12 @@
   });
 
   const page = frame.querySelector('#page');
+  // 在未聚焦控件时，让浏览器把翻页键交给双栏布局中的正文滚动区。
+  document.addEventListener('keydown', event => {
+    if (event.target !== document.body || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)
+        && page.scrollHeight > page.clientHeight) page.focus({preventScroll: true});
+  });
   const data = document.getElementById('discussion-data');
   const discussion = data && JSON.parse(data.textContent);
   const mount = discussion && simpleStarInteractions(discussion);
@@ -136,7 +142,13 @@
       }
     }
   }
-  if (!page.querySelector('.detail')) arrangeMedia(page);
+  function prepareFeed(container) {
+    const shortPosts = [...container.querySelectorAll('.post .post-content:not([hidden])')];
+    const texts = shortPosts.map(body => body.innerText.trim());
+    arrangeMedia(container);
+    shortPosts.forEach((body, i) => simpleStarWrapSummary(body, texts[i]));
+  }
+  if (!page.querySelector('.detail')) prepareFeed(page);
 
   // Typecho 的评论令牌和密码表单都绑定浏览器所在页，不能使用异步请求地址的令牌。
   function forCurrentPage(href) {
@@ -200,7 +212,9 @@
       if (!open) {
         body.querySelectorAll('video').forEach(video => video.pause());
         link.focus({preventScroll: true});
-        if (link.getBoundingClientRect().bottom < 0) article.scrollIntoView({block: 'start'});
+        if (link.getBoundingClientRect().bottom < Math.max(0, page.getBoundingClientRect().top)) {
+          article.scrollIntoView({block: 'start'});
+        }
       }
     }
     if (body.hasChildNodes()) {
@@ -234,7 +248,7 @@
         if (document.getElementById(article.id)) continue;
         older.before(article);
         fallbackImages(article);
-        arrangeMedia(article);
+        prepareFeed(article);
         mount(article, posts);
       }
       next.querySelector('.prev')?.remove();
@@ -304,6 +318,7 @@
   }
 
   async function locate(post, query) {
+    post.querySelector('[data-wrap][aria-expanded="false"]')?.click();
     const link = post.querySelector(':is([data-row],[data-expand])[aria-expanded="false"]');
     if (link) await togglePost(link);
     const content = post.querySelector('.post-summary:not([hidden]),.post-content:not([hidden])');
@@ -312,7 +327,9 @@
     post.focus({preventScroll: true});
     post.scrollIntoView({block: 'start'});
     if (mark) {
-      if (mark.getBoundingClientRect().bottom > innerHeight) mark.scrollIntoView({block:'center'});
+      if (mark.getBoundingClientRect().bottom > Math.min(innerHeight, page.getBoundingClientRect().bottom)) {
+        mark.scrollIntoView({block:'center'});
+      }
       setTimeout(() => mark.replaceWith(mark.textContent), 2000);
     } else {
       content?.classList.add('nudge');

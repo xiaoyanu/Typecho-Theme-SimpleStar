@@ -24,9 +24,9 @@ body{background:var(--surface);color:var(--fg)}
 #frame [data-appearance]:hover{background:var(--hover);color:var(--brand)}
 #frame.small{max-width:390px}
 #frame button:hover{color:var(--brand)}
-#layout{display:grid;grid-template-columns:24% minmax(0,1fr);background:var(--surface);min-height:720px;--size:clamp(15px,2.05cqi,17px);--sub:clamp(12px,1.64cqi,14px);--gap:clamp(21px,3.8cqi,44px);--pad:clamp(23px,3.65cqi,40px);--ava:clamp(40px,5.8cqi,48px);--name:clamp(15px,2.14cqi,17px)}
+#layout{display:grid;grid-template-columns:24% minmax(0,1fr);grid-template-rows:minmax(0,1fr);height:100%;background:var(--surface);--size:clamp(15px,2.05cqi,17px);--sub:clamp(12px,1.64cqi,14px);--gap:clamp(21px,3.8cqi,44px);--pad:clamp(23px,3.65cqi,40px);--ava:clamp(40px,5.8cqi,48px);--name:clamp(15px,2.14cqi,17px)}
 aside{background:var(--surface);min-width:0;border-right:1px solid var(--line)}
-.sidebar{position:sticky;top:0;max-height:100dvb;overflow-y:auto;scrollbar-width:none;padding:52px clamp(15px,2.45cqi,30px) 30px}
+.sidebar{position:relative;height:100%;overflow-y:auto;scrollbar-width:none;padding:52px clamp(15px,2.45cqi,30px) 30px}
 .sidebar::-webkit-scrollbar{display:none}
 .bio,.who,.detail h2,.head h1,.topics{overflow-wrap:anywhere}
 .bio{display:flex;align-items:center;flex-direction:column;text-align:center}
@@ -54,7 +54,7 @@ nav :is(button,a)[aria-current],nav :is(button,a):hover{background:var(--hover);
 .topics button.active,.topics [aria-current]{font-weight:600;color:var(--brand);background:var(--hover)}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;flex-shrink:0;background:var(--blue)}
 .dot.daily{background:var(--green)}.dot.notes{background:var(--amber)}
-section#page{--top:clamp(19px,3.1cqi,36px);padding:var(--top) var(--gap) 0;min-width:0}
+section#page{--top:clamp(19px,3.1cqi,36px);padding:var(--top) var(--gap) 0;min-width:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .head,.line,.foot,.who,.details,.reactions,.respond,.action,.heading,.images,.byline,.result,.part,.likeNames{display:flex;align-items:center}
 .head,.line,.foot,.heading,.result,.part{justify-content:space-between}
 .head{min-height:54px;gap:6px;border-bottom:1px solid var(--line);padding-bottom:7px}
@@ -91,6 +91,7 @@ section#page{--top:clamp(19px,3.1cqi,36px);padding:var(--top) var(--gap) 0;min-w
 .body{min-width:0}
 .copy,.fulltext{white-space:pre-line;overflow-wrap:anywhere;line-height:1.78;font-size:var(--size);letter-spacing:.015em;color:var(--fg);margin:5px 0 0}
 .copy{line-break:strict;text-wrap:pretty}
+.post-summary>.copy{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--summary-lines);overflow:hidden}
 .images{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:13px 0 2px;width:min(84%,382px)}
 .images+.copy{margin-top:1em}
 .images button{border-radius:5px;aspect-ratio:1;overflow:hidden;background:var(--soft)}
@@ -156,7 +157,7 @@ section#page{--top:clamp(19px,3.1cqi,36px);padding:var(--top) var(--gap) 0;min-w
 }
 .emoji-list{position:absolute;bottom:calc(100% + 5px);left:0;width:min(345px,100%);max-height:min(235px,45dvh);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;display:grid;grid-template-columns:repeat(auto-fit,minmax(37px,1fr));padding:6px;background:var(--surface);border-radius:11px;border:1px solid var(--line);box-shadow:0 4px 18px #171b2414;z-index:2}
 .emoji-list button{width:100%;height:38px;font-size:20px}
-.wechat-emoji{display:inline-block;vertical-align:-.28em;width:1.43em;height:1.43em;background-image:url("media/emoji.png");background-size:1000% 1100%;background-repeat:no-repeat;-webkit-user-select:none;user-select:none}
+.wechat-emoji{display:inline-block;vertical-align:-.28em;width:1.43em;height:1.43em;background-image:var(--emoji-image,url("media/emoji.png"));background-size:1000% 1100%;background-repeat:no-repeat;-webkit-user-select:none;user-select:none}
 .comment-text .wechat-emoji,.says .wechat-emoji{margin-inline:1px}
 .emoji-list .wechat-emoji{width:26px;height:26px;pointer-events:none}
 .interaction-status:not(:empty),.reply-target{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
@@ -251,9 +252,9 @@ html:has(.pswp--open){overflow:hidden}
 :root[data-appearance=dark] .pswp.pswp--open{--pswp-bg:#202529}
 @container screen (max-width:610px){
  #search{max-width:366px;--inset:16px;margin-top:6dvb;max-height:87dvb}
- #layout{display:block;--gap:19px;--size:15px;--pad:21px;--ava:39px;min-height:0}
+ #layout{display:block;--gap:19px;--size:15px;--pad:21px;--ava:39px;height:auto}
  aside{border-right:0;border-bottom:1px solid var(--line)}
- .sidebar{position:relative;max-height:none;overflow:visible;padding:17px var(--gap) 10px}
+ .sidebar{height:auto;overflow:visible;padding:17px var(--gap) 10px}
  .bio{padding-right:38px;display:grid;grid-template-columns:auto 1fr;column-gap:13px;text-align:left}
  #frame [data-appearance]{top:21px;right:10px}
  .bio .face{grid-row:span 2;width:57px}
@@ -266,7 +267,7 @@ html:has(.pswp--open){overflow:hidden}
  .menu-toggle[aria-expanded=true]{background:var(--hover)}
  .topics{margin:8px 0 0;padding-top:6px}
  nav:has(.menu-toggle[aria-expanded=false])+.topics{display:none}
- section#page{--top:9px}
+ section#page{--top:9px;overflow:visible}
  .head{padding:0;min-height:53px}.head h1{font-size:19px}
  .post{gap:11px}.copy{text-wrap:pretty;line-height:1.73;margin-top:4px;letter-spacing:.01em}
  .images{width:100%;gap:4px;margin-top:11px}
@@ -296,7 +297,12 @@ html:has(.pswp--open){overflow:hidden}
  #switches>div:first-child{flex:1}
  #switches button{flex:1;min-height:44px}
 }
-@media(min-width:1080px){#sandbox{margin-block:24px}}
+/* 双栏外框留在视口内，独立预览的工具栏也占用可用高度。 */
+@media(width > 610px){
+ #sandbox:not(:has(>#frame.small)){display:flex;flex-direction:column;height:100dvh}
+ #frame:not(.small){flex:1;min-height:0;width:100%}
+}
+@media(min-width:1080px){#sandbox{padding-block:24px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 nav a,.older a,.details a,a.back{display:inline-flex;align-items:center;text-decoration:none}

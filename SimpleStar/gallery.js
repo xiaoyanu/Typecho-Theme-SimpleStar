@@ -2,6 +2,7 @@
 const simpleStarGallery = (() => {
   const script = document.currentScript;
   const base = script.src && new URL('vendor/', script.src);
+  const version = script.src ? new URL(script.src).search : '';
   const npm = 'https://cdn.jsdelivr.net/npm/';
   const photoswipe = npm + 'photoswipe@5.4.4/dist/';
   const defaults = Object.freeze({
@@ -27,7 +28,7 @@ const simpleStarGallery = (() => {
     if (source === 'cdn') {
       function url(key) {
         const value = typeof overrides?.[key] === 'string' ? overrides[key].trim() : '';
-        return /^https?:\/\//i.test(value) ? value : defaults[key];
+        return /^https?:\/\//i.test(value) ? value : defaults[key] + version;
       }
       const css = stylesheet(url('cdnCss'));
       let timeout;
@@ -59,8 +60,8 @@ const simpleStarGallery = (() => {
     if (base) {
       const scripts = ['photoswipe.umd.min.js', 'photoswipe-lightbox.umd.min.js', 'photoswipe-video-plugin.min.js'];
       await Promise.all([
-        load(stylesheet(new URL('photoswipe.css', base))),
-        ...scripts.map(file => load(Object.assign(document.createElement('script'), {src: new URL(file, base)})))
+        load(stylesheet(new URL('photoswipe.css' + version, base))),
+        ...scripts.map(file => load(Object.assign(document.createElement('script'), {src: new URL(file + version, base)})))
       ]);
     }
     return create(window.PhotoSwipe, window.PhotoSwipeLightbox, window.PhotoSwipeVideo.default);

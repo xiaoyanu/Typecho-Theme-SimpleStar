@@ -1,3 +1,85 @@
+// 按正文实际排版计行。同一行的链接、粗体等会产生多个矩形，媒体高度不计入行数。
+function simpleStarExceedsLines(body) {
+  const limit = Number(getComputedStyle(body).getPropertyValue('--summary-lines'));
+  if (!limit) return false;
+  const nodes = document.createTreeWalker(body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  const range = document.createRange();
+  let lines = 0, bottom = -Infinity;
+  while (nodes.nextNode()) {
+    const node = nodes.currentNode;
+    if (node.nodeName !== 'BR' && (node.nodeType !== Node.TEXT_NODE || !node.data.trim())) continue;
+    if (node.parentElement.closest('.images,video,audio,script,style')) continue;
+    range.selectNode(node);
+    for (const rect of range.getClientRects()) {
+      if (!rect.height || rect.top < bottom) continue;
+      if (++lines > limit) return true;
+      bottom = rect.bottom;
+    }
+  }
+  return false;
+}
+
+// 因自动折行超限的短文已经在页面中，展开时复用原文和媒体。
+function simpleStarWrapSummary(body, text) {
+  if (!text || body.querySelector('form')) return;
+  const summary = document.createElement('div');
+  summary.className = 'post-summary';
+  const copy = document.createElement('p');
+  copy.className = 'copy';
+  copy.textContent = text.replace(/\n+/g, '\n');
+  summary.append(copy);
+  const button = document.createElement('button');
+  button.className = 'expand';
+  button.type = 'button';
+  button.dataset.wrap = '';
+  button.setAttribute('aria-controls', body.id);
+  const grids = [...body.querySelectorAll(':scope > .images')].map(grid => [grid, document.createComment('')]);
+  function show(open) {
+    for (const [grid, place] of grids) {
+      if (open) place.replaceWith(grid);
+      else {
+        grid.replaceWith(place);
+        summary.append(grid);
+      }
+    }
+    body.hidden = !open;
+    summary.hidden = open;
+    button.textContent = open ? '收起' : '全文';
+    button.setAttribute('aria-expanded', String(open));
+  }
+  button.onclick = () => {
+    show(body.hidden);
+    if (!body.hidden) return;
+    body.querySelectorAll('video').forEach(video => video.pause());
+    const page = body.closest('#page');
+    if (button.getBoundingClientRect().bottom < Math.max(0, page.getBoundingClientRect().top)) {
+      body.closest('article').scrollIntoView({block: 'start'});
+    }
+  };
+  function measure() {
+    if (!body.isConnected) return;
+    const folded = body.hidden;
+    body.hidden = false;
+    if (!simpleStarExceedsLines(body)) {
+      if (folded) show(true);
+      summary.remove();
+      button.remove();
+    } else if (!button.isConnected) {
+      body.before(summary);
+      body.after(button);
+      show(false);
+    } else body.hidden = folded;
+  }
+  measure();
+  // 折叠本身也会改变卡片高度，只在宽度变化后重新测量。
+  let width = body.parentElement.getBoundingClientRect().width;
+  new ResizeObserver(([entry]) => {
+    if (!entry.contentRect.width || width === entry.contentRect.width) return;
+    width = entry.contentRect.width;
+    requestAnimationFrame(measure);
+  }).observe(body.parentElement);
+}
+
 // 主题和静态预览共用交互。访客资料只从当前页面和 Typecho 记忆的字段中读取。
 function simpleStarInteractions({posts, visitor, threaded, newestFirst, likeUrl, request}) {
   request ||= submit;

@@ -15,9 +15,17 @@ foreach (['👩🏾‍💻', '👨‍👩‍👧‍👦', '🇨🇳', '☀️', 
 }
 check(simpleStarExcerpt("<p>一 &amp; 二</p><p>三<br>四</p>", 4) === ["一 & 二\n三…", true], 'HTML and whitespace');
 check(simpleStarExcerpt('<style>body{}</style>正文<script>text</script>', 2) === ['正文', false], 'Visible text only');
+check(simpleStarExcerpt("<h1>标题</h1>\n<p>甲<br>乙<br>丙</p>", 100, 3) === ["标题\n甲\n乙…", true],
+    'Headings and explicit breaks fold even below the character limit');
+check(simpleStarExcerpt("<p>甲</p>\n\n<p>乙<br>丙</p>", 2, 3) === ["甲\n乙…", true], 'Characters can run out first');
+check(simpleStarSummary('<p>甲<br>乙</p>', 100, 9, 2) === null, 'Keep rich text at the exact line limit');
+check(simpleStarSummary('<p>甲<br>乙<br>丙</p>', 100, 9, 2)['text'] === "甲\n乙…", 'Line overflow alone folds a post');
 check(simpleStarSummary('<p><a href="/more">短文</a></p>', 2, 1) === null, 'Keep short rich text');
 check(simpleStarSummary('<form><input type="password"></form>', 1, 1) === null, 'Keep native forms');
 $photo = '<img src="/a.jpg" alt="测试">';
+check(simpleStarSummary("<p>一<br>二</p>$photo$photo", 100, 1, 1) ===
+    ['text' => '一…', 'media' => class_exists(DOMDocument::class) ? '<img loading="lazy" src="/a.jpg" alt="测试">' : '', 'extra' => 1],
+    'Line limit and image limit apply together');
 check(simpleStarSummary($photo, 1, 1) === null, 'Exact image limit');
 $summary = simpleStarSummary($photo . '<img src="/b.jpg"><video><source src="/v.mp4"></video>', 1, 1);
 check($summary['extra'] === 1 && strpos($summary['media'], '/b.jpg') === false, 'Only count omitted images');

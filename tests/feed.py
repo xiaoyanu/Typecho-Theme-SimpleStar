@@ -4,6 +4,7 @@ import os
 import re
 import unittest
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import sync_playwright, expect
 
 HOME = f"http://127.0.0.1:{int(os.environ.get('PORT', 18083))}/"
@@ -103,7 +104,7 @@ class Touch(SiteTest):
         self.assertEqual(positions.count(positions[-1]), 3)
         self.check_inputs("#site .text input, #site textarea", 6)
         self.find('#editor [aria-controls="display"]').tap()
-        self.check_inputs("#display .text input, #display .numbers input", 4)
+        self.check_inputs("#display .text input, #display .numbers input", 5)
         self.find('#editor [aria-controls="assets"]').tap()
         self.check_inputs('#assets [name="gravatarMirror"]', 1)
         self.find('#editor [name="assetSource"][value="cdn"]').check()
@@ -172,6 +173,126 @@ class Touch(SiteTest):
 
 
 class Feed(SiteTest):
+    def test_static_assets_share_one_build_timestamp(self):
+        assets = {}
+
+        def record(request):
+            url = urlsplit(request.url)
+            if "/usr/themes/SimpleStar/" in url.path or url.path.endswith(("/hyperdown.js", "/purify.js")):
+                assets[url.path.split("/")[-1]] = parse_qs(url.query).get("t", [""])[0]
+
+        self.page.on("request", record)
+        self.page.reload(wait_until="domcontentloaded")
+        self.find("#post-3 [data-image]").first.click()
+        expect(self.find(".pswp--open")).to_be_visible()
+        self.page.keyboard.press("Escape")
+        self.login("options-theme.php")
+        expect(self.find('#editor')).to_be_visible()
+        required = {"style.css", "front.js", "interactions.js", "gallery.js", "avatar.svg", "cover.svg",
+                    "emoji.png", "photoswipe.css", "photoswipe.umd.min.js", "photoswipe-lightbox.umd.min.js",
+                    "photoswipe-video-plugin.min.js", "admin.css", "admin.js", "settings.js", "icons.js",
+                    "hyperdown.js", "purify.js"}
+        self.assertLessEqual(required, assets.keys())
+        self.assertRegex(assets["style.css"], r"^\d{10,}$")
+        self.assertEqual({assets[key] for key in required}, {assets["style.css"]}, assets)
+
+    def test_short_lines_fold_on_next_page(self):
+        self.find(".older .next").click()
+        summary = self.find("#post-6 .post-summary .copy")
+        expect(summary).to_have_text("第一行\n第二行\n第三行\n第四行\n第五行\n第六行…")
+        expect(self.find("#post-6")).not_to_contain_text("唯一线索")
+        self.find("#post-6 .expand").click()
+        expect(self.find("#post-6 .post-content")).to_contain_text("唯一线索")
+        self.find("#post-6 .expand").click()
+        expect(summary).to_be_visible()
+
+    def test_wrapped_heading_and_blank_lines_count_in_rich_text(self):
+        # 两段短文都不足 100 字，分别因标题较大、连续换行而超过六行。
+        posts = ["<h1>" + "标题" * 26 + "</h1><p>甲<br>乙<br>丙<br>丁</p>",
+                 "<p>甲<br><br><br><br><br><br>乙</p>"]
+        for html in posts:
+            with self.subTest(html=html):
+                fixture = re.sub(r'<div class="post-content"[^>]*>.*?</div>',
+                                 '<div class="post-content" id="body-3">' + html + '</div>', self.initial, count=1, flags=re.S)
+                self.page.route(HOME, lambda route: route.fulfill(content_type="text/html; charset=utf-8", body=fixture), times=1)
+                self.page.reload(wait_until="domcontentloaded")
+                expect(self.find("#post-3 .expand")).to_be_visible()
+                self.find("#post-3 .expand").click()
+                expect(self.find("#post-3 .post-content")).to_be_visible()
+
+    def test_summary_lines_follow_saved_setting_and_wrapping(self):
+        self.login("options-theme.php")
+        editor = self.find("#editor")
+        lines = editor.locator('[name="lines"]')
+
+        def save(value):
+            editor.locator('[aria-controls="display"]').click()
+            lines.fill(value)
+            with self.page.expect_navigation():
+                editor.locator('[type="submit"]').click()
+            expect(lines).to_have_value(value)
+
+        expect(lines).to_have_value("6")
+        try:
+            save("2")
+            self.page.goto(HOME, wait_until="domcontentloaded")
+            post = self.find("#post-3")
+            expect(post.locator("strong")).to_have_text("家里的橘猫")
+            expect(post.locator(".expand")).not_to_be_visible()
+            self.page.set_viewport_size({"width": 320, "height": 720})
+            for selector in ("#post-3", "#post-4"):
+                summary = self.find(selector + " .post-summary .copy")
+                expect(summary).to_be_visible()
+                height = summary.evaluate("el => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)")
+                self.assertAlmostEqual(height, 2, delta=0.05)
+            expect(post.locator(".images button:visible")).to_have_count(3)
+            post.locator(".expand").click()
+            expect(post.locator("strong")).to_be_visible()
+            post.locator(".expand").click()
+            expect(post.locator("strong")).not_to_be_visible()
+            self.page.set_viewport_size({"width": 1280, "height": 900})
+            expect(post.locator("strong")).to_be_visible()
+            expect(post.locator(".expand")).not_to_be_visible()
+            expect(post.locator(".images button:visible")).to_have_count(3)
+        finally:
+            self.page.goto(HOME + "admin/options-theme.php")
+            save("6")
+
+    def test_only_content_scrolls_in_two_columns(self):
+        def positions():
+            return self.page.evaluate("""() => ['#frame','.bio','.cover'].map(selector =>
+                document.querySelector(selector).getBoundingClientRect().top)""")
+
+        frame, profile, cover = positions()
+        self.page.mouse.move(780, 420)
+        self.page.mouse.wheel(0, 420)
+        self.page.wait_for_function("scrollY > 0 || document.querySelector('#page').scrollTop > 0")
+        current_frame, current_profile, current_cover = positions()
+        self.assertEqual((current_frame, current_profile), (frame, profile))
+        self.assertLess(current_cover, cover)
+        self.assertEqual(self.page.evaluate('scrollY'), 0)
+        self.find('.foot').scroll_into_view_if_needed()
+        expect(self.find('.foot')).to_be_in_viewport(ratio=0.99)
+        self.assertEqual(positions()[:2], [frame, profile])
+
+        self.page.set_viewport_size({'width': 820, 'height': 390})
+        self.find('.toggle-topics').click()
+        last = self.find('.topics .children a').last
+        expect(last).to_be_in_viewport()
+        self.assertEqual(self.page.evaluate('scrollY'), 0)
+
+    def test_page_down_scrolls_the_content_before_clicking(self):
+        self.page.keyboard.press("PageDown")
+        self.page.wait_for_function("document.querySelector('#page').scrollTop > 0", timeout=2000)
+        self.assertEqual(self.page.evaluate("scrollY"), 0)
+
+    def test_phone_scrolls_as_one_page(self):
+        self.page.set_viewport_size({'width': 390, 'height': 720})
+        self.page.evaluate('window.scrollTo(0, 420)')
+        self.assertGreater(self.page.evaluate('scrollY'), 0)
+        self.assertEqual(self.find('#page').evaluate('el => el.scrollTop'), 0)
+        expect(self.find('.bio')).not_to_be_in_viewport()
+
     def test_whole_comment_replies_except_linked_avatar(self):
         rows = self.find("#post-3 .comment-row")
         first, second = rows.first, rows.nth(1)
@@ -271,7 +392,7 @@ class Feed(SiteTest):
             self.page.reload(wait_until="domcontentloaded")
             self.find(".older .next").click()
             for selector in [".bio", "#post-3", "#post-6"]:
-                expect(self.find(selector + " .face")).to_have_attribute("src", re.compile(r"/media/avatar\.svg$"))
+                expect(self.find(selector + " .face")).to_have_attribute("src", re.compile(r"/media/avatar\.svg\?t=\d+$"))
         finally:
             self.page.goto(admin)
             for field, value in zip([avatar, mirror, left, right], defaults):

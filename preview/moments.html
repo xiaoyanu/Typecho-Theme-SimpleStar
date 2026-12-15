@@ -201,10 +201,11 @@ function interactions(i){
 
 const characters=new Intl.Segmenter('zh-CN',{granularity:'grapheme'});
 function summary({body}){
- const text=body.filter(block=>typeof block==='string').join('\n\n');
+ const text=body.filter(block=>typeof block==='string').join('\n').replace(/\n+/g,'\n');
  const media=body.filter(block=>typeof block!=='string');
- let count=0,cut=text.length;
+ let count=0,lines=1,cut=text.length;
  for(const {segment,index} of characters.segment(text)){
+  if(segment==='\n'&&++lines>settings.lines){cut=index;break}
   if(segment.trim()&&++count>settings.characters){cut=index;break}
  }
  const clipped=cut<text.length;
@@ -248,7 +249,7 @@ function story(i){
  const target=about?.url?`href="${esc(about.url)}"`:about?`data-link="${aboutLink}"`:'';
  return `<article class="post" data-post="${i}" aria-label="${esc(posts[i].title)}"><${tag} ${target} class="pic" ${about?`aria-label="关于${esc(settings.author)}"`:''}>${blogAvatar()}</${tag}><div class="body">
  <${tag} class="who" ${target}>${esc(settings.author)}</${tag}>
- <div id="body-${i}">${content(i,open)}</div>
+ <div id="body-${i}" class="${articles[i].folded&&!open?'post-summary':''}">${content(i,open||!articles[i].folded)}</div>
  ${articles[i].folded?`<button class="expand" data-expand="${i}" aria-controls="body-${i}" aria-expanded="${open}">${expandLabel(i,open)}</button>`:''}
  <div data-area="${i}">${interactions(i)}</div></div></article>`;
 }
@@ -256,10 +257,11 @@ function toggleFull(button){
  const i=Number(button.dataset.expand),open=!expanded.has(i);
  const body=document.getElementById(`body-${i}`);
  if(open)expanded.add(i);else expanded.delete(i);
+ body.classList.toggle('post-summary',!open);
  body.innerHTML=content(i,open);
  button.setAttribute('aria-expanded',String(open));
  button.innerHTML=expandLabel(i,open);
- if(!open&&button.getBoundingClientRect().bottom<0)body.closest('article').scrollIntoView({block:'start'});
+ if(!open&&button.getBoundingClientRect().bottom<Math.max(0,page.getBoundingClientRect().top))body.closest('article').scrollIntoView({block:'start'});
 }
 function row(i,archive=false){
  const p=posts[i],open=unfolded.has(i);
@@ -277,7 +279,7 @@ function toggleRow(button){
  else{unfolded.delete(i);el.replaceChildren();btn.focus({preventScroll:true})}
  el.hidden=!el.hidden;
  btn.setAttribute('aria-expanded',String(!el.hidden));
- if(el.hidden&&btn.getBoundingClientRect().bottom<0)btn.scrollIntoView({block:'start'});
+ if(el.hidden&&btn.getBoundingClientRect().bottom<Math.max(0,page.getBoundingClientRect().top))btn.scrollIntoView({block:'start'});
 }
 const defaultCover='../SimpleStar/media/cover.svg';
 function cover(){
@@ -338,6 +340,7 @@ function locatePost(i){
  }else unfolded.add(i);
  draw();
  const post=page.querySelector(`[data-post="${i}"]`);
+ post.querySelector('[data-wrap][aria-expanded="false"]')?.click();
  const query=searchInput.value.trim().toLowerCase();
  const target=query&&[...post.querySelectorAll('.copy,.result strong,.textrow>span,.details [data-category] span')]
   .find(el=>el.textContent.toLowerCase().includes(query));
@@ -389,7 +392,12 @@ function screenBody(){
  }
 }
 function draw(){
+ page.style.setProperty('--summary-lines',settings.lines);
  controls();page.innerHTML=screenBody();
+ for(const post of page.querySelectorAll('.post')){
+  const i=Number(post.dataset.post);
+  if(!articles[i].folded)simpleStarWrapSummary(document.getElementById('body-'+i),articles[i].text);
+ }
  const footer=document.createElement('footer');
  footer.className='foot';
  footer.append(ThemePreview.footer(settings));
@@ -455,7 +463,7 @@ document.addEventListener('click',e=>{
  else if('link'in d){resetHome();state.page='custom';state.custom=menuLinks.get(d.link)}
  else if('category'in d){const current=state.category;resetHome();state.category=current===d.category?'':d.category}
  else return;
- draw();window.scrollTo(0,0);
+ draw();page.scrollTop=0;window.scrollTo(0,0);
 });
 document.addEventListener('keydown',e=>{
  if(lightbox.pswp)return;

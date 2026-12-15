@@ -32,13 +32,13 @@ $db->query($db->insert('table.metas')->rows(['mid' => 10, 'name' => '开发札�
 $photos = "![书桌](/usr/uploads/test/workspace.webp)\n![橘猫](/usr/uploads/test/cat.webp)";
 $video = '<video poster="/usr/uploads/test/desk.webp" src="/usr/uploads/test/desk.webm" controls></video>';
 $posts = [
-    3 => ['窗边的新工位', "把书桌挪到了窗边。  \n冲杯咖啡的工夫，工位就被占了。\n\n$photos\n\n$video", $now - 1380],
+    3 => ['窗边的新工位', "把书桌挪到了窗边。  \n冲杯咖啡的工夫，工位就被**家里的橘猫**占了。\n\n$photos\n\n$video", $now - 1380],
     4 => ['给博客加上全文搜索之后', "给博客加上全文搜索，是为了找两年前用过的一条命令。\n\n"
         . "我记得那篇文章是周末写的，标题里肯定有“备份”两个字。翻了十几页归档，才发现它叫《给旧电脑换块硬盘》。"
         . "那条命令就藏在文章末尾一段不起眼的代码块里，前面还特意写了句“下次别忘了”。\n\n**长文结尾**", $now - 86400],
     5 => ['相册', "旅行手账。\n\n" . str_repeat("![见闻](/usr/uploads/test/cat.webp)\n", 9)
         . "\n最后一张。\n\n![尾图](/usr/uploads/test/workspace.webp?last)", $now - 172800],
-    6 => ['旧日随笔', '正文里的唯一线索。', strtotime('2024-06-01')],
+    6 => ['旧日随笔', "第一行  \n第二行  \n第三行  \n第四行  \n第五行  \n第六行  \n正文里的唯一线索。", strtotime('2024-06-01')],
     7 => ['隐藏标题', '保密内容', strtotime('2024-03-01'), ['password' => 'locked']],
     8 => ['草稿标题', '保密内容', $now - 60, ['type' => 'post_draft']],
     9 => ['私密标题', '保密内容', $now - 30, ['status' => 'private']],

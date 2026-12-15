@@ -15,7 +15,8 @@ const container=mount?mount.attachShadow({mode:'open'}):document.body;
 if(mount){
  const css=document.createElement('link');
  css.rel='stylesheet';
- css.href=new URL('admin.css',document.currentScript.src);
+ const script=new URL(document.currentScript.src);
+ css.href=new URL('admin.css'+script.search,script);
  container.append(css);
 }
 const template=document.createElement('template');
@@ -114,12 +115,16 @@ template.innerHTML=`
   <label><input type="radio" name="layout" value="stream">朋友圈式</label>
   <label><input type="radio" name="layout" value="list">紧凑列表</label>
  </div>
- <div class="numbers"><label>每页显示<span><input type="number" name="pageSize" min="1" required>篇</span></label></div>
+ <div class="numbers">
+  <label>每页显示<span><input type="number" name="pageSize" min="1" required>篇</span></label>
+  <label>预览图片上限<span><input type="number" name="images" min="1" max="9" required>张</span></label>
+ </div>
  <div id="summary">
   <div class="numbers">
-   <label>摘要长度<span><input type="number" name="characters" min="1" max="2000" required>字</span></label>
-   <label>预览图片上限<span><input type="number" name="images" min="1" max="9" required>张</span></label>
+   <label>摘要字数<span><input type="number" name="characters" min="1" max="2000" required>字</span></label>
+   <label>摘要行数<span><input type="number" name="lines" min="1" max="2000" required>行</span></label>
   </div>
+  <p>字数或行数超过上限时显示「全文」。手动换行和自动折行都计入行数。</p>
  </div>
 </section>
 </div>
@@ -199,6 +204,7 @@ template.innerHTML=`
 container.append(template.content);
 
 const form=container.querySelector('#editor'),fields=form.elements;
+const summaryKeys=['characters','lines','images'];
 const cdnKeys=Object.keys(simpleStarGallery.defaults);
 for(const key of cdnKeys){
  const url=simpleStarGallery.defaults[key],split=url.lastIndexOf('/')+1;
@@ -209,7 +215,7 @@ function fromTypecho(){
  try{values.sidebar=JSON.parse(values.sidebar)}catch{values.sidebar=[]}
  values.friends=ThemePreview.validateFriends(JSON.parse(values.friends||'[]'));
  values.showCover=values.showCover==='1';
- for(const k of ['pageSize','characters','images'])values[k]=Number(values[k]);
+ for(const k of ['pageSize',...summaryKeys])values[k]=Number(values[k]);
  return values;
 }
 const $=id=>container.querySelector('#'+id);
@@ -447,7 +453,8 @@ function render(){
  fields.author.setCustomValidity(fields.author.value.trim()?'':'请填写博主名称。');
  fields.pageSize.setCustomValidity(Number.isSafeInteger(fields.pageSize.valueAsNumber)&&fields.pageSize.valueAsNumber>0?'':'每页篇数请填写正整数。');
  $('summary').hidden=!stream;
- fields.characters.disabled=fields.images.disabled=!stream;
+ fields.images.closest('label').hidden=!stream;
+ for(const name of summaryKeys)fields[name].disabled=!stream;
  $('cdnUrls').hidden=fields.assetSource.value!=='cdn';
  for(const key of cdnKeys){
   const field=fields[key],value=field.value.trim();
@@ -475,7 +482,7 @@ function render(){
  const count=fields.pageSize.valueAsNumber;
  const pageSize=Number.isSafeInteger(count)&&count>0?count:saved.pageSize;
  $('pageCount').textContent='每页 '+pageSize+' 篇';
- const lines=Math.min(4,Math.max(1,Math.ceil(fields.characters.valueAsNumber/35)||1));
+ const lines=Math.max(1,Math.min(4,fields.lines.valueAsNumber||1,Math.ceil(fields.characters.valueAsNumber/35)||1));
  const pictures=Math.min(9,Math.max(0,fields.images.valueAsNumber||0));
  for(let i=0;i<Math.min(pageSize,stream?3:6);i++){
   const post=document.createElement('div');
@@ -488,7 +495,7 @@ function render(){
  }
 }
 function restore(){
- for(const name of ['mode','assetSource',...cdnKeys,'layout','author','bio','blogAvatar','gravatarMirror','footerLeft','footerRight','friendsIntro','characters','images','pageSize','cover'])fields[name].value=saved[name]??'';
+ for(const name of ['mode','assetSource',...cdnKeys,'layout','author','bio','blogAvatar','gravatarMirror','footerLeft','footerRight','friendsIntro',...summaryKeys,'pageSize','cover'])fields[name].value=saved[name]??'';
  fields.showCover.checked=saved.showCover;
  fields.sidebar.value=live?nativeForm.elements.sidebar.value:JSON.stringify(saved.sidebar,null,2);
  friendList.replaceChildren();
@@ -541,7 +548,7 @@ form.onsubmit=e=>{
   return;
  }
  if(next.cover&&!ThemePreview.validUrl(next.cover))next.cover=fields.cover.value=saved.cover;
- for(const name of ['characters','images']){
+ for(const name of summaryKeys){
   const field=fields[name];
   if(field.disabled&&(!Number.isInteger(field.valueAsNumber)||field.valueAsNumber<1||field.valueAsNumber>Number(field.max)))field.value=saved[name];
   next[name]=field.valueAsNumber;
@@ -591,7 +598,7 @@ function confirmOperation(action){
   }
   try{
    if(restoring){
-    const next=snapshot.settings;
+    const next={lines:ThemePreview.defaults.lines,...snapshot.settings};
     ThemePreview.validateSidebar(next.sidebar);
     ThemePreview.validateFriends(next.friends);
     if(!['local','cdn'].includes(next.assetSource)||typeof next.friendsIntro!=='string'||

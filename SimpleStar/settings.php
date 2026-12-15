@@ -85,6 +85,7 @@ function simpleStarAddSettings(Form $form): void
     foreach ([
         'pageSize' => ['每页文章数', PHP_INT_MAX],
         'characters' => ['摘要字数', 2000],
+        'lines' => ['摘要行数', 2000],
         'images' => ['预览图片数', 9],
     ] as $name => [$label, $max]) {
         $item = new Text($name, null, $defaults[$name], $label);
@@ -125,6 +126,10 @@ function simpleStarCopySettings(Form $form, bool $restore): void
     $values = $restore ? ($data['settings'] ?? null) : $data;
     $error = $restore ? '备份缺失或无效，未更改当前配置。' : '当前配置无效，请先保存设置。';
     $fields = $form->getInputs();
+    // 旧版配置和备份没有摘要行数，其余字段仍需完整且有效。
+    if (is_array($values) && !array_key_exists('lines', $values)) {
+        $values['lines'] = simpleStarDefaults()['lines'];
+    }
     if (($restore && !is_int($data['time'] ?? null)) || !is_array($values)
         || array_diff_key($values, $fields) || array_diff_key($fields, $values)) {
         throw new UnexpectedValueException($error);
@@ -186,6 +191,7 @@ function simpleStarBackupPanel(Form $form): void
     $question = $saved === null ? '备份已保存的主题配置？' : '用已保存的主题配置覆盖上次备份？';
     $disabled = $exists ? '' : ' disabled';
     $assets = htmlspecialchars(rtrim(Options::alloc()->themeUrl, '/'), ENT_QUOTES, 'UTF-8');
+    $assetTime = simpleStarAssetTime();
     $markdown = htmlspecialchars(Options::alloc()->adminStaticUrl('js', 'hyperdown.js', true), ENT_QUOTES, 'UTF-8');
     $purify = htmlspecialchars(Options::alloc()->adminStaticUrl('js', 'purify.js', true), ENT_QUOTES, 'UTF-8');
     // 使用独立 POST，只提交操作名，避免把未保存的草稿写回设置或被回车误触发。
@@ -218,12 +224,12 @@ document.currentScript.previousElementSibling.addEventListener('click', function
     form.submit();
 });
 </script>
-<script defer src="{$markdown}"></script>
-<script defer src="{$purify}"></script>
-<script defer src="{$assets}/icons.js"></script>
-<script defer src="{$assets}/gallery.js"></script>
-<script defer src="{$assets}/settings.js"></script>
-<script defer src="{$assets}/admin.js"></script>
+<script defer src="{$markdown}&amp;t={$assetTime}"></script>
+<script defer src="{$purify}&amp;t={$assetTime}"></script>
+<script defer src="{$assets}/icons.js?t={$assetTime}"></script>
+<script defer src="{$assets}/gallery.js?t={$assetTime}"></script>
+<script defer src="{$assets}/settings.js?t={$assetTime}"></script>
+<script defer src="{$assets}/admin.js?t={$assetTime}"></script>
 HTML);
     $form->addItem($panel);
 }

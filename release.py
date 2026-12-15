@@ -4,6 +4,7 @@ import argparse
 import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import time_ns
 from zipfile import ZIP_DEFLATED, ZipFile
 
 
@@ -30,6 +31,9 @@ def release(version=None):
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=dist) as tmp:
+        # 毫秒时间戳只写入安装包，同一版本重新打包也会更新资源地址。
+        stamp = Path(tmp) / "build.txt"
+        stamp.write_text(str(time_ns() // 1_000_000), encoding="ascii")
         packages = []
         for entry, data in sources.items():
             tag = VERSION_TAG.search(data)
@@ -41,7 +45,8 @@ def release(version=None):
             with ZipFile(package, "w", compression=ZIP_DEFLATED, compresslevel=9) as archive:
                 for path in sorted(folder.rglob("*")):
                     if path.is_file():
-                        archive.write(path, path.relative_to(folder.parent))
+                        source = stamp if path == ROOT / "SimpleStar/build.txt" else path
+                        archive.write(source, path.relative_to(folder.parent))
             packages.append(package)
         for package in packages:
             print(package.replace(dist / package.name))

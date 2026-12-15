@@ -8,6 +8,18 @@ if (!defined('__TYPECHO_ROOT_DIR__')) {
 
 require_once __DIR__ . '/icons.php';
 
+function simpleStarAssetTime(): string
+{
+    // 单独读取打包时间，避免同一秒内覆盖安装时 PHP 仍使用缓存的脚本。
+    $file = __DIR__ . '/build.txt';
+    $build = is_readable($file) ? trim(file_get_contents($file)) : '';
+    if (ctype_digit($build)) return $build;
+    // 直接复制源码时，取静态资源的最近修改时间。
+    $files = array_merge(glob(__DIR__ . '/*.css'), glob(__DIR__ . '/*.js'),
+        glob(__DIR__ . '/media/*'), glob(__DIR__ . '/vendor/*'));
+    return (string) max(array_map('filemtime', $files));
+}
+
 // 仅覆盖当前主题请求的访客资料规则，保留站点原有讨论设置。
 function themeInit($archive)
 {
@@ -44,6 +56,7 @@ JSON,
         'cover' => '',
         'pageSize' => '3',
         'characters' => '100',
+        'lines' => '6',
         'images' => '9',
     ];
 }

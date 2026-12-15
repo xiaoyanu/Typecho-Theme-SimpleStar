@@ -68,6 +68,7 @@ $settings = array_replace($defaults, [
     'cdnCss' => 'https://fast.example.org/photoswipe.css',
     'friendsIntro' => "## 申请友链\n\n请先阅读[友链要求](https://example.org/rules)。",
     'pageSize' => '17',
+    'lines' => '3',
     'sidebar' => '[{"label":"常读","icon":"book-open","children":[{"label":"笔记","url":"/notes/","icon":"pencil"}]}]',
     'friends' => '[{"name":"小满","url":"https://example.org/","avatar":"/images/avatar.png","description":"随笔","email":"xiaoman@example.org"},{"name":"阿栀","url":"http://example.com"}]',
 ]);
@@ -115,6 +116,10 @@ switch ($argv[1]) {
         check(simpleStarReadOption($backup)['settings'] === $settings, 'Backup replaces saved values only');
         submitSettings(['pageSize' => '0'] + $settings);
         check(simpleStarReadOption($current) === $settings, 'Invalid page size');
+        foreach (['0', '-1', '1.5', ''] as $invalid) {
+            submitSettings(['lines' => $invalid] + $settings);
+            check(simpleStarReadOption($current) === $settings, 'Invalid summary line limit');
+        }
         submitSettings(['assetSource' => 'invalid'] + $settings);
         check(simpleStarReadOption($current) === $settings, 'Invalid asset source');
         submitSettings(['friends' => '[{"name":"错误","url":"/"}]'] + $settings);
@@ -136,6 +141,7 @@ switch ($argv[1]) {
         break;
     case 'verify':
         check(Options::alloc()->pageSize === '17', 'Native pagination option');
+        check(Options::alloc()->lines === '3', 'Restored summary line limit');
         check(Options::alloc()->assetSource === 'cdn', 'Restored CDN setting');
         check(Options::alloc()->cdnCore === $settings['cdnCore'] && Options::alloc()->cdnVideo === $settings['cdnVideo'], 'Restored custom CDN URLs');
         check(Options::alloc()->friendsIntro === $settings['friendsIntro'], 'Restored friends Markdown');
@@ -165,6 +171,15 @@ switch ($argv[1]) {
             ->where('name = ?', $backup));
         submitSettings(['simplestar_action' => 'restore']);
         check(simpleStarReadOption($current) === $settings, 'Incomplete snapshot must not clear saved friends');
+        $legacy = $settings;
+        unset($legacy['lines']);
+        $db->query($db->update('table.options')->rows(['value' => json_encode(['settings' => $legacy, 'time' => time()])])
+            ->where('name = ?', $backup));
+        submitSettings(['simplestar_action' => 'restore']);
+        check(simpleStarReadOption($current) == array_replace($defaults, $legacy), 'Older backups use default lines');
+        $db->query($db->update('table.options')->rows(['value' => json_encode($legacy)])->where('name = ?', $current));
+        submitSettings(['simplestar_action' => 'backup']);
+        check(simpleStarReadOption($backup)['settings'] == array_replace($defaults, $legacy), 'Back up pre-upgrade settings');
         echo "Typecho settings and backup tests passed.\n";
         break;
     default:

@@ -5,7 +5,7 @@
  *
  * @package SimpleStar
  * @author 周星星
- * @version 0.2.0
+ * @version 0.2.1
  * @link https://github.com/xiaoyanu/Typecho-Theme-SimpleStar
  * @since 1.3.0
  */
@@ -39,13 +39,16 @@ if ($hasFriendsPage) {
     $menu = '<a href="' . $home . '?simplestar_friends=1"' . ($friendsPage ? ' aria-current="page"' : '') . '>'
         . simpleStarIcon('users-round') . '<span>友人帐</span></a>' . $menu;
 }
-$assets = simpleStarEscape(rtrim($options->themeUrl, '/') . '/');
-$defaultAvatar = $assets . 'media/avatar.svg';
+$assets = rtrim($options->themeUrl, '/') . '/';
+$assetTime = simpleStarAssetTime();
+$asset = static fn(string $path) => simpleStarEscape($assets . $path . '?t=' . $assetTime);
+$defaultAvatar = $asset('media/avatar.svg');
 $avatarUrl = simpleStarValidUrl($settings['blogAvatar']) ? simpleStarEscape($settings['blogAvatar']) : $defaultAvatar;
 $avatar = '<img class="face" src="' . $avatarUrl . '" data-fallback="' . $defaultAvatar . '" alt="">';
 $author = simpleStarEscape($settings['author']);
 $site = simpleStarEscape(html_entity_decode($options->title));
-$cover = simpleStarValidUrl($settings['cover']) ? simpleStarEscape($settings['cover']) : $assets . 'media/cover.svg';
+$defaultCover = $asset('media/cover.svg');
+$cover = simpleStarValidUrl($settings['cover']) ? simpleStarEscape($settings['cover']) : $defaultCover;
 $single = $this->is('single');
 $nativeArchive = $options->frontPage !== 'recent' && $options->frontArchive;
 $hasArchive = $nativeArchive || $options->frontPage === 'recent';
@@ -86,7 +89,7 @@ if ($friendsPage) {
     <meta charset="<?= simpleStarEscape($options->charset) ?>">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title><?= $heading ?> · <?= $site ?></title>
-    <link rel="stylesheet" href="<?= $assets ?>style.css">
+    <link rel="stylesheet" href="<?= $asset('style.css') ?>">
     <?php $this->header(); ?>
 </head>
 <body>
@@ -110,7 +113,7 @@ if ($friendsPage) {
         <?php if ($menu): ?><div class="topics" id="sidebar-items"><?= $menu ?></div><?php endif; ?>
     </div>
 </aside>
-<section id="page" aria-label="博客内容">
+<section id="page" aria-label="博客内容" tabindex="0" style="--summary-lines:<?= (int) $settings['lines'] ?>;--emoji-image:url('<?= $asset('media/emoji.png') ?>')">
     <?php if ($friendsPage): ?>
     <header class="head"><h1>友人帐</h1><?php if ($friends): ?><span class="count">共 <?= count($friends) ?> 位朋友</span><?php endif; ?></header>
     <?php if ($friendsIntro !== ''): ?>
@@ -135,7 +138,7 @@ if ($friendsPage) {
     <?php endif; ?>
     <?php else: ?>
     <?php if ($stream && !$single && $this->is('index') && $this->getCurrentPage() === 1 && $settings['showCover']): ?>
-    <div class="cover"><img src="<?= $cover ?>" data-fallback="<?= $assets ?>media/cover.svg" alt="博客封面"></div>
+    <div class="cover"><img src="<?= $cover ?>" data-fallback="<?= $defaultCover ?>" alt="博客封面"></div>
     <?php endif; ?>
     <header class="head">
         <h1><?= $heading ?></h1>
@@ -175,8 +178,8 @@ if ($friendsPage) {
 </main>
 <?php if (!$friendsPage): ?>
 <script type="application/json" id="discussion-data"><?= json_encode($discussion, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
-<script src="<?= $assets ?>interactions.js"></script>
-<script src="<?= $assets ?>gallery.js"></script>
+<script src="<?= $asset('interactions.js') ?>"></script>
+<script src="<?= $asset('gallery.js') ?>"></script>
 <?php endif; ?>
 <?php
 $cdnSettings = [];
@@ -188,7 +191,7 @@ if (!$friendsPage && $settings['assetSource'] === 'cdn') {
     }
 }
 ?>
-<script src="<?= $assets ?>front.js" data-source="<?= simpleStarEscape($settings['assetSource']) ?>"<?php if ($cdnSettings): ?> data-cdn="<?= simpleStarEscape(json_encode($cdnSettings, JSON_UNESCAPED_SLASHES)) ?>"<?php endif; ?>></script>
+<script src="<?= $asset('front.js') ?>" data-source="<?= simpleStarEscape($settings['assetSource']) ?>"<?php if ($cdnSettings): ?> data-cdn="<?= simpleStarEscape(json_encode($cdnSettings, JSON_UNESCAPED_SLASHES)) ?>"<?php endif; ?>></script>
 <?php $this->footer(); ?>
 </body>
 </html>

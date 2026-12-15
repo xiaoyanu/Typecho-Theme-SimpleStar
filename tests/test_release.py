@@ -1,0 +1,32 @@
+"""Package twice in an isolated directory without replacing the local release."""
+import shutil
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
+
+
+class ReleaseTest(unittest.TestCase):
+    def test_repacking_same_version_updates_only_packaged_stamp(self):
+        root = Path(__file__).resolve().parents[1]
+        with TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            for folder in ("SimpleStar", "plugins/SimpleStarPlugin"):
+                shutil.copytree(root / folder, work / folder)
+            shutil.copyfile(root / "release.py", work / "release.py")
+            source = work / "SimpleStar/build.txt"
+            original = source.read_bytes()
+            stamps = []
+            for _ in range(2):
+                subprocess.run([sys.executable, "release.py"], cwd=work, check=True, capture_output=True)
+                package, = (work / "dist").glob("SimpleStar-*.zip")
+                with ZipFile(package) as archive:
+                    stamps.append(int(archive.read("SimpleStar/build.txt")))
+                self.assertEqual(source.read_bytes(), original)
+            self.assertGreater(stamps[1], stamps[0])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -18,8 +18,8 @@ function simpleStarArchiveRows(Archive $archive): Contents
     return $rows;
 }
 
-// 在 Typecho 完成 Markdown 和插件处理后提取可见文字，按字素截取，忽略空白。
-function simpleStarExcerpt(string $html, int $limit): array
+// 按字素和显式换行截取。文字自动折行取决于读者的屏幕宽度，由浏览器处理。
+function simpleStarExcerpt(string $html, int $limit, int $lines = PHP_INT_MAX): array
 {
     $html = preg_replace('~<(script|style|video|audio|iframe)\b[^>]*>.*?</\1\s*>~is', '', $html);
     $html = preg_replace('~<br\b[^>]*>|</(?:p|li|h[1-6]|div|tr|blockquote|pre)>~i', "\n", $html);
@@ -32,6 +32,7 @@ function simpleStarExcerpt(string $html, int $limit): array
     $offset = 0;
     for ($i = 0; $i < $limit && $offset < strlen($text); $i++) {
         if (!preg_match($grapheme, $text, $match, 0, $offset)) break;
+        if (strpos($match[0], "\n") !== false && --$lines <= 0) break;
         $offset += strlen($match[0]);
     }
     $clipped = (bool) preg_match('/\S/u', $text, $match, 0, $offset);
@@ -39,10 +40,10 @@ function simpleStarExcerpt(string $html, int $limit): array
 }
 
 // 摘要只复制可预览的媒体属性。正文和未显示的图片在展开时从文章原地址读取。
-function simpleStarSummary(string $html, int $characters, int $images): ?array
+function simpleStarSummary(string $html, int $characters, int $images, int $lines = PHP_INT_MAX): ?array
 {
     if (stripos($html, '<form') !== false) return null;
-    [$text, $clipped] = simpleStarExcerpt($html, $characters);
+    [$text, $clipped] = simpleStarExcerpt($html, $characters, $lines);
     $media = '';
     $count = 0;
     if (preg_match('~<(?:img|video)\b~i', $html)) {
