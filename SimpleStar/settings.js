@@ -1,6 +1,6 @@
 // 仅在本地预览中代替 Typecho 的主题设置。
 const ThemePreview=(()=>{
- const key='xiaozhan.preview.settings';
+ const key='simplestar.preview.settings';
  const defaults={
   author:'阿屿',bio:'写代码，也写生活。',
   sidebar:[{label:'关于',icon:'user-round',cid:2},{label:'内容分类',icon:'tags',categories:true}],
@@ -29,7 +29,7 @@ const ThemePreview=(()=>{
   items.forEach((item,index)=>{
    const path=parent+'第 '+(index+1)+' 项';
    if(typeof item?.label!=='string'||!item.label.trim())throw new Error(path+'缺少名称 label。');
-   if('icon' in item&&(typeof item.icon!=='string'||!Object.hasOwn(xiaozhanIcons,item.icon)))
+   if('icon' in item&&(typeof item.icon!=='string'||!Object.hasOwn(simpleStarIcons,item.icon)))
     throw new Error(path+'「'+item.label+'」的 icon 无效，请填写 Lucide 图标名或移除 icon。');
    const keys=Object.keys(item).filter(key=>key!=='label'&&key!=='icon');
    if(keys.length!==1||!['cid','url','children','categories'].includes(keys[0]))
@@ -62,7 +62,7 @@ const ThemePreview=(()=>{
  function read(){
   try{
    const stored=JSON.parse(localStorage.getItem(key));
-   const saved=stored?{...defaults,friendsIntro:'',...stored}:{...defaults};
+   const saved={...defaults,...stored};
    if(typeof saved.friendsIntro!=='string')saved.friendsIntro='';
    if(saved.assetSource!=='cdn')saved.assetSource='local';
    if(!validUrl(saved.cover))saved.cover='';
@@ -77,7 +77,7 @@ const ThemePreview=(()=>{
  }
  function menuIcon(item){
   const name=item.icon||(item.categories?'tags':item.children?'folder':item.url?'link':'file-text');
-  return '<svg data-icon="'+name+'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+xiaozhanIcons[name]+'</svg>';
+  return '<svg data-icon="'+name+'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+simpleStarIcons[name]+'</svg>';
  }
  function markdown(value){
   if(window.HyperDown&&window.DOMPurify){

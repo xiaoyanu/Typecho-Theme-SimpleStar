@@ -15,7 +15,7 @@ use Widget\User;
 
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
-function xiaozhanVisitor(Archive $archive): array
+function simpleStarVisitor(Archive $archive): array
 {
     $user = User::alloc();
     $loggedIn = $user->hasLogin();
@@ -28,14 +28,14 @@ function xiaozhanVisitor(Archive $archive): array
 }
 
 // 只在服务端按邮箱匹配，公开评论不包含邮箱或邮箱摘要。
-function xiaozhanIsFriend(string $mail): bool
+function simpleStarIsFriend(string $mail): bool
 {
     static $addresses;
     $mail = strtolower(trim($mail));
     if ($mail === '') return false;
     if ($addresses === null) {
         $addresses = [];
-        foreach (xiaozhanFriends() as $friend) {
+        foreach (simpleStarFriends() as $friend) {
             $address = strtolower(trim($friend['email'] ?? ''));
             if ($address !== '') $addresses[$address] = true;
         }
@@ -43,14 +43,14 @@ function xiaozhanIsFriend(string $mail): bool
     return isset($addresses[$mail]);
 }
 
-function xiaozhanPublicComment(array $row, string $replyTo): array
+function simpleStarPublicComment(array $row, string $replyTo): array
 {
     $url = $row['url'] ?? '';
     return [
         'coid' => (int) $row['coid'],
         'author' => (string) $row['author'],
-        'isFriend' => xiaozhanIsFriend($row['mail'] ?? ''),
-        'url' => Options::alloc()->commentsShowUrl && preg_match('~^https?://~i', $url) && xiaozhanValidUrl($url) ? $url : '',
+        'isFriend' => simpleStarIsFriend($row['mail'] ?? ''),
+        'url' => Options::alloc()->commentsShowUrl && preg_match('~^https?://~i', $url) && simpleStarValidUrl($url) ? $url : '',
         'text' => (string) $row['text'],
         'parent' => (int) $row['parent'],
         'replyTo' => $replyTo,
@@ -58,7 +58,7 @@ function xiaozhanPublicComment(array $row, string $replyTo): array
 }
 
 // 仅查询当前页可见文章的公开评论，一次取回回复关系。
-function xiaozhanComments(Archive $archive): array
+function simpleStarComments(Archive $archive): array
 {
     $ids = [];
     while ($archive->next()) {
@@ -77,20 +77,20 @@ function xiaozhanComments(Archive $archive): array
     }
     foreach ($rows as $row) {
         $cid = $row['cid'];
-        $comments[$cid][] = xiaozhanPublicComment($row, $authors[$cid][$row['parent']] ?? '');
+        $comments[$cid][] = simpleStarPublicComment($row, $authors[$cid][$row['parent']] ?? '');
     }
     return $comments;
 }
 
-function xiaozhanCommentUrl(Archive $archive): string
+function simpleStarCommentUrl(Archive $archive): string
 {
-    return Security::alloc()->getTokenUrl($archive->permalink . '?xz_comment=1');
+    return Security::alloc()->getTokenUrl($archive->permalink . '?simplestar_comment=1');
 }
 
-function xiaozhanHandleComment(Archive $archive): void
+function simpleStarHandleComment(Archive $archive): void
 {
     $request = $archive->request;
-    if (!$request->isPost() || $request->get('xz_comment') !== '1') return;
+    if (!$request->isPost() || $request->get('simplestar_comment') !== '1') return;
 
     try {
         // 列表页和详情页都可发起评论。以同源页面和该页的原生令牌校验来源。
@@ -103,7 +103,7 @@ function xiaozhanHandleComment(Archive $archive): void
         $text = trim($request->get('text', ''));
         if ($text === '') throw new CommentException('请填写评论内容。');
         $url = trim($request->get('url', ''));
-        if ($url !== '' && (!preg_match('~^https?://~i', $url) || !xiaozhanValidUrl($url))) {
+        if ($url !== '' && (!preg_match('~^https?://~i', $url) || !simpleStarValidUrl($url))) {
             throw new CommentException('请填写完整的网址，或留空。');
         }
         $parent = (int) $request->get('parent');
@@ -131,7 +131,7 @@ function xiaozhanHandleComment(Archive $archive): void
         $feedback = new Feedback($input, $output, ['checkReferer' => 'false']);
         $feedback->action();
         $waiting = $feedback->status !== 'approved';
-        $comment = $waiting ? null : xiaozhanPublicComment(
+        $comment = $waiting ? null : simpleStarPublicComment(
             $feedback->toColumn(['coid', 'author', 'mail', 'url', 'text', 'parent']), $replyTo
         );
         $result = ['ok' => true, 'waiting' => $waiting, 'comment' => $comment];

@@ -1,5 +1,5 @@
 // 主题和静态预览共用交互。访客资料只从当前页面和 Typecho 记忆的字段中读取。
-function xiaozhanInteractions({posts, visitor, threaded, newestFirst, likeUrl, request}) {
+function simpleStarInteractions({posts, visitor, threaded, newestFirst, likeUrl, request}) {
   request ||= submit;
   async function submit(url, values) {
     const response = await fetch(url, {method: 'POST', body: values, mode: 'same-origin'});
@@ -340,10 +340,10 @@ function xiaozhanInteractions({posts, visitor, threaded, newestFirst, likeUrl, r
     box.append(thread);
   }
 
-  return function mount(container) {
+  return function mount(container, entries = posts) {
     container.querySelectorAll('[data-area]').forEach(area => {
       const cid = area.dataset.area;
-      const post = posts[cid];
+      const post = entries[cid];
       if (!post) return;
       const line = area.querySelector('.line');
       const status = node('div', 'interaction-status');
@@ -404,6 +404,3 @@ function xiaozhanInteractions({posts, visitor, threaded, newestFirst, likeUrl, r
     });
   };
 }
-
-const discussionData = document.getElementById('discussion-data');
-if (discussionData) xiaozhanInteractions(JSON.parse(discussionData.textContent))(document.getElementById('page'));

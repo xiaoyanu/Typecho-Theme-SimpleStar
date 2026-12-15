@@ -16,7 +16,7 @@ function themeInit($archive)
     $options->commentsRequireUrl = false;
 }
 
-function xiaozhanDefaults(): array
+function simpleStarDefaults(): array
 {
     return [
         'author' => '阿屿',
@@ -44,7 +44,7 @@ JSON,
     ];
 }
 
-function xiaozhanValidUrl($url): bool
+function simpleStarValidUrl($url): bool
 {
     if (!is_string($url) || preg_match('~[\s\\\\\x00-\x1f]~u', $url)) {
         return false;
@@ -53,23 +53,23 @@ function xiaozhanValidUrl($url): bool
         || (preg_match('~^https?://~i', $url) && filter_var($url, FILTER_VALIDATE_URL));
 }
 
-function xiaozhanValidHttpUrl($url): bool
+function simpleStarValidHttpUrl($url): bool
 {
-    return $url === null || $url === '' || (xiaozhanValidUrl($url) && $url[0] !== '/');
+    return $url === null || $url === '' || (simpleStarValidUrl($url) && $url[0] !== '/');
 }
 
-function xiaozhanValidFriends($json): bool
+function simpleStarValidFriends($json): bool
 {
-    return xiaozhanParseFriends($json) !== null;
+    return simpleStarParseFriends($json) !== null;
 }
 
-function xiaozhanFriends(): array
+function simpleStarFriends(): array
 {
     static $friends;
-    return $friends ??= xiaozhanParseFriends(\Widget\Options::alloc()->friends ?? null) ?? [];
+    return $friends ??= simpleStarParseFriends(\Widget\Options::alloc()->friends ?? null) ?? [];
 }
 
-function xiaozhanParseFriends($json): ?array
+function simpleStarParseFriends($json): ?array
 {
     $friends = is_string($json) ? json_decode($json) : null;
     if (!is_array($friends)) {
@@ -78,10 +78,10 @@ function xiaozhanParseFriends($json): ?array
     foreach ($friends as $i => $friend) {
         if (!is_object($friend) || array_diff(array_keys((array) $friend), ['name', 'url', 'avatar', 'description', 'email'])
             || !is_string($friend->name ?? null) || !preg_match('/\S/u', $friend->name)
-            || !xiaozhanValidUrl($friend->url ?? null) || $friend->url[0] === '/') {
+            || !simpleStarValidUrl($friend->url ?? null) || $friend->url[0] === '/') {
             return null;
         }
-        if (property_exists($friend, 'avatar') && $friend->avatar !== '' && !xiaozhanValidUrl($friend->avatar)) {
+        if (property_exists($friend, 'avatar') && $friend->avatar !== '' && !simpleStarValidUrl($friend->avatar)) {
             return null;
         }
         if (property_exists($friend, 'description') && !is_string($friend->description)) {
@@ -96,12 +96,12 @@ function xiaozhanParseFriends($json): ?array
     return $friends;
 }
 
-function xiaozhanValidSidebar($json): bool
+function simpleStarValidSidebar($json): bool
 {
-    return is_string($json) && xiaozhanValidItems(json_decode($json));
+    return is_string($json) && simpleStarValidItems(json_decode($json));
 }
 
-function xiaozhanValidItems($items): bool
+function simpleStarValidItems($items): bool
 {
     if (!is_array($items)) {
         return false;
@@ -110,7 +110,7 @@ function xiaozhanValidItems($items): bool
         if (!is_object($item) || !is_string($item->label ?? null) || trim($item->label) === '') {
             return false;
         }
-        if (property_exists($item, 'icon') && (!is_string($item->icon) || !isset(xiaozhanIcons()[$item->icon]))) {
+        if (property_exists($item, 'icon') && (!is_string($item->icon) || !isset(simpleStarIcons()[$item->icon]))) {
             return false;
         }
         $keys = array_diff(array_keys((array) $item), ['label', 'icon']);
@@ -124,12 +124,12 @@ function xiaozhanValidItems($items): bool
                 }
                 break;
             case 'url':
-                if (!xiaozhanValidUrl($item->url)) {
+                if (!simpleStarValidUrl($item->url)) {
                     return false;
                 }
                 break;
             case 'children':
-                if (empty($item->children) || !xiaozhanValidItems($item->children)) {
+                if (empty($item->children) || !simpleStarValidItems($item->children)) {
                     return false;
                 }
                 break;
@@ -148,9 +148,9 @@ function xiaozhanValidItems($items): bool
 function themeConfig(Form $form)
 {
     require_once __DIR__ . '/settings.php';
-    xiaozhanAddSettings($form);
+    simpleStarAddSettings($form);
     // 启用主题时 Typecho 只用空表单收集默认值。
     if ($form->getAttribute('action')) {
-        xiaozhanBackupPanel($form);
+        simpleStarBackupPanel($form);
     }
 }

@@ -9,7 +9,7 @@ use Widget\Themes\Config;
 use Widget\Themes\Edit;
 use Widget\User;
 
-if (PHP_SAPI !== 'cli' || getcwd() !== '/tmp/xiaozhan-test' || !is_file('/tmp/xiaozhan-test/config.inc.php')) {
+if (PHP_SAPI !== 'cli' || getcwd() !== '/tmp/simplestar-test' || !is_file('/tmp/simplestar-test/config.inc.php')) {
     exit(1);
 }
 $_SERVER['HTTP_HOST'] = 'localhost';
@@ -17,7 +17,7 @@ $_SERVER['REQUEST_METHOD'] = 'POST';
 $_SERVER['HTTP_REFERER'] = 'http://localhost/admin/options-theme.php';
 define('__TYPECHO_ROOT_URL__', 'http://localhost');
 define('__TYPECHO_DEBUG__', true);
-require '/tmp/xiaozhan-test/config.inc.php';
+require '/tmp/simplestar-test/config.inc.php';
 restore_exception_handler();
 Widget\Init::alloc();
 Response::getInstance()->beginSandbox();
@@ -29,7 +29,7 @@ function check(bool $ok, string $message): void
     }
 }
 
-function submitSettings(array $post = [], array $query = ['config' => 'xiaozhan']): void
+function submitSettings(array $post = [], array $query = ['config' => 'SimpleStar']): void
 {
     $_GET = $query + ['_' => Security::alloc()->getToken($_SERVER['HTTP_REFERER'])];
     $_POST = $post;
@@ -43,14 +43,14 @@ function submitSettings(array $post = [], array $query = ['config' => 'xiaozhan'
 
 check(User::alloc()->login('typecho', getenv('TYPECHO_USER_PASSWORD'), true), 'Test login');
 if ($argv[1] === 'on' || $argv[1] === 'off') {
-    submitSettings([], ['change' => $argv[1] === 'on' ? 'xiaozhan' : 'default']);
+    submitSettings([], ['change' => $argv[1] === 'on' ? 'SimpleStar' : 'default']);
     return;
 }
-require_once 'usr/themes/xiaozhan/functions.php';
-require_once 'usr/themes/xiaozhan/settings.php';
-$current = 'theme:xiaozhan';
-$backup = 'backup:xiaozhan';
-$defaults = xiaozhanDefaults();
+require_once 'usr/themes/SimpleStar/functions.php';
+require_once 'usr/themes/SimpleStar/settings.php';
+$current = 'theme:SimpleStar';
+$backup = 'backup:SimpleStar';
+$defaults = simpleStarDefaults();
 $settings = array_replace($defaults, [
     'author' => '阿屿的小站',
     'bio' => null,
@@ -69,18 +69,18 @@ $settings = array_replace($defaults, [
 ]);
 switch ($argv[1]) {
     case 'save':
-        check(xiaozhanReadOption($current) === $defaults, 'Activation defaults');
+        check(simpleStarReadOption($current) === $defaults, 'Activation defaults');
         check($defaults['assetSource'] === 'local', 'Assets default to local');
-        check($defaults['friends'] === '[]' && xiaozhanValidFriends('[]'), 'Friends default to empty');
+        check($defaults['friends'] === '[]' && simpleStarValidFriends('[]'), 'Friends default to empty');
         check($defaults['friendsIntro'] === '' && $defaults['cdnCore'] === '', 'Friends notice and CDN overrides default to empty');
         foreach (['https://cdn.example.org/a.js', 'http://cdn.example.org/a.css', '', null] as $url) {
-            check(xiaozhanValidHttpUrl($url), 'Valid optional CDN URL');
+            check(simpleStarValidHttpUrl($url), 'Valid optional CDN URL');
         }
         foreach (['javascript:alert(1)', '//cdn.example.org/a.js', '/local.js', 'https:///missing-host', 'https://bad url/a.js'] as $url) {
-            check(!xiaozhanValidHttpUrl($url), 'Invalid CDN URL accepted: ' . $url);
+            check(!simpleStarValidHttpUrl($url), 'Invalid CDN URL accepted: ' . $url);
         }
-        check(xiaozhanValidFriends($settings['friends']), 'Friends with and without optional fields');
-        check(xiaozhanValidFriends('[{"name":"小满","url":"https://example.org","avatar":"","description":"","email":""}]'), 'Blank optional fields');
+        check(simpleStarValidFriends($settings['friends']), 'Friends with and without optional fields');
+        check(simpleStarValidFriends('[{"name":"小满","url":"https://example.org","avatar":"","description":"","email":""}]'), 'Blank optional fields');
         foreach (['{}', 'null', '[1]', '[{"name":"  ","url":"https://example.org"}]',
             '[{"name":"无网址"}]', '[{"name":"相对地址","url":"/friends"}]',
             '[{"name":"无主机","url":"https:///"}]', '[{"name":"协议","url":"javascript:alert(1)"}]',
@@ -88,40 +88,40 @@ switch ($argv[1]) {
             '[{"name":"邮箱","url":"https://example.org","email":"invalid"}]',
             '[{"name":"邮箱","url":"https://example.org","email":null}]',
             '[{"name":"简介","url":"https://example.org","description":[]}]'] as $invalid) {
-            check(!xiaozhanValidFriends($invalid), 'Invalid friend accepted: ' . $invalid);
+            check(!simpleStarValidFriends($invalid), 'Invalid friend accepted: ' . $invalid);
         }
-        check(xiaozhanValidSidebar('[]') && xiaozhanValidSidebar('[{"label":"关于","cid":2}]'), 'Optional icons');
+        check(simpleStarValidSidebar('[]') && simpleStarValidSidebar('[{"label":"关于","cid":2}]'), 'Optional icons');
         foreach (['{}', '[{"label":"空","children":[]}]', '[{"label":"页面","url":"//example.com"}]',
             '[{"label":"页面","cid":0}]', '[{"label":"页面","cid":1,"url":"/"}]',
             str_replace('pencil', 'no-such-icon', $settings['sidebar'])] as $invalid) {
-            check(!xiaozhanValidSidebar($invalid), 'Invalid sidebar accepted');
+            check(!simpleStarValidSidebar($invalid), 'Invalid sidebar accepted');
         }
-        submitSettings(['xiaozhan_action' => 'backup']);
-        check(xiaozhanReadOption($backup)['settings'] === $defaults, 'Initial backup');
+        submitSettings(['simplestar_action' => 'backup']);
+        check(simpleStarReadOption($backup)['settings'] === $defaults, 'Initial backup');
         submitSettings($settings);
-        check(xiaozhanReadOption($current) === $settings, 'Native settings save');
-        submitSettings(['xiaozhan_action' => 'backup', 'author' => '未保存']);
-        check(xiaozhanReadOption($backup)['settings'] === $settings, 'Backup replaces saved values only');
+        check(simpleStarReadOption($current) === $settings, 'Native settings save');
+        submitSettings(['simplestar_action' => 'backup', 'author' => '未保存']);
+        check(simpleStarReadOption($backup)['settings'] === $settings, 'Backup replaces saved values only');
         submitSettings(['pageSize' => '0'] + $settings);
-        check(xiaozhanReadOption($current) === $settings, 'Invalid page size');
+        check(simpleStarReadOption($current) === $settings, 'Invalid page size');
         submitSettings(['assetSource' => 'invalid'] + $settings);
-        check(xiaozhanReadOption($current) === $settings, 'Invalid asset source');
+        check(simpleStarReadOption($current) === $settings, 'Invalid asset source');
         submitSettings(['friends' => '[{"name":"错误","url":"/"}]'] + $settings);
-        check(xiaozhanReadOption($current) === $settings, 'Invalid friends leave settings intact');
+        check(simpleStarReadOption($current) === $settings, 'Invalid friends leave settings intact');
         submitSettings(['friends' => str_replace('xiaoman@example.org', 'xiaoman@', $settings['friends'])] + $settings);
-        check(xiaozhanReadOption($current) === $settings, 'Invalid friend email leaves settings intact');
+        check(simpleStarReadOption($current) === $settings, 'Invalid friend email leaves settings intact');
         submitSettings(['cdnVideo' => 'javascript:alert(1)'] + $settings);
-        check(xiaozhanReadOption($current) === $settings, 'Invalid CDN URL leaves settings intact');
+        check(simpleStarReadOption($current) === $settings, 'Invalid CDN URL leaves settings intact');
         break;
     case 'inactive':
-        check(xiaozhanReadOption($current) === null, 'Typecho removed the inactive settings');
-        check(xiaozhanReadOption($backup)['settings'] === $settings, 'Backup survived theme switch');
+        check(simpleStarReadOption($current) === null, 'Typecho removed the inactive settings');
+        check(simpleStarReadOption($backup)['settings'] === $settings, 'Backup survived theme switch');
         break;
     case 'restore':
-        check(xiaozhanReadOption($current) === $defaults, 'Reactivation defaults');
-        submitSettings(['xiaozhan_action' => 'restore']);
-        check(xiaozhanReadOption($current) === $settings, 'Restore after reactivation');
-        check(xiaozhanReadOption($backup)['settings'] === $settings, 'Restore retained backup');
+        check(simpleStarReadOption($current) === $defaults, 'Reactivation defaults');
+        submitSettings(['simplestar_action' => 'restore']);
+        check(simpleStarReadOption($current) === $settings, 'Restore after reactivation');
+        check(simpleStarReadOption($backup)['settings'] === $settings, 'Restore retained backup');
         break;
     case 'verify':
         check(Options::alloc()->pageSize === '17', 'Native pagination option');
@@ -129,7 +129,7 @@ switch ($argv[1]) {
         check(Options::alloc()->cdnCore === $settings['cdnCore'] && Options::alloc()->cdnVideo === $settings['cdnVideo'], 'Restored custom CDN URLs');
         check(Options::alloc()->friendsIntro === $settings['friendsIntro'], 'Restored friends Markdown');
         check(Options::alloc()->friends === $settings['friends'], 'Restored ordered friends');
-        check(xiaozhanFriends() === json_decode($settings['friends'], true), 'Read restored friends with optional email');
+        check(simpleStarFriends() === json_decode($settings['friends'], true), 'Read restored friends with optional email');
         $form = Config::alloc()->config();
         check($form->getInput('bio')->value === '', 'Cleared bio stays empty');
         ob_start();
@@ -143,20 +143,14 @@ switch ($argv[1]) {
         $db = Db::get();
         $db->query($db->update('table.options')->rows(['value' => '{"settings":{"author":"坏数据"}}'])
             ->where('name = ?', $backup));
-        submitSettings(['xiaozhan_action' => 'restore']);
-        check(xiaozhanReadOption($current) === $settings, 'Invalid snapshot leaves live values untouched');
-        $legacy = $settings;
-        unset($legacy['assetSource'], $legacy['friends'], $legacy['friendsIntro'], $legacy['cdnCore'],
-            $legacy['cdnLightbox'], $legacy['cdnVideo'], $legacy['cdnCss']);
-        $expectedLegacy = $legacy + $defaults;
-        $db->query($db->update('table.options')->rows(['value' => json_encode(['settings' => $legacy, 'time' => time()])])
+        submitSettings(['simplestar_action' => 'restore']);
+        check(simpleStarReadOption($current) === $settings, 'Invalid snapshot leaves live values untouched');
+        $incomplete = $settings;
+        unset($incomplete['friends']);
+        $db->query($db->update('table.options')->rows(['value' => json_encode(['settings' => $incomplete, 'time' => time()])])
             ->where('name = ?', $backup));
-        submitSettings(['xiaozhan_action' => 'restore']);
-        check(xiaozhanReadOption($current) === $expectedLegacy, 'Restore legacy settings');
-        $db->query($db->update('table.options')->rows(['value' => json_encode($legacy)])
-            ->where('name = ?', $current));
-        submitSettings(['xiaozhan_action' => 'backup']);
-        check(xiaozhanReadOption($backup)['settings'] === $expectedLegacy, 'Back up legacy settings');
+        submitSettings(['simplestar_action' => 'restore']);
+        check(simpleStarReadOption($current) === $settings, 'Incomplete snapshot must not clear saved friends');
         echo "Typecho settings and backup tests passed.\n";
         break;
     default:

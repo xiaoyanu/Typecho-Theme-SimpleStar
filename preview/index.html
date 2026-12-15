@@ -290,7 +290,7 @@ function nav(k){
 const dot=cat=>`<i class="dot" style="--dot:${tint[groups.indexOf(cat)]}"></i>`;
 function meta(k,i){
  let [date,cat]=articles[i],parts=k==='B'?[cat,'2026 年']:['2026-'+date,cat];
- return '<div class="info">'+parts.map(t=>t===cat?`<span class="cat">${k==='D'?dot(cat):''}${t}</span>`:`<span class="date">${t}</span>`).join('<i class="sep"></i>')+'</div>';
+ return '<div class="info">'+parts.map(t=>t===cat?`<span class="cat">${k==='D'?dot(cat):''}${t}</span>`:`<span class="date">${t}</span>`).join(k==='D'?'':'<i class="sep"></i>')+'</div>';
 }
 function entry(k,i){
  let [date,cat,title,summary]=articles[i],m=meta(k,i);

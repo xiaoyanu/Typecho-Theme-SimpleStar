@@ -4,14 +4,14 @@ use Typecho\Cookie;
 use Typecho\Db;
 use Typecho\Response;
 use Typecho\Widget\Terminal;
-use TypechoPlugin\Xiaozhan\Like;
-use TypechoPlugin\Xiaozhan\Plugin;
+use TypechoPlugin\SimpleStarPlugin\Like;
+use TypechoPlugin\SimpleStarPlugin\Plugin;
 use Widget\Options;
 use Widget\Plugins\Edit;
 use Widget\Security;
 use Widget\User;
 
-if (PHP_SAPI !== 'cli' || getcwd() !== '/tmp/xiaozhan-likes') {
+if (PHP_SAPI !== 'cli' || getcwd() !== '/tmp/simplestar-likes') {
     exit(1);
 }
 $_SERVER['HTTP_HOST'] = 'localhost';
@@ -21,7 +21,7 @@ $_SERVER['HTTP_REFERER'] = 'http://localhost/';
 define('__TYPECHO_ROOT_URL__', 'http://localhost');
 define('__TYPECHO_URL_PREFIX__', 'http://localhost');
 define('__TYPECHO_DEBUG__', true);
-require '/tmp/xiaozhan-likes/config.inc.php';
+require '/tmp/simplestar-likes/config.inc.php';
 restore_exception_handler();
 Widget\Init::alloc();
 Response::getInstance()->beginSandbox();
@@ -50,7 +50,7 @@ if (in_array($step, ['activate', 'deactivate', 'account'], true)) {
     check(User::alloc()->login('typecho', getenv('TYPECHO_USER_PASSWORD'), true), 'Login');
 }
 if ($step === 'activate' || $step === 'deactivate') {
-    $_GET = [$step => 'Xiaozhan', '_' => Security::alloc()->getToken($_SERVER['HTTP_REFERER'])];
+    $_GET = [$step => 'SimpleStarPlugin', '_' => Security::alloc()->getToken($_SERVER['HTTP_REFERER'])];
     try {
         Edit::alloc()->action();
     } catch (Terminal $redirect) {
@@ -58,12 +58,12 @@ if ($step === 'activate' || $step === 'deactivate') {
     }
     throw new RuntimeException('Expected a Typecho redirect');
 }
-$action = Options::alloc()->actionTable['xiaozhan-like'] ?? null;
+$action = Options::alloc()->actionTable['simplestar-like'] ?? null;
 if ($step === 'inactive') {
-    check(!Typecho\Plugin::exists('Xiaozhan') && !$action, 'Deactivation unregisters action');
+    check(!Typecho\Plugin::exists('SimpleStarPlugin') && !$action, 'Deactivation unregisters action');
     return;
 }
-check(Typecho\Plugin::exists('Xiaozhan') && $action === Like::class, 'Registered action');
+check(Typecho\Plugin::exists('SimpleStarPlugin') && $action === Like::class, 'Registered action');
 parse_str(parse_url(Plugin::actionUrl(), PHP_URL_QUERY), $_GET);
 check($_GET['_'] === Security::alloc()->getToken($_SERVER['HTTP_REFERER']), 'Action URL');
 
@@ -86,9 +86,13 @@ if ($step === 'guest') {
     }
     $anonymous = ['count' => 1, 'names' => [], 'liked' => true];
     check(submitLike(1, '1') === $anonymous && submitLike(1, '1') === $anonymous, 'Anonymous and duplicate');
+    $visitor = Cookie::get('simplestar_visitor', '');
+    check($visitor !== '', 'Anonymous like sets a SimpleStar visitor cookie');
+    $stored = $db->fetchRow($db->select('visitor')->from('table.simplestar_likes')->where('cid = ?', 1));
+    check($stored['visitor'] === hash('sha256', 'guest:' . $visitor), 'Saved like matches the visitor cookie');
     check(submitLike(1, '0') === $empty && submitLike(1, '0') === $empty, 'Cancel twice');
     check(submitLike(1, '1') === $anonymous, 'Like again');
-    Cookie::delete('xiaozhan_visitor');
+    Cookie::delete('simplestar_visitor');
     Cookie::set('__typecho_remember_author', '小白');
     Cookie::set('__typecho_remember_mail', 'private@example.org');
     check(!Plugin::summaries([1])[1]['liked'], 'Separate browser');
@@ -106,14 +110,14 @@ if ($step === 'guest') {
 } elseif ($step === 'verify') {
     check(Plugin::summaries([1])[1]['count'] === 3, 'Data survives deactivation');
     for ($i = 1; $i <= 6; ++$i) {
-        Cookie::delete('xiaozhan_visitor');
+        Cookie::delete('simplestar_visitor');
         Cookie::set('__typecho_remember_author', '读者' . $i);
         $summary = submitLike(1, '1');
     }
     check(count($summary['names']) === 5 && $summary['count'] === 9, 'Bounded names and exact count');
 } elseif ($step === 'json') {
     Response::getInstance()->endSandbox();
-    $_GET['action'] = 'xiaozhan-like';
+    $_GET['action'] = 'simplestar-like';
     $_POST = ['cid' => '2', 'liked' => '1'];
     Widget\Action::alloc();
 } else {

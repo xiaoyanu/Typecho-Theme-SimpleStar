@@ -8,7 +8,7 @@ use Widget\Options;
 use Widget\Security;
 use Widget\User;
 
-if (PHP_SAPI !== 'cli' || getcwd() !== '/tmp/xiaozhan-test' || !is_file('config.inc.php')) exit(1);
+if (PHP_SAPI !== 'cli' || getcwd() !== '/tmp/simplestar-test' || !is_file('config.inc.php')) exit(1);
 define('__TYPECHO_ROOT_URL__', 'http://localhost');
 define('__TYPECHO_URL_PREFIX__', 'http://localhost');
 define('__TYPECHO_DEBUG__', true);
@@ -120,18 +120,18 @@ function comment(string $url, array $fields, string $mode = ''): array
 }
 
 $db->query($db->update('table.contents')->rows(['created' => time() - 60]));
-check(strpos(request(), 'xz_friends') === false, 'Hide empty friends menu');
+check(strpos(request(), 'simplestar_friends') === false, 'Hide empty friends menu');
 $home = request('http://localhost/', null, 'friends');
-check(strpos($home, '?xz_friends=1') !== false && strpos($home, 'data-post=') !== false, 'Friends menu on home');
-$friends = request('http://localhost/?xz_friends=1', null, 'friends');
+check(strpos($home, '?simplestar_friends=1') !== false && strpos($home, 'data-post=') !== false, 'Friends menu on home');
+$friends = request('http://localhost/?simplestar_friends=1', null, 'friends');
 check(strpos($friends, '<h1>友人帐</h1>') !== false && substr_count($friends, 'aria-current="page"') === 1, 'Friends page');
 check(strpos($friends, 'data-post=') === false && strpos($friends, 'discussion-data') === false, 'No feed on friends page');
 check(strpos($friends, '小满 &amp; 林一') !== false && strpos($friends, '&lt;书房&gt;') !== false
     && strpos($friends, 'https://example.org/?a=1&amp;b=2') !== false && strpos($friends, '/friends/a.png') !== false, 'Friend fields');
 check(strpos($friends, '<small>example.net</small>') > strpos($friends, '&lt;书房&gt;'), 'Friend order and host fallback');
 check(stripos($home . $friends, 'guest@example.org') === false, 'Friend addresses stay private');
-$intro = request('http://localhost/?xz_friends=1', null, 'friends-intro');
-check(strpos($intro, '?xz_friends=1') !== false, 'Show friends menu when only the application note is configured');
+$intro = request('http://localhost/?simplestar_friends=1', null, 'friends-intro');
+check(strpos($intro, '?simplestar_friends=1') !== false, 'Show friends menu when only the application note is configured');
 check(strpos($intro, '<h1>友人帐</h1>') !== false && strpos($intro, '共 0 位朋友') === false, 'Friends page without links');
 check(strpos($intro, '<div class="friends-intro"><h2>申请友链</h2>') !== false
     && strpos($intro, '<a href="https://example.org/rules" target="_blank" rel="nofollow noopener noreferrer">友链要求</a>') !== false,

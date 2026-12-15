@@ -5,7 +5,7 @@
   const sidebar = frame.querySelector('.sidebar');
   const toggle = sidebar.querySelector('button[data-appearance]');
   const system = matchMedia('(prefers-color-scheme: dark)');
-  const modeKey = 'xiaozhan.reader.mode';
+  const modeKey = 'simplestar.reader.mode';
   let mode = root.dataset.mode;
   try { mode = localStorage.getItem(modeKey) || mode; } catch {}
 
@@ -50,21 +50,15 @@
       sidebar.scrollTop += Math.max(0, Math.min(overflow, button.offsetTop - sidebar.scrollTop));
     }
   }
-  frame.querySelectorAll('.menu-toggle, .toggle-topics, button[data-row]').forEach(button => {
+  frame.querySelectorAll('.menu-toggle, .toggle-topics').forEach(button => {
     button.onclick = () => disclosure(button);
   });
 
-  const segmenter = typeof Intl.Segmenter === 'function'
-    ? new Intl.Segmenter('zh-CN', {granularity:'grapheme'}) : null;
-  function excerpt(text, limit) {
-    let length = 0, offset = 0;
-    for (const part of segmenter ? segmenter.segment(text) : text) {
-      const char = segmenter ? part.segment : part;
-      if (char.trim() && ++length > limit) return text.slice(0, offset).trimEnd() + '…';
-      offset += char.length;
-    }
-    return text;
-  }
+  const page = frame.querySelector('#page');
+  const data = document.getElementById('discussion-data');
+  const discussion = data && JSON.parse(data.textContent);
+  const mount = discussion && simpleStarInteractions(discussion);
+  mount?.(page);
 
   function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -96,6 +90,13 @@
       }
       const play = element('span', 'play');
       play.innerHTML = '<svg width="36" height="36" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8Z"/></svg>';
+      function showDuration() {
+        if (!Number.isFinite(media.duration)) return;
+        const seconds = Math.floor(media.duration);
+        play.append(element('small', '', Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')));
+      }
+      if (media.readyState) showDuration();
+      else media.addEventListener('loadedmetadata', showDuration, {once: true});
       button.append(play);
     } else {
       button.dataset.image = '';
@@ -110,47 +111,145 @@
   }
 
   const mediaSelector = 'img[src],video[src],video:has(source[src])';
-  const imageLimit = Number(frame.dataset.images) || 9;
-  for (const body of frame.querySelectorAll('.post .post-content')) {
-    if (body.querySelector('form')) continue;
-    const text = body.innerText.trim();
-    const summary = excerpt(text, Number(frame.dataset.characters) || 100);
-    let count = 0;
-    const media = [...body.querySelectorAll(mediaSelector)].filter(node =>
-      node.tagName === 'VIDEO' || ++count <= imageLimit);
-    const extra = Math.max(0, count - imageLimit);
-    const folded = summary !== text || extra > 0;
-    if (!folded && (!media.length || body.querySelector(':not(p,br,img,video,source)'))) continue;
-    const preview = element('div', 'post-summary');
-    if (summary) preview.append(element('p', 'copy', summary));
-    if (media.length) {
-      const grid = element('div', 'images');
-      grid.append(...media.map(thumbnail));
-      preview.append(grid);
+  // 只将连续的独立媒体合并成九宫格，保留段落、图注、行内链接和作者的排版。
+  function arrangeMedia(container) {
+    for (const body of container.querySelectorAll('.post-summary,.post-content')) {
+      let grid;
+      for (const block of [...body.childNodes]) {
+        if (block.nodeType === Node.TEXT_NODE && !block.textContent.trim()) continue;
+        const nodes = block.nodeName === 'P' ? [...block.childNodes] : [block];
+        const media = nodes.filter(node => node.nodeName !== 'BR' &&
+          (node.nodeType !== Node.TEXT_NODE || node.textContent.trim()));
+        if (!media.length || !media.every(node => node.matches?.(mediaSelector))) {
+          grid = null;
+          continue;
+        }
+        if (!grid) {
+          grid = element('div', 'images');
+          block.before(grid);
+        }
+        grid.append(...media.map(thumbnail));
+        block.remove();
+      }
     }
-    body.before(preview);
-    body.hidden = true;
-    if (!folded) continue;
+  }
+  if (!page.querySelector('.detail')) arrangeMedia(page);
 
-    const label = extra ? '全文 · 还有 ' + extra + ' 张图' : '全文';
-    const button = element('button', 'expand', label);
-    button.type = 'button';
-    body.id ||= 'body-' + body.closest('article').dataset.post;
-    button.setAttribute('aria-controls', body.id);
-    button.setAttribute('aria-expanded', 'false');
-    button.onclick = () => {
-      const open = body.hidden;
-      body.hidden = !open;
-      preview.hidden = open;
-      button.setAttribute('aria-expanded', String(open));
-      button.textContent = open ? '收起' : label;
-      if (!open && button.getBoundingClientRect().bottom < 0) body.closest('article').scrollIntoView();
-    };
-    body.after(button);
+  // Typecho 的评论令牌和密码表单都绑定浏览器所在页，不能使用异步请求地址的令牌。
+  function forCurrentPage(href) {
+    const url = new URL(href, location.href);
+    if (url.origin !== location.origin) throw new Error();
+    url.searchParams.set('_', discussion.token);
+    return url.href;
   }
 
+  async function fragment(href) {
+    const url = new URL(href, location.href);
+    url.searchParams.set('simplestar_fragment', '1');
+    const response = await fetch(url, {mode: 'same-origin'});
+    if (!response.ok && response.status !== 403) throw new Error();
+    const {html, posts} = await response.json();
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    const content = template.content;
+    for (const form of content.querySelectorAll('form.protected')) {
+      form.action = forCurrentPage(form.getAttribute('action'));
+    }
+    for (const post of Object.values(posts)) {
+      if (post.commentUrl) post.commentUrl = forCurrentPage(post.commentUrl);
+    }
+    return {content, posts};
+  }
+
+  const pending = new WeakMap();
+  function load(link, apply) {
+    if (pending.has(link)) return pending.get(link);
+    link.setAttribute('aria-busy', 'true');
+    if (link.nextElementSibling?.matches('.load-error')) link.nextElementSibling.remove();
+    const request = fragment(link.href).then(apply).then(() => true).catch(() => {
+      const error = element('span', 'load-error', '加载失败，请重试或');
+      error.setAttribute('role', 'alert');
+      const open = element('a', '', '直接打开');
+      open.href = link.href;
+      error.append(open);
+      link.after(error);
+      return false;
+    }).finally(() => {
+      link.removeAttribute('aria-busy');
+      pending.delete(link);
+    });
+    pending.set(link, request);
+    return request;
+  }
+
+  function togglePost(link) {
+    const article = link.closest('article');
+    const body = document.getElementById(link.getAttribute('aria-controls'));
+    const summary = article.querySelector('.post-summary');
+    function show(open) {
+      body.hidden = !open;
+      link.setAttribute('aria-expanded', String(open));
+      if (summary) {
+        summary.hidden = open;
+        link.dataset.label ||= link.innerHTML;
+        link.innerHTML = open ? '收起' : link.dataset.label;
+      }
+      if (!open) {
+        body.querySelectorAll('video').forEach(video => video.pause());
+        link.focus({preventScroll: true});
+        if (link.getBoundingClientRect().bottom < 0) article.scrollIntoView({block: 'start'});
+      }
+    }
+    if (body.hasChildNodes()) {
+      show(body.hidden);
+      return true;
+    }
+    return load(link, ({content, posts}) => {
+      const detail = content.querySelector('article.detail');
+      if (!detail || detail.dataset.post !== article.dataset.post) throw new Error();
+      const text = detail.querySelector('.post-content');
+      if (summary) {
+        body.append(...text.childNodes);
+      } else {
+        const collapse = element('button', 'expand', '收起');
+        collapse.onclick = () => show(false);
+        body.append(text, collapse, detail.querySelector('[data-area]'));
+        mount(body, posts);
+      }
+      arrangeMedia(article);
+      show(true);
+    });
+  }
+
+  function more(link) {
+    return load(link, ({content, posts}) => {
+      const articles = [...content.children].filter(node => node.matches('article[data-post]'));
+      const older = link.closest('.older');
+      const next = content.querySelector('.older');
+      if (!articles.length || !next) throw new Error();
+      for (const article of articles) {
+        if (document.getElementById(article.id)) continue;
+        older.before(article);
+        arrangeMedia(article);
+        mount(article, posts);
+      }
+      next.querySelector('.prev')?.remove();
+      const prev = older.querySelector('.prev');
+      if (prev) next.prepend(prev);
+      older.replaceWith(next);
+    });
+  }
+
+  page.addEventListener('click', event => {
+    const link = event.target.closest('a[data-row],a[data-expand],.older a.next');
+    if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    if (link.matches('.next')) more(link);
+    else togglePost(link);
+  });
+
   const {source, cdn} = document.currentScript.dataset;
-  const lightbox = typeof xiaozhanGallery === 'function' ? xiaozhanGallery(source, JSON.parse(cdn || '{}')) : null;
+  const lightbox = typeof simpleStarGallery === 'function' ? simpleStarGallery(source, JSON.parse(cdn || '{}')) : null;
   function slide(item) {
     const media = originals.get(item) || item;
     const thumb = item.querySelector('img,video') || media;
@@ -169,12 +268,13 @@
   frame.addEventListener('click', event => {
     const area = event.target.closest('.post-summary,.post-content');
     if (!lightbox || !area || event.target.closest('a') || event.ctrlKey || event.metaKey) return;
-    const selector = area.matches('.post-summary') ? '[data-image],[data-video]' : mediaSelector;
-    const clicked = event.target.closest(selector);
+    const button = '.images > button';
+    const clicked = event.target.closest(button) || event.target.closest(mediaSelector);
     if (!clicked) return;
     event.preventDefault();
     if (clicked.tagName === 'VIDEO') clicked.pause();
-    const items = [...area.querySelectorAll(selector)];
+    const items = [...area.querySelectorAll(button + ',' + mediaSelector)]
+      .filter(item => !item.closest('a') && (item.matches(button) || !item.closest(button)));
     lightbox.loadAndOpen(items.indexOf(clicked), items.map(slide));
   });
 
@@ -199,8 +299,9 @@
     }
   }
 
-  function locate(post, query) {
-    post.querySelector('button:is([data-row],.expand)[aria-expanded="false"]')?.click();
+  async function locate(post, query) {
+    const link = post.querySelector(':is([data-row],[data-expand])[aria-expanded="false"]');
+    if (link) await togglePost(link);
     const content = post.querySelector('.post-summary:not([hidden]),.post-content:not([hidden])');
     const mark = highlight(content || post, query) || highlight(post, query);
     post.tabIndex = -1;
@@ -215,13 +316,27 @@
     }
   }
 
-  const searchKey = 'xiaozhan.search.target';
-  function selectResult(result, query) {
-    dialog.close();
+  const searchKey = 'simplestar.search.target';
+  async function selectResult(result, query) {
     const id = 'post-' + result.cid;
-    const post = document.getElementById(id);
+    let post = document.getElementById(id);
+    const next = page.querySelector('.older .next');
+    if (!post && next) {
+      const current = request;
+      hint.textContent = '正在定位文章…';
+      const loaded = await more(next);
+      if (!dialog.open || request !== current || current.signal.aborted) return;
+      if (!loaded) {
+        hint.textContent = '加载失败，请重试';
+        return;
+      }
+      post = document.getElementById(id);
+    }
+    dialog.close();
+    sidebar.querySelector('.menu-toggle')?.setAttribute('aria-expanded', 'false');
     if (post) return locate(post, query);
-    const url = new URL(result.url, location.href);
+    // 远期或其他分类的文章从完整归档定位，避免依次下载几十页正文。
+    const url = new URL(frame.dataset.archive || result.url, location.href);
     if (!['https:', 'http:'].includes(url.protocol)) return;
     url.hash = id;
     try { sessionStorage.setItem(searchKey, JSON.stringify({id, query})); } catch {}
@@ -247,14 +362,16 @@
   async function search() {
     const query = input.value.trim();
     const url = new URL(frame.dataset.home, location.href);
-    url.searchParams.set('xz_search', query);
+    url.searchParams.set('simplestar_search', query);
     const controller = request = new AbortController();
     try {
       const response = await fetch(url, {signal: controller.signal});
       if (!response.ok) throw new Error();
       const results = await response.json();
       if (controller.signal.aborted) return;
-      hint.textContent = !query ? '最近更新' : results.length ? '搜索结果' : '没有找到相关文章';
+      hint.classList.toggle('empty', !results.length);
+      hint.textContent = !results.length ? '没有找到相关文章，换个词试试。' : !query ? '最近更新'
+        : results.length === 20 ? '显示前 20 篇文章' : '找到 ' + results.length + ' 篇文章';
       for (const result of results) {
         const button = element('button', 'result');
         const label = document.createElement('span');
@@ -266,8 +383,15 @@
           highlight(snippet, query);
           label.append(snippet);
         }
-        label.append(element('span', 'byline', result.date));
-        button.append(label);
+        const byline = element('span', 'byline', result.date);
+        for (const category of result.categories) {
+          const tone = ['', ' daily', ' notes'][(category.mid - 1) % 3];
+          const name = element('span', '', category.name);
+          highlight(name, query);
+          byline.append(element('i', 'dot' + tone), name);
+        }
+        label.append(byline);
+        button.append(label, document.getElementById('hit-arrow').content.cloneNode(true));
         button.onclick = () => selectResult(result, query);
         hits.append(button);
       }
@@ -283,20 +407,26 @@
     hint.textContent = '';
     search();
   };
-  input.oninput = event => {
+  function scheduleSearch(event) {
     cancelSearch();
     hint.textContent = '';
-    if (!event.isComposing) timer = setTimeout(search, 220);
-  };
+    if (dialog.open && !event.isComposing) timer = setTimeout(search, 220);
+  }
+  // 部分输入法在最后一次 input 之后才发出 compositionend，确认候选词的回车不能打开文章。
+  input.addEventListener('compositionstart', cancelSearch);
+  input.addEventListener('compositionend', scheduleSearch);
+  input.addEventListener('input', scheduleSearch);
   input.onkeydown = event => {
-    if (event.isComposing) return;
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === 'Enter' || event.key === 'ArrowDown') event.preventDefault();
     if (event.key === 'Enter') hits.firstElementChild?.click();
     if (event.key === 'ArrowDown') hits.firstElementChild?.focus();
   };
   dialog.onclick = event => {
     const rect = dialog.getBoundingClientRect();
-    if (event.target.closest('[data-close-search]') || event.clientX < rect.left ||
-        event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+    const outside = event.clientX < rect.left || event.clientX > rect.right ||
+      event.clientY < rect.top || event.clientY > rect.bottom;
+    if (event.target.closest('[data-close-search]') || (event.target === dialog && outside)) dialog.close();
   };
   dialog.onclose = () => { if (!dialog.open) cancelSearch(); };
 })();

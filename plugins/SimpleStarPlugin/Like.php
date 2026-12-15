@@ -1,6 +1,6 @@
 <?php
 
-namespace TypechoPlugin\Xiaozhan;
+namespace TypechoPlugin\SimpleStarPlugin;
 
 use Typecho\Cookie;
 use Typecho\Db;

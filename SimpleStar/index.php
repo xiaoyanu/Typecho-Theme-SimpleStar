@@ -1,0 +1,175 @@
+<?php
+/**
+ * 以时间线展示文章的简约个人博客。
+ *
+ * @package SimpleStar
+ * @version 0.2.0
+ */
+
+if (!defined('__TYPECHO_ROOT_DIR__')) exit;
+require_once __DIR__ . '/helpers.php';
+require_once __DIR__ . '/feed.php';
+require_once __DIR__ . '/discussion.php';
+
+$options = $this->options;
+simpleStarHandleComment($this);
+if ($this->is('index') && isset($_GET['simplestar_search'])) {
+    $query = is_string($_GET['simplestar_search']) ? trim($_GET['simplestar_search']) : '';
+    $this->response->throwJson(simpleStarSearch(mb_substr($query, 0, 120), $options->time));
+}
+
+$settings = simpleStarDefaults();
+foreach ($settings as $key => $default) {
+    $settings[$key] = $key === 'bio' ? (string) $options->bio : ($options->{$key} ?? $default);
+}
+$items = simpleStarValidSidebar($settings['sidebar']) ? json_decode($settings['sidebar'], true) : [];
+$about = null;
+$menu = simpleStarMenu($items, $this, $about);
+$home = simpleStarEscape($options->siteUrl);
+$friends = simpleStarFriends();
+$friendsIntro = trim($settings['friendsIntro']);
+$hasFriendsPage = $friends || $friendsIntro !== '';
+$friendsPage = $hasFriendsPage && $this->is('index') && $this->request->get('simplestar_friends') === '1';
+if ($hasFriendsPage) {
+    $menu = '<a href="' . $home . '?simplestar_friends=1"' . ($friendsPage ? ' aria-current="page"' : '') . '>'
+        . simpleStarIcon('users-round') . '<span>友人帐</span></a>' . $menu;
+}
+$assets = simpleStarEscape(rtrim($options->themeUrl, '/') . '/');
+$avatar = '<img class="face" src="' . $assets . 'media/avatar.svg" alt="">';
+$author = simpleStarEscape($settings['author']);
+$site = simpleStarEscape(html_entity_decode($options->title));
+$cover = simpleStarValidUrl($settings['cover']) ? simpleStarEscape($settings['cover']) : $assets . 'media/cover.svg';
+$single = $this->is('single');
+$nativeArchive = $options->frontPage !== 'recent' && $options->frontArchive;
+$hasArchive = $nativeArchive || $options->frontPage === 'recent';
+$archiveUrl = $nativeArchive ? simpleStarEscape(\Typecho\Router::url('archive', [], $options->index)) : $home . '?simplestar_archive=1';
+$archive = $nativeArchive ? $this->is('front') : ($this->is('index') && !$single && $this->request->get('simplestar_archive') === '1');
+$stream = !$single && !$archive && $settings['layout'] === 'stream';
+if ($friendsPage) {
+    $heading = '友人帐';
+} else {
+    $withDiscussion = $single || $stream;
+    $comments = $withDiscussion ? simpleStarComments($this) : [];
+    $likePlugin = isset($options->plugins['activated']['SimpleStarPlugin'])
+        && class_exists(\TypechoPlugin\SimpleStarPlugin\Plugin::class);
+    $likes = $withDiscussion && $likePlugin ? \TypechoPlugin\SimpleStarPlugin\Plugin::summaries($this->toArray('cid')) : [];
+    $discussion = [
+        'visitor' => simpleStarVisitor($this),
+        'threaded' => (bool) $options->commentsThreaded,
+        'newestFirst' => $options->commentsOrder === 'DESC',
+        'likeUrl' => $likePlugin ? \TypechoPlugin\SimpleStarPlugin\Plugin::actionUrl() : null,
+        'token' => \Widget\Security::alloc()->getToken($this->request->getRequestUrl()),
+        'posts' => [],
+    ];
+    // 页面含当前访客的资料和点赞状态，不能交给共享缓存。
+    $this->response->setHeader('Cache-Control', 'private, no-cache');
+    // 沿用原文章和分页路由的权限与插件过滤，不按访客传入的 CID 另查正文。
+    if ($this->request->isGet() && $this->request->get('simplestar_fragment') === '1') {
+        ob_start();
+        require __DIR__ . '/articles.php';
+        $this->response->throwJson(['html' => ob_get_clean(), 'posts' => $discussion['posts']]);
+    }
+    $heading = $archive ? '归档' : (simpleStarEscape(html_entity_decode($single ? $this->title : ($this->getArchiveTitle() ?? '')))
+        ?: ($stream ? '最近动态' : '最近更新'));
+}
+?>
+<!doctype html>
+<html lang="zh-CN" data-mode="<?= simpleStarEscape($settings['mode']) ?>" data-appearance="<?= $settings['mode'] === 'dark' ? 'dark' : 'light' ?>">
+<head>
+    <meta charset="<?= simpleStarEscape($options->charset) ?>">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title><?= $heading ?> · <?= $site ?></title>
+    <link rel="stylesheet" href="<?= $assets ?>style.css">
+    <?php $this->header(); ?>
+</head>
+<body>
+<main id="sandbox">
+<div id="frame" data-home="<?= $home ?>" data-archive="<?= $hasArchive ? $archiveUrl : '' ?>">
+<div id="layout">
+<aside>
+    <div class="sidebar">
+        <button data-appearance aria-label="切换明暗模式"><?= simpleStarIcon('moon') ?></button>
+        <div class="bio"><?= $avatar ?><strong><?= $author ?></strong><p><?= simpleStarEscape($settings['bio']) ?></p></div>
+        <nav aria-label="博客导航">
+            <a href="<?= $home ?>"<?= $this->is('index') && !$archive && !$friendsPage ? ' aria-current="page"' : '' ?>><?= simpleStarIcon('house') ?>首页</a>
+            <?php if ($hasArchive): ?>
+            <a href="<?= $archiveUrl ?>"<?= $archive ? ' aria-current="page"' : '' ?>><?= simpleStarIcon('archive') ?>归档</a>
+            <?php endif; ?>
+            <button data-search aria-haspopup="dialog" aria-controls="search"><?= simpleStarIcon('search') ?>搜索</button>
+            <?php if ($menu): ?>
+            <button class="menu-toggle" aria-expanded="false" aria-controls="sidebar-items"><?= simpleStarIcon('menu') ?>菜单</button>
+            <?php endif; ?>
+        </nav>
+        <?php if ($menu): ?><div class="topics" id="sidebar-items"><?= $menu ?></div><?php endif; ?>
+    </div>
+</aside>
+<section id="page" aria-label="博客内容">
+    <?php if ($friendsPage): ?>
+    <header class="head"><h1>友人帐</h1><?php if ($friends): ?><span class="count">共 <?= count($friends) ?> 位朋友</span><?php endif; ?></header>
+    <?php if ($friendsIntro !== ''): ?>
+    <div class="friends-intro"><?= simpleStarFriendsIntro($friendsIntro) ?></div>
+    <?php endif; ?>
+    <?php if ($friends): ?>
+    <ul class="friends">
+        <?php foreach ($friends as $friend): ?>
+        <li><a class="friend" href="<?= simpleStarEscape($friend['url']) ?>" target="_blank" rel="noopener noreferrer">
+            <span class="friend-avatar" aria-hidden="true"><?= simpleStarEscape(mb_substr(trim($friend['name']), 0, 1)) ?>
+                <?php if (!empty($friend['avatar'])): ?>
+                <img src="<?= simpleStarEscape($friend['avatar']) ?>" loading="lazy" referrerpolicy="no-referrer" alt="">
+                <?php endif; ?>
+            </span>
+            <span><strong><?= simpleStarEscape($friend['name']) ?></strong>
+                <small><?= simpleStarEscape(trim($friend['description'] ?? '') ?: parse_url($friend['url'], PHP_URL_HOST)) ?></small>
+            </span>
+            <?= simpleStarIcon('arrow-up-right', 16) ?>
+        </a></li>
+        <?php endforeach; ?>
+    </ul>
+    <?php endif; ?>
+    <?php else: ?>
+    <?php if ($stream && !$single && $this->is('index') && $this->getCurrentPage() === 1 && $settings['showCover']): ?>
+    <div class="cover"><img src="<?= $cover ?>" data-fallback="<?= $assets ?>media/cover.svg" alt="博客封面"></div>
+    <?php endif; ?>
+    <header class="head">
+        <h1><?= $heading ?></h1>
+        <?php if ($this->is('category')): ?>
+            <a class="back" href="<?= $home ?>">全部文章 <?= simpleStarIcon('chevron-right', 15) ?></a>
+        <?php elseif (!$single && !$archive && $this->have()): ?>
+            <span class="count">共 <?= $this->getTotal() ?> 篇文章</span>
+        <?php endif; ?>
+    </header>
+    <?php require __DIR__ . '/articles.php'; ?>
+    <?php endif; ?>
+    <footer class="foot"><span>© <?= date('Y') ?> <?= $site ?></span><span>Powered by Typecho</span></footer>
+</section>
+</div>
+<dialog id="search" aria-label="搜索文章">
+    <div class="field">
+        <?= simpleStarIcon('search', 21) ?>
+        <input type="search" aria-label="搜索文章" aria-controls="results" placeholder="搜索标题、正文或分类" maxlength="120" autocomplete="off">
+        <button data-close-search aria-label="关闭搜索"><?= simpleStarIcon('x', 20) ?></button>
+    </div>
+    <div id="results"><p role="status" class="hint"></p><div id="hits"></div></div>
+    <template id="hit-arrow"><?= simpleStarIcon('chevron-right', 17) ?></template>
+</dialog>
+</div>
+</main>
+<?php if (!$friendsPage): ?>
+<script type="application/json" id="discussion-data"><?= json_encode($discussion, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
+<script src="<?= $assets ?>interactions.js"></script>
+<script src="<?= $assets ?>gallery.js"></script>
+<?php endif; ?>
+<?php
+$cdnSettings = [];
+if (!$friendsPage && $settings['assetSource'] === 'cdn') {
+    foreach (['cdnCore', 'cdnLightbox', 'cdnVideo', 'cdnCss'] as $key) {
+        if ($settings[$key] !== '' && simpleStarValidHttpUrl($settings[$key])) {
+            $cdnSettings[$key] = $settings[$key];
+        }
+    }
+}
+?>
+<script src="<?= $assets ?>front.js" data-source="<?= simpleStarEscape($settings['assetSource']) ?>"<?php if ($cdnSettings): ?> data-cdn="<?= simpleStarEscape(json_encode($cdnSettings, JSON_UNESCAPED_SLASHES)) ?>"<?php endif; ?>></script>
+<?php $this->footer(); ?>
+</body>
+</html>

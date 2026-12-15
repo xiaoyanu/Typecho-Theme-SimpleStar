@@ -8,12 +8,12 @@ use Widget\Metas\Category\Rows as Categories;
 
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
-function xiaozhanEscape(?string $text): string
+function simpleStarEscape(?string $text): string
 {
     return htmlspecialchars($text ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-function xiaozhanFriendsIntro(string $text): string
+function simpleStarFriendsIntro(string $text): string
 {
     // 使用 Typecho 的 Markdown 解析器，保留引用和代码语法，关闭正文编辑器的原始 HTML 模式。
     $parser = new \Utils\HyperDown();
@@ -33,44 +33,44 @@ function xiaozhanFriendsIntro(string $text): string
         if ($image) {
             preg_match('~ alt=(["\'])(.*?)\1~is', $match[0], $alt);
             $label = html_entity_decode($alt[2] ?? '', ENT_QUOTES, 'UTF-8');
-            return '<img src="' . xiaozhanEscape($url) . '" alt="' . xiaozhanEscape($label)
+            return '<img src="' . simpleStarEscape($url) . '" alt="' . simpleStarEscape($label)
                 . '" loading="lazy" referrerpolicy="no-referrer">';
         }
-        return '<a href="' . xiaozhanEscape($url) . '" target="_blank" rel="nofollow noopener noreferrer">';
+        return '<a href="' . simpleStarEscape($url) . '" target="_blank" rel="nofollow noopener noreferrer">';
     }, $html) ?? '';
 }
 
-function xiaozhanIcon(string $name, int $size = 18, string $class = 'menu-icon'): string
+function simpleStarIcon(string $name, int $size = 18, string $class = 'menu-icon'): string
 {
-    $shapes = xiaozhanIcons()[$name];
+    $shapes = simpleStarIcons()[$name];
     return '<svg aria-hidden="true" class="' . $class . '" width="' . $size . '" height="' . $size
         . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">' . $shapes . '</svg>';
 }
 
-function xiaozhanMenu(array $items, $archive, string $path = 'item'): string
+function simpleStarMenu(array $items, $archive, ?string &$about, string $path = 'item'): string
 {
     static $pages, $categories;
     $html = '';
     foreach ($items as $index => $item) {
         $id = $path . '-' . $index;
-        $label = '<span>' . xiaozhanEscape($item['label']) . '</span>';
+        $label = '<span>' . simpleStarEscape($item['label']) . '</span>';
         if (isset($item['children']) || isset($item['categories'])) {
             if (isset($item['categories'])) {
                 $icon = $item['icon'] ?? 'tags';
-                $categories ??= Categories::alloc()->toArray(['name', 'slug', 'permalink']);
+                $categories ??= Categories::alloc()->toArray(['mid', 'name', 'slug', 'permalink']);
                 $children = '';
                 foreach ($categories as $category) {
                     $current = $archive->is('category', $category['slug']) ? ' aria-current="page"' : '';
-                    $children .= '<a href="' . xiaozhanEscape($category['permalink']) . '"' . $current
-                        . '><i class="dot"></i>' . xiaozhanEscape(html_entity_decode($category['name'])) . '</a>';
+                    $children .= '<a href="' . simpleStarEscape($category['permalink']) . '"' . $current
+                        . '>' . simpleStarCategoryDot($category) . simpleStarEscape(html_entity_decode($category['name'])) . '</a>';
                 }
             } else {
                 $icon = $item['icon'] ?? 'folder';
-                $children = xiaozhanMenu($item['children'], $archive, $id);
+                $children = simpleStarMenu($item['children'], $archive, $about, $id);
             }
             if ($children !== '') {
                 $html .= '<button class="toggle-topics" aria-expanded="false" aria-controls="' . $id . '">'
-                    . xiaozhanIcon($icon) . $label . xiaozhanIcon('chevron-right', 16, 'chevron')
+                    . simpleStarIcon($icon) . $label . simpleStarIcon('chevron-right', 16, 'chevron')
                     . '</button><div class="children" id="' . $id . '" hidden>' . $children . '</div>';
             }
             continue;
@@ -84,35 +84,54 @@ function xiaozhanMenu(array $items, $archive, string $path = 'item'): string
         } else {
             $href = $item['url'];
         }
+        if ($about === null && trim($item['label']) === '关于') $about = $href;
         $icon = $item['icon'] ?? (isset($item['cid']) ? 'file-text' : 'link');
-        $html .= '<a href="' . xiaozhanEscape($href) . '"' . $current . '>' . xiaozhanIcon($icon) . $label . '</a>';
+        $html .= '<a href="' . simpleStarEscape($href) . '"' . $current . '>' . simpleStarIcon($icon) . $label . '</a>';
     }
     return $html;
 }
 
 // 只查询公开文章。即使请求来自已登录的站长，也不让私密内容进入搜索结果。
-function xiaozhanSearch(string $query, int $now): array
+function simpleStarSearch(string $query, int $now): array
 {
     $db = Db::get();
-    $rows = Contents::allocWithAlias('xiaozhan-search');
-    $select = $rows->select()->where('type = ?', 'post')->where('status = ?', 'publish')
-        ->where('created < ?', $now)->where('password IS NULL OR password = ?', '');
+    $rows = Contents::allocWithAlias('simplestar-search');
+    $select = $rows->select('table.contents.*')->where('table.contents.type = ?', 'post')
+        ->where('table.contents.status = ?', 'publish')->where('table.contents.created < ?', $now)
+        ->where('table.contents.password IS NULL OR table.contents.password = ?', '');
     if ($query !== '') {
-        $op = $db->getAdapter()->getDriver() === 'pgsql' ? 'ILIKE' : 'LIKE';
-        $pattern = '%' . $query . '%';
-        $select->where("title {$op} ? OR text {$op} ?", $pattern, $pattern);
+        // 与前端高亮一样按字面搜索，代码中的下划线和百分号不能当作通配符。
+        $position = $db->getAdapter()->getDriver() === 'pgsql' ? 'STRPOS' : 'INSTR';
+        $contains = static fn($field) => "$position(LOWER($field), LOWER(?)) > 0";
+        $select->join('table.relationships', 'table.contents.cid = table.relationships.cid', Db::LEFT_JOIN)
+            ->join('table.metas', 'table.relationships.mid = table.metas.mid', Db::LEFT_JOIN)
+            ->where($contains('table.contents.title') . ' OR ' . $contains('table.contents.text')
+                . ' OR (table.metas.type = ? AND ' . $contains('table.metas.name') . ')',
+                $query, $query, 'category', $query)
+            ->group('table.contents.cid');
     }
-    $db->fetchAll($select->order('created', Db::SORT_DESC)->limit($query === '' ? 4 : 20), [$rows, 'push']);
+    $db->fetchAll($select->order('table.contents.created', Db::SORT_DESC)->limit($query === '' ? 4 : 20), [$rows, 'push']);
+    $ids = $rows->toArray('cid');
+    if (!$ids) return [];
+    $categories = [];
+    $related = $db->select('table.relationships.cid', 'table.metas.name', 'table.metas.mid')
+        ->from('table.relationships')->join('table.metas', 'table.relationships.mid = table.metas.mid')
+        ->where('table.relationships.cid IN ?', $ids)->where('table.metas.type = ?', 'category')->order('table.metas.order');
+    foreach ($db->fetchAll($related) as $category) {
+        $categories[$category['cid']][] = ['name' => html_entity_decode($category['name']), 'mid' => (int) $category['mid']];
+    }
     $results = [];
     while ($rows->next()) {
-        $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($rows->text))));
-        $start = $query === '' ? 0 : max(0, (int) mb_stripos($text, $query) - 15);
+        $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $rows->content))));
+        $match = $query === '' ? false : mb_stripos($text, $query);
+        $start = max(0, (int) $match - 15);
         $results[] = [
             'cid' => (int) $rows->cid,
             'title' => html_entity_decode($rows->title),
             'url' => $rows->permalink,
             'date' => $rows->date->format('Y-m-d'),
-            'snippet' => ($start ? '…' : '') . Common::subStr($text, $start, 75, '…'),
+            'categories' => $categories[$rows->cid] ?? [],
+            'snippet' => $match === false ? '' : ($start ? '…' : '') . Common::subStr($text, $start, 75, '…'),
         ];
     }
     return $results;

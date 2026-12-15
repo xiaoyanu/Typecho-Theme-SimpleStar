@@ -20,10 +20,10 @@ if (!defined('__TYPECHO_ROOT_DIR__')) {
     exit;
 }
 
-function xiaozhanAddSettings(Form $form): void
+function simpleStarAddSettings(Form $form): void
 {
-    $form->setAttribute('id', 'xiaozhan-settings');
-    $defaults = xiaozhanDefaults();
+    $form->setAttribute('id', 'simplestar-settings');
+    $defaults = simpleStarDefaults();
     $author = new Text('author', null, $defaults['author'], '博主名称');
     $form->addInput($author->addRule('required', '请填写博主名称。')
         ->addRule(static fn($name) => trim($name) !== '', '请填写博主名称。'));
@@ -37,12 +37,12 @@ function xiaozhanAddSettings(Form $form): void
         . '<br><code>{"label":"阅读","icon":"book-open","url":"/books/"}</code>');
     $sidebar->input->setAttribute('rows', 9)->setAttribute('spellcheck', 'false');
     $form->addInput($sidebar->addRule('required', '仅保留固定菜单请填 []。')
-        ->addRule('xiaozhanValidSidebar', '请检查侧栏 JSON、菜单类型和 Lucide 图标名。'));
+        ->addRule('simpleStarValidSidebar', '请检查侧栏 JSON、菜单类型和 Lucide 图标名。'));
 
     $friends = new Textarea('friends', null, $defaults['friends'], '友人帐',
         '<code>[{"name":"小满","url":"https://example.org/"}]</code>，头像 avatar、简介 description 和评论匹配邮箱 email 选填。');
     $form->addInput($friends->addRule('required', '暂无友链请填 []。')
-        ->addRule('xiaozhanValidFriends', '请检查友人帐中的名称、网址、头像、简介和邮箱。'));
+        ->addRule('simpleStarValidFriends', '请检查友人帐中的名称、网址、头像、简介和邮箱。'));
 
     $intro = new Textarea('friendsIntro', null, '', '友链申请说明', '支持 Markdown。可以填写申请方式、交换要求或联系方式。');
     $intro->input->setAttribute('rows', 6)->setAttribute('spellcheck', 'true');
@@ -68,10 +68,10 @@ function xiaozhanAddSettings(Form $form): void
         $item = new Text($name, null, '', $label . '<br><code style="overflow-wrap:anywhere">'
             . htmlspecialchars($defaultUrl, ENT_QUOTES, 'UTF-8') . '</code>');
         $item->input->setAttribute('type', 'url')->setAttribute('placeholder', '留空使用 jsDelivr 默认地址');
-        $form->addInput($item->addRule('xiaozhanValidHttpUrl', '请填写完整的 http:// 或 https:// 地址，或留空使用默认地址。'));
+        $form->addInput($item->addRule('simpleStarValidHttpUrl', '请填写完整的 http:// 或 https:// 地址，或留空使用默认地址。'));
     }
     $cover = new Text('cover', null, '', '封面图片 URL', '留空使用内置封面。');
-    $form->addInput($cover->addRule('xiaozhanValidUrl', '请填写 http://、https:// 或 / 开头的地址。'));
+    $form->addInput($cover->addRule('simpleStarValidUrl', '请填写 http://、https:// 或 / 开头的地址。'));
     foreach ([
         'pageSize' => ['每页文章数', PHP_INT_MAX],
         'characters' => ['摘要字数', 2000],
@@ -92,7 +92,7 @@ function xiaozhanAddSettings(Form $form): void
     }
 }
 
-function xiaozhanReadOption(string $name): ?array
+function simpleStarReadOption(string $name): ?array
 {
     $db = Db::get();
     $row = $db->fetchRow($db->select('value')->from('table.options')
@@ -105,21 +105,14 @@ function xiaozhanReadOption(string $name): ?array
 }
 
 // 备份独立于 Typecho 切换主题时删除的 theme:* 配置，恢复后仍保留。
-function xiaozhanCopySettings(Form $form, bool $restore): void
+function simpleStarCopySettings(Form $form, bool $restore): void
 {
     $db = Db::get();
     $theme = basename(__DIR__);
     $current = 'theme:' . $theme;
     $backup = 'backup:' . $theme;
-    $data = xiaozhanReadOption($restore ? $backup : $current);
+    $data = simpleStarReadOption($restore ? $backup : $current);
     $values = $restore ? ($data['settings'] ?? null) : $data;
-    // 只补齐旧版配置和备份中尚未引入的字段。
-    if (is_array($values)) {
-        $defaults = xiaozhanDefaults();
-        $values += array_intersect_key($defaults, array_flip([
-            'assetSource', 'friends', 'friendsIntro', 'cdnCore', 'cdnLightbox', 'cdnVideo', 'cdnCss'
-        ]));
-    }
     $error = $restore ? '备份缺失或无效，未更改当前配置。' : '当前配置无效，请先保存设置。';
     $fields = $form->getInputs();
     if (($restore && !is_int($data['time'] ?? null)) || !is_array($values)
@@ -141,7 +134,7 @@ function xiaozhanCopySettings(Form $form, bool $restore): void
     $name = $restore ? $current : $backup;
     $value = json_encode($restore ? $values : ['time' => time(), 'settings' => $values],
         JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-    if (xiaozhanReadOption($name) === null) {
+    if (simpleStarReadOption($name) === null) {
         $db->query($db->insert('table.options')->rows(['name' => $name, 'user' => 0, 'value' => $value]));
     } else {
         $db->query($db->update('table.options')->rows(['value' => $value])
@@ -149,20 +142,20 @@ function xiaozhanCopySettings(Form $form, bool $restore): void
     }
 }
 
-function xiaozhanBackupPanel(Form $form): void
+function simpleStarBackupPanel(Form $form): void
 {
     $request = Request::getInstance();
-    if ($request->isPost() && isset($_POST['xiaozhan_action'])) {
+    if ($request->isPost() && isset($_POST['simplestar_action'])) {
         User::alloc()->pass('administrator');
         Security::alloc()->protect();
-        $action = $_POST['xiaozhan_action'];
+        $action = $_POST['simplestar_action'];
         $options = Options::alloc();
         if ($options->theme !== basename(__DIR__) || $request->get('config') !== $options->theme
             || !in_array($action, ['backup', 'restore'], true)) {
             throw new Typecho\Widget\Exception('主题操作无效。', 400);
         }
         try {
-            xiaozhanCopySettings($form, $action === 'restore');
+            simpleStarCopySettings($form, $action === 'restore');
             Notice::alloc()->set($action === 'restore' ? '已恢复主题配置。' : '已备份主题配置。', 'success');
         } catch (UnexpectedValueException $e) {
             Notice::alloc()->set($e->getMessage(), 'error');
@@ -173,7 +166,7 @@ function xiaozhanBackupPanel(Form $form): void
             ->redirect(Common::url('options-theme.php', $options->adminUrl));
     }
 
-    $saved = xiaozhanReadOption('backup:' . basename(__DIR__));
+    $saved = simpleStarReadOption('backup:' . basename(__DIR__));
     $exists = is_int($saved['time'] ?? null) && is_array($saved['settings'] ?? null);
     $stamp = $exists ? '上次备份 ' . (new Date($saved['time']))->format('Y-m-d H:i:s')
         : ($saved === null ? '暂无备份' : '备份无效');
@@ -183,8 +176,13 @@ function xiaozhanBackupPanel(Form $form): void
     $markdown = htmlspecialchars(Options::alloc()->adminStaticUrl('js', 'hyperdown.js', true), ENT_QUOTES, 'UTF-8');
     $purify = htmlspecialchars(Options::alloc()->adminStaticUrl('js', 'purify.js', true), ENT_QUOTES, 'UTF-8');
     // 使用独立 POST，只提交操作名，避免把未保存的草稿写回设置或被回车误触发。
-    $panel = new Layout('div', ['class' => 'typecho-option', 'id' => 'xiaozhan-backup']);
+    $panel = new Layout('div', ['class' => 'typecho-option', 'id' => 'simplestar-backup']);
     $panel->html(<<<HTML
+<style>
+@media (any-pointer:coarse),(max-width:767px) {
+    #simplestar-settings input:not([type=radio]), #simplestar-settings textarea {font-size:max(16px,1rem)}
+}
+</style>
 <strong class="typecho-label">主题备份</strong>
 <p class="description">{$stamp}</p>
 <div style="display:flex;gap:12px;flex-wrap:wrap">
@@ -200,7 +198,7 @@ document.currentScript.previousElementSibling.addEventListener('click', function
     form.action = button.form.action;
     const action = document.createElement('input');
     action.type = 'hidden';
-    action.name = 'xiaozhan_action';
+    action.name = 'simplestar_action';
     action.value = button.value;
     form.append(action);
     document.body.append(form);

@@ -2,7 +2,7 @@
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
 // The same bundled Lucide map is usable by file:// previews and by PHP.
-function xiaozhanIcons(): array
+function simpleStarIcons(): array
 {
     static $icons;
     if ($icons === null) {

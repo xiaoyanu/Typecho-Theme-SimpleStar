@@ -1,7 +1,7 @@
 (() => {
 'use strict';
-const nativeForm=document.getElementById('xiaozhan-settings');
-const live=nativeForm?.querySelector('#xiaozhan-backup');
+const nativeForm=document.getElementById('simplestar-settings');
+const live=nativeForm?.querySelector('#simplestar-backup');
 let storage;
 if(!live){
  try{storage=window.localStorage}catch{}
@@ -171,9 +171,9 @@ template.innerHTML=`
 container.append(template.content);
 
 const form=container.querySelector('#editor'),fields=form.elements;
-const cdnKeys=Object.keys(xiaozhanGallery.defaults);
+const cdnKeys=Object.keys(simpleStarGallery.defaults);
 for(const key of cdnKeys){
- const url=xiaozhanGallery.defaults[key],split=url.lastIndexOf('/')+1;
+ const url=simpleStarGallery.defaults[key],split=url.lastIndexOf('/')+1;
  fields[key].previousElementSibling.append(url.slice(0,split),document.createElement('wbr'),url.slice(split));
 }
 function fromTypecho(){
@@ -522,7 +522,8 @@ if(!live){
 }
 function confirmOperation(action){
  const restoring=action==='restore';
- $('question').textContent=restoring?'用备份覆盖当前主题配置？':$('loadBackup').disabled?'备份已保存的主题配置？':'用已保存的主题配置覆盖上次备份？';
+ $('question').textContent=live?live.querySelector('[value="'+action+'"]').dataset.confirm:
+  restoring?'用备份覆盖当前主题配置？':$('loadBackup').disabled?'备份已保存的主题配置？':'用已保存的主题配置覆盖上次备份？';
  $('confirm').textContent=restoring?'恢复':'备份';
  $('confirm').onclick=()=>{
   $('confirmAction').close();
@@ -532,8 +533,8 @@ function confirmOperation(action){
   }
   try{
    if(restoring){
-    ThemePreview.validateSidebar(snapshot.settings.sidebar);
-    const next={assetSource:ThemePreview.defaults.assetSource,friends:[],friendsIntro:'',...snapshot.settings};
+    const next=snapshot.settings;
+    ThemePreview.validateSidebar(next.sidebar);
     ThemePreview.validateFriends(next.friends);
     if(!['local','cdn'].includes(next.assetSource)||typeof next.friendsIntro!=='string'||
        cdnKeys.some(key=>next[key]&&!ThemePreview.validHttpUrl(next[key])))throw new Error();

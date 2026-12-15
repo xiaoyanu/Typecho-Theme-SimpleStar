@@ -1,5 +1,5 @@
 // 预览与主题共用。第一次打开媒体时才加载灯箱，避免阻塞正文和搜索。
-const xiaozhanGallery = (() => {
+const simpleStarGallery = (() => {
   const script = document.currentScript;
   const base = script.src && new URL('vendor/', script.src);
   const npm = 'https://cdn.jsdelivr.net/npm/';
@@ -74,7 +74,12 @@ const xiaozhanGallery = (() => {
       errorMsg: '无法加载图片'
     });
     new Video(lightbox, {
+      autoplay: false,
       videoAttributes: {controls: '', playsinline: '', muted: '', preload: 'metadata'}
+    });
+    // 快速关掉灯箱或系统拦截自动播放时，play() 会被拒绝，仍可使用原生播放按钮。
+    lightbox.on('contentActivate', ({content}) => {
+      if (content.type === 'video' && content.element) content.element.play().catch(() => {});
     });
     lightbox.init();
     return lightbox;

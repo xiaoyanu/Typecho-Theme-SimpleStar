@@ -1,6 +1,6 @@
 <?php
 
-namespace TypechoPlugin\Xiaozhan;
+namespace TypechoPlugin\SimpleStarPlugin;
 
 use Typecho\Cookie;
 use Typecho\Db;
@@ -25,10 +25,10 @@ if (!defined('__TYPECHO_ROOT_DIR__')) {
  */
 class Plugin implements PluginInterface
 {
-    private const SUFFIX = 'xiaozhan_likes';
+    private const ACTION = 'simplestar-like';
+    private const SUFFIX = 'simplestar_likes';
     public const TABLE = 'table.' . self::SUFFIX;
-    private const ACTION = 'xiaozhan-like';
-    private const COOKIE = 'xiaozhan_visitor';
+    private const COOKIE = 'simplestar_visitor';
 
     public static function activate()
     {

@@ -8,7 +8,7 @@ from PIL import Image
 
 
 SOURCE = Path(__file__).resolve().parent
-THEME = SOURCE.parent / "xiaozhan"
+THEME = SOURCE.parent / "SimpleStar"
 OUTPUT = THEME / "media" / "emoji.png"
 # 与 style.css 的背景大小及 interactions.js 的坐标计算保持一致。
 COLUMNS, ROWS, SIZE = 10, 11, 64
