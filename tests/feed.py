@@ -173,6 +173,110 @@ class Touch(SiteTest):
 
 
 class Feed(SiteTest):
+    def test_native_writer_emoji_and_preview(self):
+        self.login("write-post.php")
+        toolbar = self.find("#wmd-button-row")
+        expect(toolbar).to_be_visible()
+        button = toolbar.get_by_role("button", name="插入表情")
+        expect(button).to_have_count(1)
+        text = self.find("#text")
+        text.fill("前选中后")
+        text.evaluate("el => el.setSelectionRange(1, 3)")
+        picker = self.find("#simplestar-emojis")
+        for name in ("微笑", "捂脸"):
+            button.click()
+            expect(picker.locator("button")).to_have_count(109)
+            picker.get_by_role("button", name=name, exact=True).click()
+            expect(text).to_be_focused()
+            expect(picker).not_to_be_visible()
+        expect(text).to_have_value(r"前\[微笑\]\[捂脸\]后")
+        self.assertEqual(text.evaluate("el => el.selectionStart"), len(text.input_value()) - 1)
+        self.find('a[href="#wmd-preview"]').click()
+        expect(self.find("#wmd-preview .wechat-emoji")).to_have_count(2)
+        self.find('a[href="#wmd-editarea"]').click()
+        self.page.set_viewport_size({"width": 320, "height": 640})
+        button.click()
+        expect(picker).to_be_in_viewport(ratio=0.99)
+        self.assertAlmostEqual(button.bounding_box()['y'], self.find('#wmd-image-button').bounding_box()['y'], delta=3)
+        bar = self.find('#wmd-button-bar').bounding_box()
+        self.assertGreaterEqual(picker.bounding_box()['y'], bar['y'] + bar['height'])
+        self.page.keyboard.press("Escape")
+        expect(picker).not_to_be_visible()
+        expect(button).to_be_focused()
+        self.find('#title').fill('表情测试草稿')
+        self.page.evaluate('() => Typecho.savePost()')
+        expect(self.find('#auto-save-message')).to_contain_text('已保存')
+        cid = self.find('form[name="write_post"] input[name="cid"]').input_value()
+        self.assertTrue(cid.isdigit())
+        self.page.goto(HOME + 'admin/write-post.php?cid=' + cid)
+        expect(button).to_have_count(1)
+        expect(text).to_have_value(r"前\[微笑\]\[捂脸\]后")
+        self.find('a[href="#wmd-preview"]').click()
+        expect(self.find("#wmd-preview .wechat-emoji")).to_have_count(2)
+
+    def test_emoji_in_excerpt_full_text_and_archive(self):
+        post = self.find("#post-4")
+        expect(post.locator(".post-summary .wechat-emoji")).to_have_count(2)
+        post.locator(".expand").click()
+        expect(post.locator(".post-content .wechat-emoji")).to_have_count(2)
+        expect(post.locator("code")).to_have_text("[微笑]")
+        expect(post.locator("code .wechat-emoji")).to_have_count(0)
+        post.locator(".details a").first.click()
+        expect(self.find(".detail .post-content .wechat-emoji")).to_have_count(2)
+        self.page.goto(HOME + "?simplestar_archive=1")
+        post.locator(".textrow").click()
+        expect(post.locator(".row-body .wechat-emoji")).to_have_count(2)
+
+    def test_check_official_releases(self):
+        api = "https://api.github.com/repos/xiaoyanu/Typecho-Theme-SimpleStar/releases/latest"
+        calls = []
+
+        def release(route):
+            calls.append(route.request.url)
+            status, data = replies.pop(0)
+            route.fulfill(status=status, json=data, headers={"Access-Control-Allow-Origin": "*"})
+
+        major, minor, _ = map(int, VERSION.split('.'))
+        newer = f'{major}.{minor + 10}.0'
+        replies = [(200, {"tag_name": newer}), (200, {"tag_name": VERSION}),
+                   (200, {"tag_name": "0.0.1"}), (200, {"tag_name": "v2.0.0"}),
+                   (200, {"tag_name": "2.0.0", "prerelease": True}), (404, {}), (403, {}), (500, {})]
+        self.page.route(api, release)
+        self.login("options-theme.php")
+        expect(self.find('#versions')).to_contain_text('主题 ' + VERSION)
+        expect(self.find('#versions')).to_contain_text('点赞插件 ' + VERSION)
+        self.assertFalse(calls)
+        draft = self.find('#editor [name="author"]')
+        draft.fill("尚未保存的修改")
+        button = self.find('#checkUpdate')
+        for msg in ('新版本 ' + newer, '已是最新版本', '高于', '标签', '正式版', '正式版', '频率', '检查失败'):
+            button.click()
+            expect(button).to_be_enabled()
+            expect(self.find('#updateStatus')).to_contain_text(msg)
+            if msg.startswith('新版本'):
+                expect(self.find('#releaseLink')).to_have_attribute('href',
+                    'https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases/tag/' + newer)
+        expect(draft).to_have_value("尚未保存的修改")
+        self.assertFalse(replies)
+
+    def test_motion_and_reduced_motion(self):
+        self.page.emulate_media(reduced_motion="no-preference")
+        toggle = self.find(".toggle-topics")
+        self.assertTrue(toggle.evaluate("""el => {
+            el.click();
+            return document.getElementById(el.getAttribute('aria-controls')).getAnimations().length > 0;
+        }"""))
+        toggle.evaluate("el => {el.click();el.click();el.click()}")
+        expect(toggle).to_have_attribute('aria-expanded', 'false')
+        expect(self.find('.topics .children')).not_to_be_visible()
+        self.page.emulate_media(reduced_motion="reduce")
+        self.page.reload(wait_until="domcontentloaded")
+        toggle.click()
+        self.find("#post-4 .expand").click()
+        expect(self.find("#post-4 .post-content")).to_be_visible()
+        self.find("#post-4 .ellipsis").click()
+        self.assertEqual(self.page.evaluate('document.getAnimations().length'), 0)
+
     def test_static_assets_share_one_build_timestamp(self):
         assets = {}
 
@@ -189,12 +293,21 @@ class Feed(SiteTest):
         self.login("options-theme.php")
         expect(self.find('#editor')).to_be_visible()
         required = {"style.css", "front.js", "interactions.js", "gallery.js", "avatar.svg", "cover.svg",
+                    "emoji.css", "emoji.js", "motion.js",
                     "emoji.png", "photoswipe.css", "photoswipe.umd.min.js", "photoswipe-lightbox.umd.min.js",
                     "photoswipe-video-plugin.min.js", "admin.css", "admin.js", "settings.js", "icons.js",
                     "hyperdown.js", "purify.js"}
         self.assertLessEqual(required, assets.keys())
         self.assertRegex(assets["style.css"], r"^\d{10,}$")
         self.assertEqual({assets[key] for key in required}, {assets["style.css"]}, assets)
+        # 撰写页的 HyperDown 和 DOMPurify 由 Typecho 核心自行加载。
+        stamp = assets["style.css"]
+        assets.clear()
+        self.page.goto(HOME + 'admin/write-post.php')
+        self.find('#simplestar-insert-emoji').click()
+        expect(self.find('#simplestar-emojis')).to_be_visible()
+        self.page.wait_for_function("performance.getEntriesByType('resource').some(e => e.name.includes('media/emoji.png'))")
+        self.assertEqual({assets[key] for key in ('emoji.css', 'emoji.js', 'writer.js', 'emoji.png')}, {stamp})
 
     def test_short_lines_fold_on_next_page(self):
         self.find(".older .next").click()

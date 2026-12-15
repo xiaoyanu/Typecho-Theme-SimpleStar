@@ -3,6 +3,7 @@
 use Typecho\Common;
 use Typecho\Date;
 use Typecho\Db;
+use Typecho\Plugin;
 use Typecho\Request;
 use Typecho\Response;
 use Typecho\Validate;
@@ -159,6 +160,12 @@ function simpleStarCopySettings(Form $form, bool $restore): void
 
 function simpleStarBackupPanel(Form $form): void
 {
+    // 沿用 Typecho 外观与插件列表的版本来源，避免打包时另行维护版本号。
+    $form->setAttribute('data-version', htmlspecialchars(Plugin::parseInfo(__DIR__ . '/index.php')['version'], ENT_QUOTES, 'UTF-8'));
+    $pluginFile = Options::alloc()->pluginDir . '/SimpleStarPlugin/Plugin.php';
+    if (is_readable($pluginFile)) {
+        $form->setAttribute('data-plugin-version', htmlspecialchars(Plugin::parseInfo($pluginFile)['version'], ENT_QUOTES, 'UTF-8'));
+    }
     $form->setAttribute('data-site', htmlspecialchars(html_entity_decode(Options::alloc()->title), ENT_QUOTES, 'UTF-8'));
     $form->setAttribute('data-url', htmlspecialchars(Options::alloc()->siteUrl, ENT_QUOTES, 'UTF-8'));
     $form->setAttribute('data-year', (new Date())->year);

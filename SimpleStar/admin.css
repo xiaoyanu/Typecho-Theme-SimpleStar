@@ -17,6 +17,22 @@ header i{font-style:normal;color:#a8b2b9}
 .mast{padding:20px 24px;border-bottom:1px solid var(--line)}
 h1{font-size:22px;line-height:1.5;letter-spacing:.02em}
 .mast span{font-size:13px;color:var(--sub)}
+#updates{padding:13px 24px;background:#f8fafb;border-bottom:1px solid var(--line)}
+#updates .line,.versions,.updateActions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
+.versions b{font:bold 18px Georgia,serif;letter-spacing:-.3px}
+#versions,.updateActions{font-size:13px;color:var(--sub)}
+.updateActions a{display:inline-flex;align-items:center;gap:3px;color:#365a71;text-decoration:none}
+.updateActions a:hover{text-decoration:underline;text-underline-offset:3px}
+.updateActions svg{width:15px;height:15px}
+#checkUpdate{min-height:34px;padding:5px 11px}
+#updateStatus:not(:empty){margin-top:8px}
+#updateStatus[data-state=new]{color:#227059}
+#updateStatus[data-state=error]{color:#a33d32}
+@container editor (max-width:565px){
+ #updates{padding:12px}
+ .versions{gap:4px 10px}
+ .updateActions{width:100%;justify-content:space-between}
+}
 .controls{min-width:0;padding:22px 24px}
 fieldset{border:0;min-width:0}
 fieldset+fieldset,section+section,fieldset+section{border-top:1px solid var(--line);margin-top:20px;padding-top:20px}
@@ -29,7 +45,8 @@ legend,h2{font-size:15px;font-weight:600;padding:0}
 p{font-size:13px;color:var(--sub)}
 .toggle{appearance:none;width:40px;height:23px;border-radius:16px;background:#c7cdd0;margin:0;display:flex;padding:3px;cursor:pointer;align-items:center}
 .toggle:before{content:"";display:block;border-radius:50%;width:17px;height:17px;background:white}
-.toggle:checked{background:#27765f;justify-content:flex-end}
+.toggle:checked{background:#27765f}
+.toggle:checked:before{transform:translateX(17px)}
 [hidden]{display:none!important}
 .settingsBar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:0 24px;border-bottom:1px solid var(--line)}
 .tabs{display:flex;flex-wrap:wrap;gap:0 24px}
@@ -205,3 +222,25 @@ footer .tools button:last-child{color:white}
  #editor input:not([type=radio],[type=checkbox]),#friendForm input,textarea{font-size:max(16px,1rem)}
 }
 :host{display:block} :host header,:host .mast{display:none}
+@media(prefers-reduced-motion:no-preference){
+ main{--quick:.15s ease-out;--enter:.21s cubic-bezier(.22,.75,.25,1)}
+ button,.options label,.toggle,.numbers span,.text input,textarea,.rail nav div,.rail summary,#example{
+  transition:color var(--quick),background-color var(--quick),border-color var(--quick),box-shadow var(--quick),opacity var(--quick),scale var(--quick)
+ }
+ button:enabled:active{scale:.97}
+ .toggle:before,.rail summary:after{transition:transform var(--enter)}
+ .controls>div:not([hidden]),#coverTools:not([hidden]),#cdnUrls:not([hidden]),#updateStatus:not(:empty),[role=alert]:not(:empty){animation:panel-in var(--enter)}
+ #livePreview:not([hidden]),dialog[open]{animation:float-in var(--enter)}
+ dialog[open]::backdrop{animation:dim .18s ease-out}
+ @supports(transition-behavior:allow-discrete){
+  dialog:not([open]),dialog:not([open])::backdrop,#livePreview[hidden]{
+   pointer-events:none;opacity:0;
+   transition:opacity .13s ease-in,display .13s allow-discrete,overlay .13s allow-discrete
+  }
+ }
+ #checkUpdate[aria-busy] svg{animation:checking .9s linear infinite}
+ @keyframes checking{to{transform:rotate(360deg)}}
+ @keyframes panel-in{from{opacity:.35;translate:0 4px}}
+ @keyframes float-in{from{opacity:0;transform:translateY(-5px) scale(.985)}}
+ @keyframes dim{from{opacity:0}}
+}

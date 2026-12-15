@@ -5,7 +5,7 @@
  *
  * @package SimpleStar
  * @author 周星星
- * @version 0.2.1
+ * @version 0.2.2
  * @link https://github.com/xiaoyanu/Typecho-Theme-SimpleStar
  * @since 1.3.0
  */
@@ -90,6 +90,7 @@ if ($friendsPage) {
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title><?= $heading ?> · <?= $site ?></title>
     <link rel="stylesheet" href="<?= $asset('style.css') ?>">
+    <?php if (!$friendsPage): ?><link rel="stylesheet" href="<?= $asset('emoji.css') ?>"><?php endif; ?>
     <?php $this->header(); ?>
 </head>
 <body>
@@ -176,8 +177,10 @@ if ($friendsPage) {
 </dialog>
 </div>
 </main>
+<script src="<?= $asset('motion.js') ?>"></script>
 <?php if (!$friendsPage): ?>
 <script type="application/json" id="discussion-data"><?= json_encode($discussion, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
+<script src="<?= $asset('emoji.js') ?>"></script>
 <script src="<?= $asset('interactions.js') ?>"></script>
 <script src="<?= $asset('gallery.js') ?>"></script>
 <?php endif; ?>

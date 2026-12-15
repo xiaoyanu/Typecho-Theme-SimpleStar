@@ -96,7 +96,6 @@ section#page{--top:clamp(19px,3.1cqi,36px);padding:var(--top) var(--gap) 0;min-w
 .images+.copy{margin-top:1em}
 .images button{border-radius:5px;aspect-ratio:1;overflow:hidden;background:var(--soft)}
 .images img{width:100%;height:100%;object-fit:cover;transition:transform .25s}
-.images button:hover img{transform:scale(1.035)}
 .line{min-height:44px;gap:6px;position:relative;margin:3px 0 -8px}
 .details{gap:10px;color:var(--muted);font-size:var(--sub);font-variant-numeric:tabular-nums;line-height:1.4}
 .details button{color:var(--link);min-height:42px}
@@ -157,9 +156,6 @@ section#page{--top:clamp(19px,3.1cqi,36px);padding:var(--top) var(--gap) 0;min-w
 }
 .emoji-list{position:absolute;bottom:calc(100% + 5px);left:0;width:min(345px,100%);max-height:min(235px,45dvh);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;display:grid;grid-template-columns:repeat(auto-fit,minmax(37px,1fr));padding:6px;background:var(--surface);border-radius:11px;border:1px solid var(--line);box-shadow:0 4px 18px #171b2414;z-index:2}
 .emoji-list button{width:100%;height:38px;font-size:20px}
-.wechat-emoji{display:inline-block;vertical-align:-.28em;width:1.43em;height:1.43em;background-image:var(--emoji-image,url("media/emoji.png"));background-size:1000% 1100%;background-repeat:no-repeat;-webkit-user-select:none;user-select:none}
-.comment-text .wechat-emoji,.says .wechat-emoji{margin-inline:1px}
-.emoji-list .wechat-emoji{width:26px;height:26px;pointer-events:none}
 .interaction-status:not(:empty),.reply-target{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
 .interaction-status:not(:empty){margin-top:10px}
 .reply-target{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:4px;font-size:12px}
@@ -239,6 +235,47 @@ html:has(dialog[open]){overflow:hidden}
 .empty{text-align:center;padding:32px 0 42px;font-size:14px}
 article[data-post][tabindex="-1"]:focus{outline:none}
 @media(prefers-reduced-motion:no-preference){
+ :root{--ease-out:cubic-bezier(.22,.75,.25,1);--quick:.15s ease-out;--enter:.22s var(--ease-out)}
+ body,#frame,#layout,aside,.head,.post,.foot,.topics,.cover,.reactions,.comment-avatar,.likeNames,.thread,.comment-row,.composer,.visitor-fields input,.field,.row-body,.friends-intro,.friend-avatar{
+  transition:background-color .22s,color .22s,border-color .22s,box-shadow .22s
+ }
+ #frame :is(a,button,.ellipsis span),.bio p,.copy,.details,.byline,.count,.comment-meta time,.friend small,.respond,.part{
+  transition:color var(--quick),background-color var(--quick),border-color var(--quick),opacity var(--quick),scale var(--quick)
+ }
+ .toggle-topics>svg:last-child,.row>[aria-expanded]>svg,.friend svg,.older svg,#hits .result>svg{transition:transform var(--enter),opacity var(--quick),color var(--quick)}
+ .cover img,.face{transition:filter .25s,transform var(--enter)}
+ #frame :is(nav a,nav button,.topics button,.topics a,.ellipsis,.respond button,.friend,.images button,[data-appearance]):active{scale:.97}
+ @media(hover:hover){
+  .images button:hover img,a.pic:hover img{transform:scale(1.035)}
+  .friend:hover svg{transform:translate(2px,-2px)}
+  #hits .result:hover>svg{transform:translateX(3px)}
+  .older :is(.next,[data-more]):hover svg{transform:translateY(2px)}
+ }
+ #frame [data-appearance]:focus svg{animation:turn-light .29s var(--ease-out)}
+ #page{animation:page-in var(--enter)}
+ @keyframes page-in{from{opacity:.55}}
+ .arriving,.composer,.interaction-status:not(:empty),.load-error,#hits:not(:empty){animation:arrive var(--enter)}
+ .likeNames.liked svg{animation:heartbeat .35s var(--ease-out)}
+ .action{transform-origin:right center;animation:actions-in .18s var(--ease-out)}
+ .emoji-list{transform-origin:left bottom;animation:picker-in .18s var(--ease-out)}
+ #search[open]{animation:search-in var(--enter)}
+ #search[open]::backdrop{animation:veil .2s ease-out}
+ @supports(transition-behavior:allow-discrete){
+  #search:not([open]),#search:not([open])::backdrop,.action[hidden],.emoji-list[hidden]{
+   pointer-events:none;opacity:0;
+   transition:opacity .13s ease-in,translate .13s ease-in,display .13s allow-discrete,overlay .13s allow-discrete
+  }
+  #search:not([open]){translate:0 -5px}
+  .action[hidden]{translate:7px 0}
+  .emoji-list[hidden]{translate:0 4px}
+ }
+ @keyframes arrive{from{opacity:0;translate:0 6px}}
+ @keyframes turn-light{from{opacity:.25;transform:rotate(-55deg) scale(.7)}}
+ @keyframes actions-in{from{opacity:0;transform:translate(6px,-50%) scale(.88,.96)}}
+ @keyframes picker-in{from{opacity:0;transform:translateY(5px) scale(.97)}}
+ @keyframes heartbeat{0%{transform:scale(.6)}45%{transform:scale(1.28)}75%{transform:scale(.94)}}
+ @keyframes search-in{from{opacity:0;transform:translateY(-10px) scale(.985)}}
+ @keyframes veil{from{opacity:0}}
  .nudge{animation:nudge .32s ease-in-out}
  @keyframes nudge{25%{transform:translateX(-3px)}65%{transform:translateX(3px)}}
 }
@@ -346,5 +383,9 @@ a.expand{text-decoration:none;width:fit-content;align-items:center;gap:6px}
 .post-content img{cursor:zoom-in}
 .post-content video{cursor:pointer}
 .post-content[hidden],.post-summary[hidden],.row-body[hidden]{display:none!important}
+/* 已收起的面板仅在退场期间保留画面，inert 同时移除所有交互。 */
+#frame :is(.children,.topics)[inert]{display:grid!important;gap:8px;grid-template-columns:minmax(0,1fr)}
+#frame .visitor-fields[inert]{display:grid!important}
+#frame .row-body[inert]{display:block!important}
 .detail mark{background:var(--match);color:inherit}
 .images button :is(img,video){width:100%;height:100%;object-fit:cover}

@@ -28,7 +28,17 @@ function simpleStarExcerpt(string $html, int $limit, int $lines = PHP_INT_MAX): 
     // PCRE2 10.42 的 \X 会合并相邻的表情。先识别单个图符及其肤色、变体和 ZWJ 序列，
     // 旗帜的区域指示符对、组合重音等仍交给 \X。
     $symbol = '(?![\x{1F1E6}-\x{1F1FF}])\p{So}(?:\p{M}|[\x{1F3FB}-\x{1F3FF}\x{E0020}-\x{E007F}]|\x{200D}\p{So})*';
-    $grapheme = '/\G\s*+(?:' . $symbol . '|\X)/u';
+    // 和撰写工具栏共用表情表，摘要末尾不能只留下半个 [表情名]。
+    $emoji = '';
+    if (strpos($text, '[') !== false) {
+        static $pattern;
+        if ($pattern === null) {
+            preg_match("/const emojis = '([^']+)'/", file_get_contents(__DIR__ . '/emoji.js'), $names);
+            $pattern = isset($names[1]) ? '\[(?:' . str_replace(' ', '|', preg_quote($names[1], '/')) . ')\]|' : '';
+        }
+        $emoji = $pattern;
+    }
+    $grapheme = '/\G\s*+(?:' . $emoji . $symbol . '|\X)/u';
     $offset = 0;
     for ($i = 0; $i < $limit && $offset < strlen($text); $i++) {
         if (!preg_match($grapheme, $text, $match, 0, $offset)) break;

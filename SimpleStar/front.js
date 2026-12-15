@@ -44,14 +44,8 @@
 
   function disclosure(button) {
     const expanded = button.getAttribute('aria-expanded') !== 'true';
-    button.setAttribute('aria-expanded', String(expanded));
-    if (button.matches('.menu-toggle')) return; // Mobile visibility is controlled by CSS.
     const children = document.getElementById(button.getAttribute('aria-controls'));
-    children.hidden = !expanded;
-    if (expanded && button.matches('.toggle-topics')) {
-      const overflow = children.getBoundingClientRect().bottom - sidebar.getBoundingClientRect().bottom;
-      sidebar.scrollTop += Math.max(0, Math.min(overflow, button.offsetTop - sidebar.scrollTop));
-    }
+    simpleStarMotion.disclose(button, children, expanded);
   }
   frame.querySelectorAll('.menu-toggle, .toggle-topics').forEach(button => {
     button.onclick = () => disclosure(button);
@@ -146,9 +140,11 @@
     const shortPosts = [...container.querySelectorAll('.post .post-content:not([hidden])')];
     const texts = shortPosts.map(body => body.innerText.trim());
     arrangeMedia(container);
+    container.querySelectorAll('.post-summary,.post-content').forEach(simpleStarEmoji.render);
     shortPosts.forEach((body, i) => simpleStarWrapSummary(body, texts[i]));
   }
-  if (!page.querySelector('.detail')) prepareFeed(page);
+  if (page.querySelector('.detail')) simpleStarEmoji.render(page.querySelector('.detail .post-content'));
+  else if (discussion) prepareFeed(page);
 
   // Typecho 的评论令牌和密码表单都绑定浏览器所在页，不能使用异步请求地址的令牌。
   function forCurrentPage(href) {
@@ -202,13 +198,15 @@
     const body = document.getElementById(link.getAttribute('aria-controls'));
     const summary = article.querySelector('.post-summary');
     function show(open) {
-      body.hidden = !open;
-      link.setAttribute('aria-expanded', String(open));
       if (summary) {
-        summary.hidden = open;
+        simpleStarMotion.swap(open ? summary : body, open ? body : summary, () => {
+          body.hidden = !open;
+          summary.hidden = open;
+        }, open);
+        link.setAttribute('aria-expanded', String(open));
         link.dataset.label ||= link.innerHTML;
         link.innerHTML = open ? '收起' : link.dataset.label;
-      }
+      } else simpleStarMotion.disclose(link, body, open);
       if (!open) {
         body.querySelectorAll('video').forEach(video => video.pause());
         link.focus({preventScroll: true});
@@ -225,6 +223,7 @@
       const detail = content.querySelector('article.detail');
       if (!detail || detail.dataset.post !== article.dataset.post) throw new Error();
       const text = detail.querySelector('.post-content');
+      simpleStarEmoji.render(text);
       if (summary) {
         body.append(...text.childNodes);
       } else {
@@ -250,6 +249,7 @@
         fallbackImages(article);
         prepareFeed(article);
         mount(article, posts);
+        article.classList.add('arriving');
       }
       next.querySelector('.prev')?.remove();
       const prev = older.querySelector('.prev');
@@ -321,6 +321,8 @@
     post.querySelector('[data-wrap][aria-expanded="false"]')?.click();
     const link = post.querySelector(':is([data-row],[data-expand])[aria-expanded="false"]');
     if (link) await togglePost(link);
+    // 搜索定位依赖展开后的实际高度。
+    post.querySelectorAll('.post-content,.row-body').forEach(simpleStarMotion.stop);
     const content = post.querySelector('.post-summary:not([hidden]),.post-content:not([hidden])');
     const mark = highlight(content || post, query) || highlight(post, query);
     post.tabIndex = -1;
@@ -375,10 +377,10 @@
   }
 
   let timer, request;
-  function cancelSearch() {
+  function cancelSearch(clear = true) {
     clearTimeout(timer);
     request?.abort();
-    hits.replaceChildren();
+    if (clear) hits.replaceChildren();
   }
   async function search() {
     const query = input.value.trim();
@@ -434,7 +436,7 @@
     if (dialog.open && !event.isComposing) timer = setTimeout(search, 220);
   }
   // 部分输入法在最后一次 input 之后才发出 compositionend，确认候选词的回车不能打开文章。
-  input.addEventListener('compositionstart', cancelSearch);
+  input.addEventListener('compositionstart', () => cancelSearch());
   input.addEventListener('compositionend', scheduleSearch);
   input.addEventListener('input', scheduleSearch);
   input.onkeydown = event => {
@@ -449,5 +451,5 @@
       event.clientY < rect.top || event.clientY > rect.bottom;
     if (event.target.closest('[data-close-search]') || (event.target === dialog && outside)) dialog.close();
   };
-  dialog.onclose = () => { if (!dialog.open) cancelSearch(); };
+  dialog.onclose = () => { if (!dialog.open) cancelSearch(false); };
 })();

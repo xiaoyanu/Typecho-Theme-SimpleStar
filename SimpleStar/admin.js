@@ -25,6 +25,16 @@ template.innerHTML=`
 <form id="editor">
 <header><div class="line"><b>Typecho</b><i>/</i> 控制台 <i>/</i> 外观</div><span class="site">阿屿的小栈</span></header>
 <div class="mast"><h1>主题设置</h1><span>SimpleStar · 后台预览</span></div>
+<section id="updates" aria-label="版本更新" hidden>
+ <div class="line">
+  <div class="versions"><b>SimpleStar</b><span id="versions"></span></div>
+  <div class="updateActions">
+   <a id="releaseLink" target="_blank" rel="noopener noreferrer">发布记录 ${ThemePreview.menuIcon({icon:'arrow-up-right'})}</a>
+   <button type="button" id="checkUpdate">${ThemePreview.menuIcon({icon:'refresh-cw'})}检查更新</button>
+  </div>
+ </div>
+ <p id="updateStatus" role="status"></p>
+</section>
 <div class="settingsBar">
 <div class="tabs" role="group" aria-label="设置分区">
  <button type="button" aria-controls="site" aria-pressed="true">站点与侧栏</button>
@@ -219,6 +229,59 @@ function fromTypecho(){
  return values;
 }
 const $=id=>container.querySelector('#'+id);
+if(live){
+ const {version,pluginVersion}=nativeForm.dataset;
+ const repo='xiaoyanu/Typecho-Theme-SimpleStar';
+ const releases='https://github.com/'+repo+'/releases';
+ const link=$('releaseLink'),check=$('checkUpdate'),status=$('updateStatus');
+ $('updates').hidden=false;
+ $('versions').textContent='主题 '+version+(pluginVersion?' · 点赞插件 '+pluginVersion:'');
+ link.href=releases;
+ const valid=value=>typeof value==='string'&&/^\d+\.\d+\.\d+$/.test(value)&&value.split('.').every(n=>Number.isSafeInteger(Number(n)));
+ function compare(a,b){
+  const [x,y,z]=a.split('.').map(Number),[i,j,k]=b.split('.').map(Number);
+  return x-i||y-j||z-k;
+ }
+ function report(message,state=''){
+  status.dataset.state=state;
+  status.textContent=message;
+ }
+ check.onclick=async()=>{
+  if(check.disabled)return;
+  check.disabled=true;
+  check.setAttribute('aria-busy','true');
+  link.href=releases;
+  report('正在检查 GitHub 正式版…');
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),8000);
+  try{
+   const response=await fetch('https://api.github.com/repos/'+repo+'/releases/latest',{
+    signal:controller.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'
+   });
+   if(response.status===404)return report('未找到正式版，请查看发布记录。');
+   if(response.status===429||response.status===403)return report('GitHub 限制了请求频率或访问权限，请稍后重试。','error');
+   if(!response.ok)throw new Error();
+   const {tag_name:latest,draft,prerelease}=await response.json();
+   if(draft||prerelease)return report('未找到正式版，请查看发布记录。');
+   if(!valid(latest))return report('发布标签格式应为 x.y.z，无法比较版本。','error');
+   link.href=releases+'/tag/'+latest;
+   const installed=pluginVersion?[version,pluginVersion]:[version];
+   if(!installed.every(valid))return report('无法识别本地版本，请核对安装包。','error');
+   const differences=installed.map(local=>compare(local,latest));
+   if(differences.some(n=>n>0))return report('本地版本高于最新正式版 '+latest+'，请核对发布记录。');
+   if(differences.some(n=>n<0)){
+    return report('发现新版本 '+latest+'，请从发布记录下载'+(pluginVersion?'同版主题和点赞插件':'主题')+'安装包。','new');
+   }
+   report('已是最新版本 '+latest+'。');
+  }catch{
+   report(controller.signal.aborted?'检查超时，请稍后重试。':'检查失败，请稍后重试或直接查看发布记录。','error');
+  }finally{
+   clearTimeout(timer);
+   check.disabled=false;
+   check.removeAttribute('aria-busy');
+  }
+ };
+}
 let saved;
 try{saved=live?fromTypecho():ThemePreview.read()}
 catch{mount?.remove();return}

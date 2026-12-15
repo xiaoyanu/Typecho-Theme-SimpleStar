@@ -10,15 +10,15 @@ from PIL import Image
 SOURCE = Path(__file__).resolve().parent
 THEME = SOURCE.parent / "SimpleStar"
 OUTPUT = THEME / "media" / "emoji.png"
-# 与 style.css 的背景大小及 interactions.js 的坐标计算保持一致。
+# 与 emoji.css 的背景大小及 emoji.js 的坐标计算保持一致。
 COLUMNS, ROWS, SIZE = 10, 11, 64
 
 
 def build():
-    script = (THEME / "interactions.js").read_text(encoding="utf-8")
+    script = (THEME / "emoji.js").read_text(encoding="utf-8")
     match = re.search(r"""const emojis\s*=\s*['"]([^'"]+)['"]""", script)
     if not match:
-        raise SystemExit("无法读取 interactions.js 中的表情列表。")
+        raise SystemExit("无法读取 emoji.js 中的表情列表。")
     names = match.group(1).split()
     if not names or len(names) > COLUMNS * ROWS:
         raise SystemExit("表情数量与当前合成图的网格不匹配。")

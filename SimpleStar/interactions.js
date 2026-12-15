@@ -7,7 +7,7 @@ function simpleStarExceedsLines(body) {
   let lines = 0, bottom = -Infinity;
   while (nodes.nextNode()) {
     const node = nodes.currentNode;
-    if (node.nodeName !== 'BR' && (node.nodeType !== Node.TEXT_NODE || !node.data.trim())) continue;
+    if (node.nodeName !== 'BR' && !node.dataset?.emojiText && (node.nodeType !== Node.TEXT_NODE || !node.data.trim())) continue;
     if (node.parentElement.closest('.images,video,audio,script,style')) continue;
     range.selectNode(node);
     for (const rect of range.getClientRects()) {
@@ -27,6 +27,7 @@ function simpleStarWrapSummary(body, text) {
   const copy = document.createElement('p');
   copy.className = 'copy';
   copy.textContent = text.replace(/\n+/g, '\n');
+  simpleStarEmoji.render(copy);
   summary.append(copy);
   const button = document.createElement('button');
   button.className = 'expand';
@@ -48,7 +49,8 @@ function simpleStarWrapSummary(body, text) {
     button.setAttribute('aria-expanded', String(open));
   }
   button.onclick = () => {
-    show(body.hidden);
+    const open = body.hidden;
+    simpleStarMotion.swap(open ? summary : body, open ? body : summary, () => show(open), open);
     if (!body.hidden) return;
     body.querySelectorAll('video').forEach(video => video.pause());
     const page = body.closest('#page');
@@ -58,6 +60,8 @@ function simpleStarWrapSummary(body, text) {
   };
   function measure() {
     if (!body.isConnected) return;
+    simpleStarMotion.stop(body);
+    simpleStarMotion.stop(summary);
     const folded = body.hidden;
     body.hidden = false;
     if (!simpleStarExceedsLines(body)) {
@@ -96,7 +100,7 @@ function simpleStarInteractions({posts, visitor, threaded, newestFirst, likeUrl,
     heart: '<path d="M12 21C9.4 18.7 2 14.6 2 8.8 2 3.2 8.2 1.1 12 6.2c3.8-5.1 10-3 10 2.6 0 5.8-7.5 10-10 12.2Z"/>',
     chat: '<path d="M21 11a9 8 0 0 1-9 8 12 12 0 0 1-3-.5L4 21l.8-5.2A9 8 0 1 1 21 11Z"/><path d="M8 11h.1m3.9 0h.1m3.9 0h.1"/>',
     profile: '<path fill="currentColor" stroke="none" d="M1 21v-2.3c0-1.5 1.2-2.2 3.7-3.3 2.7-1.2 3-1.7 2.8-3C6.3 11.1 5.6 9.5 5.6 7.3 5.6 4.6 7 3 9.3 3S13 4.6 13 7.3c0 2.2-.7 3.8-1.9 5.1-.2 1.3.1 1.8 2.8 3 2.5 1.1 3.7 1.8 3.7 3.3V21Z"/><path d="M16 9h6m-6 3h6m-3 3h3"/>',
-    smile: '<circle cx="12" cy="12" r="9.75"/><path d="M7.5 13.5h9a4.75 4.75 0 0 1-9 0Z" fill="currentColor" stroke="none"/><path d="M8.5 9.5h.1m6.8 0h.1" stroke-width="2.6"/>'
+    smile: simpleStarEmoji.smile
   };
   function icon(key, size = 17, fill = false) {
     return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${fill ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.55" aria-hidden="true">${paths[key]}</svg>`;
@@ -114,28 +118,7 @@ function simpleStarInteractions({posts, visitor, threaded, newestFirst, likeUrl,
 
   const fields = ['author', 'mail', 'url'];
   const profile = {...visitor};
-  // 与 media/emoji.png 的排列一致，每行 10 张。
-  const emojis = '微笑 撇嘴 色 发呆 得意 流泪 害羞 闭嘴 睡 大哭 尴尬 发怒 调皮 呲牙 惊讶 难过 囧 抓狂 吐 偷笑 愉快 白眼 傲慢 困 惊恐 憨笑 悠闲 咒骂 疑问 嘘 晕 衰 骷髅 敲打 再见 擦汗 抠鼻 鼓掌 坏笑 右哼哼 鄙视 委屈 快哭了 阴险 亲亲 可怜 笑脸 生病 脸红 破涕为笑 恐惧 失望 无语 嘿哈 捂脸 奸笑 机智 皱眉 耶 吃瓜 加油 汗 天啊 Emm 社会社会 旺柴 好的 打脸 哇 翻白眼 666 让我看看 叹气 苦涩 裂开 嘴唇 爱心 心碎 拥抱 强 弱 握手 胜利 抱拳 勾引 拳头 OK 合十 啤酒 咖啡 蛋糕 玫瑰 凋谢 菜刀 炸弹 便便 月亮 太阳 庆祝 礼物 红包 發 福 烟花 爆竹 猪头 跳跳 发抖 转圈'.split(' ');
-  function emoji(name) {
-    const i = emojis.indexOf(name);
-    const face = node('span', 'wechat-emoji');
-    face.dataset.emojiText = '[' + name + ']';
-    face.contentEditable = 'false';
-    face.setAttribute('role', 'img');
-    face.setAttribute('aria-label', name);
-    face.title = name;
-    face.style.backgroundPosition = (i % 10 * 100 / 9) + '% ' + (Math.floor(i / 10) * 10) + '%';
-    return face;
-  }
-  function format(text) {
-    const result = document.createDocumentFragment();
-    for (const part of text.split(/(\[[^\[\]\n]{1,8}\])/)) {
-      if (!part) continue;
-      const name = part.slice(1, -1);
-      result.append(part.startsWith('[') && part.endsWith(']') && emojis.includes(name) ? emoji(name) : part);
-    }
-    return result;
-  }
+  const {format} = simpleStarEmoji;
   // 浏览器用 div 或 br 表示换行。数据库只保存纯文本和 [表情名]。
   function plainText(container) {
     let value = '';
@@ -175,6 +158,7 @@ function simpleStarInteractions({posts, visitor, threaded, newestFirst, likeUrl,
   function closeMenu() {
     if (!menu) return;
     menu.hidden = true;
+    menu.inert = true;
     menu.nextElementSibling.setAttribute('aria-expanded', 'false');
     menu = null;
   }
@@ -227,19 +211,12 @@ function simpleStarInteractions({posts, visitor, threaded, newestFirst, likeUrl,
     const target = form.querySelector('.reply-target');
     const status = area.querySelector('[role=status]');
     function showInfo(show) {
-      info.hidden = !show;
-      details.setAttribute('aria-expanded', String(show));
+      if (show === info.hidden) simpleStarMotion.disclose(details, info, show);
     }
     function showEmoji(show) {
-      if (show && !picker.childElementCount) {
-        for (const name of emojis) {
-          const button = node('button', '');
-          button.type = 'button';
-          button.append(emoji(name));
-          picker.append(button);
-        }
-      }
+      if (show) simpleStarEmoji.fill(picker);
       picker.hidden = !show;
+      picker.inert = !show;
       smile.setAttribute('aria-expanded', String(show));
     }
     if (parent) {
@@ -366,7 +343,7 @@ function simpleStarInteractions({posts, visitor, threaded, newestFirst, likeUrl,
         post.draft = '';
         post.draftParent = null;
         if (form.isConnected) close();
-        refresh(area, post);
+        refresh(area, post, result.comment);
         if (result.waiting) status.textContent = '评论已提交，等待审核';
       } catch (error) {
         status.textContent = error.message;
@@ -401,7 +378,7 @@ function simpleStarInteractions({posts, visitor, threaded, newestFirst, likeUrl,
     return avatar;
   }
 
-  function refresh(area, post) {
+  function refresh(area, post, added) {
     const {likes, comments, commentUrl} = post;
     const box = area.querySelector('.reactions');
     const like = area.querySelector('[data-like]');
@@ -418,6 +395,7 @@ function simpleStarInteractions({posts, visitor, threaded, newestFirst, likeUrl,
     const thread = node('div', 'thread');
     for (const comment of comments) {
       const row = node('div', 'comment-row');
+      if (comment === added) row.classList.add('arriving');
       const reply = !!(threaded && commentUrl && comment.coid);
       const name = node(reply ? 'button' : 'b', 'comment-name', comment.author);
       if (reply) {
@@ -477,6 +455,7 @@ function simpleStarInteractions({posts, visitor, threaded, newestFirst, likeUrl,
           if (!show) return;
           menu = actions;
           menu.hidden = false;
+          menu.inert = false;
           more.setAttribute('aria-expanded', 'true');
           menu.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
         };
@@ -495,6 +474,7 @@ function simpleStarInteractions({posts, visitor, threaded, newestFirst, likeUrl,
             try {
               post.likes = await request(likeUrl, data);
               refresh(area, post);
+              if (post.likes.liked) area.querySelector('.likeNames')?.classList.add('liked');
             } catch (error) {
               status.textContent = error.message;
             } finally {

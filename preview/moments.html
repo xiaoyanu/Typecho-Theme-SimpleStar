@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>阿屿的小栈 · 文章</title>
 <link rel="stylesheet" href="../SimpleStar/style.css">
+<link rel="stylesheet" href="../SimpleStar/emoji.css">
 </head>
 <body>
 <main id="sandbox">
@@ -18,6 +19,8 @@
 </main>
 <script src="../SimpleStar/icons.js"></script>
 <script src="../SimpleStar/settings.js"></script>
+<script src="../SimpleStar/emoji.js"></script>
+<script src="../SimpleStar/motion.js"></script>
 <script src="../SimpleStar/interactions.js"></script>
 <script src="../SimpleStar/gallery.js"></script>
 <script>
@@ -257,8 +260,10 @@ function toggleFull(button){
  const i=Number(button.dataset.expand),open=!expanded.has(i);
  const body=document.getElementById(`body-${i}`);
  if(open)expanded.add(i);else expanded.delete(i);
- body.classList.toggle('post-summary',!open);
- body.innerHTML=content(i,open);
+ simpleStarMotion.swap(body,body,()=>{
+  body.classList.toggle('post-summary',!open);
+  body.innerHTML=content(i,open);
+ },open);
  button.setAttribute('aria-expanded',String(open));
  button.innerHTML=expandLabel(i,open);
  if(!open&&button.getBoundingClientRect().bottom<Math.max(0,page.getBoundingClientRect().top))body.closest('article').scrollIntoView({block:'start'});
@@ -276,9 +281,8 @@ function toggleRow(button){
  const i=Number(button.dataset.row);
  const el=document.getElementById(`row-${i}`),btn=el.previousElementSibling;
  if(el.hidden){unfolded.add(i);el.innerHTML=rowBody(i);mountInteractions(el)}
- else{unfolded.delete(i);el.replaceChildren();btn.focus({preventScroll:true})}
- el.hidden=!el.hidden;
- btn.setAttribute('aria-expanded',String(!el.hidden));
+ else{unfolded.delete(i);btn.focus({preventScroll:true})}
+ simpleStarMotion.disclose(btn,el,el.hidden);
  if(el.hidden&&btn.getBoundingClientRect().bottom<Math.max(0,page.getBoundingClientRect().top))btn.scrollIntoView({block:'start'});
 }
 const defaultCover='../SimpleStar/media/cover.svg';
@@ -341,6 +345,7 @@ function locatePost(i){
  draw();
  const post=page.querySelector(`[data-post="${i}"]`);
  post.querySelector('[data-wrap][aria-expanded="false"]')?.click();
+ simpleStarMotion.stop(post.querySelector('[id^="body-"]'));
  const query=searchInput.value.trim().toLowerCase();
  const target=query&&[...post.querySelectorAll('.copy,.result strong,.textrow>span,.details [data-category] span')]
   .find(el=>el.textContent.toLowerCase().includes(query));
@@ -429,16 +434,14 @@ document.addEventListener('click',e=>{
  const d=el.dataset;
  if(el.classList.contains('menu-toggle')){
   state.mobileMenu=!state.mobileMenu;
-  el.setAttribute('aria-expanded',String(state.mobileMenu));
+  simpleStarMotion.disclose(el,document.getElementById('sidebar-items'),state.mobileMenu);
   return;
  }
  if(el.classList.contains('toggle-topics')){
   const id=el.getAttribute('aria-controls'),children=document.getElementById(id);
   const open=children.hidden;
   if(open)openGroups.add(id);else openGroups.delete(id);
-  el.setAttribute('aria-expanded',String(open));
-  children.hidden=!open;
-  if(open)aside.scrollTop+=Math.max(0,children.getBoundingClientRect().bottom-aside.getBoundingClientRect().bottom);
+  simpleStarMotion.disclose(el,children,open);
   return;
  }
  if('appearance'in d){
@@ -456,7 +459,12 @@ document.addEventListener('click',e=>{
  if('image'in d||'video'in d){openGallery(el);return}
  if('expand'in d){toggleFull(el);return}
  if('row'in d){toggleRow(el);return}
- if('more'in d){state.limit+=settings.pageSize;draw();return}
+ if('more'in d){
+  const start=state.limit;
+  state.limit+=settings.pageSize;draw();
+  [...page.querySelectorAll('[data-post]')].slice(start).forEach(post=>post.classList.add('arriving'));
+  return;
+ }
  if('device'in d){state.phone=d.device==='phone';controls();return}
  if('mode'in d){state.mode=d.mode;if(state.page!=='home')resetHome();else state.limit=settings.pageSize}
  else if('nav'in d){resetHome();state.page=d.nav}

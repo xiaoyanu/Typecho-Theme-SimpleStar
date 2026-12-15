@@ -177,3 +177,27 @@ function themeConfig(Form $form)
         simpleStarBackupPanel($form);
     }
 }
+
+// Typecho 在编辑已有内容时会读取两次字段。只给当前撰写请求注册一次原生编辑器钩子。
+function themeFields($layout)
+{
+    static $registered = false;
+    if ($registered || !defined('__TYPECHO_ADMIN__')) return;
+    $registered = true;
+    \Typecho\Plugin::factory('admin/write-js.php')->write = static function () {
+        $options = \Widget\Options::alloc();
+        $url = htmlspecialchars(rtrim($options->themeUrl, '/'), ENT_QUOTES, 'UTF-8');
+        $stamp = simpleStarAssetTime();
+        echo <<<HTML
+<link rel="stylesheet" href="{$url}/emoji.css?t={$stamp}">
+<script src="{$url}/emoji.js?t={$stamp}"></script>
+<script src="{$url}/writer.js?t={$stamp}"></script>
+HTML;
+        if (!$options->markdown) {
+            echo '<script>if (typeof simpleStarWriter === "function") simpleStarWriter();</script>';
+        }
+    };
+    \Typecho\Plugin::factory('admin/editor-js.php')->markdownEditor = static function () {
+        echo 'if (typeof simpleStarWriter === "function") simpleStarWriter(editor);';
+    };
+}
