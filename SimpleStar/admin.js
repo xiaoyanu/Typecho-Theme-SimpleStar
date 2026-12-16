@@ -509,6 +509,16 @@ function friendsChanged(){
  showStatus('友链已修改，请点击「保存设置」生效');
 }
 $('addFriend').onclick=()=>openFriendEditor();
+function renderFriendAvatar(box,{name,avatar}){
+ box.textContent=Array.from(name)[0]||'·';
+ if(!ThemePreview.validUrl(avatar))return;
+ const img=new Image();
+ img.alt='';
+ img.referrerPolicy='no-referrer';
+ img.onerror=()=>img.remove();
+ img.src=avatar;
+ box.append(img);
+}
 function renderFriends(){
  const rows=friendList.children;
  $('noFriends').hidden=rows.length>0;
@@ -519,7 +529,7 @@ function renderFriends(){
  for(const row of rows){
   const {name,url,description}=row._friend;
   const initial=row.querySelector('.initial');
-  initial.textContent=Array.from(name)[0]||'·';
+  renderFriendAvatar(initial,row._friend);
   row.querySelector('b').textContent=name;
   row.querySelector('small').textContent=url.replace(/^https?:\/\//i,'');
   row.querySelector('[data-up]').disabled=!row.previousElementSibling;
@@ -529,7 +539,9 @@ function renderFriends(){
   item.className='friendSample';
   const summary=row.querySelector('.friendInfo').cloneNode(true);
   if(description)summary.querySelector('small').textContent=description;
-  item.append(initial.cloneNode(true),summary);
+  const previewAvatar=initial.cloneNode(false);
+  renderFriendAvatar(previewAvatar,row._friend);
+  item.append(previewAvatar,summary);
   $('sample').append(item);
  }
 }

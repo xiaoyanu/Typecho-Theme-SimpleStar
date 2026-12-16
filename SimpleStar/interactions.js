@@ -224,7 +224,7 @@ function simpleStarInteractions(options, signal) {
     const smile = form.querySelector('[data-emoji]');
     const target = form.querySelector('.reply-target');
     const notify = form.elements.simplestar_notify;
-    if (notify) notify.checked = !!post.draftNotify;
+    if (notify) notify.checked = post.draftNotify ?? true;
     const status = area.querySelector('[role=status]');
     function showInfo(show) {
       if (show === info.hidden) simpleStarMotion.disclose(details, info, show);
@@ -316,7 +316,7 @@ function simpleStarInteractions(options, signal) {
     };
     function close(restoreFocus = true) {
       post.draftParent = post.draft?.trim() ? parent : null;
-      if (!post.draft?.trim()) post.draftNotify = false;
+      if (!post.draft?.trim()) delete post.draftNotify;
       form.remove();
       editor = null;
       if (restoreFocus) area.querySelector('.ellipsis')?.focus({preventScroll:true});
@@ -356,7 +356,7 @@ function simpleStarInteractions(options, signal) {
         const result = await request(post.commentUrl, data);
         if (!visitor.loggedIn) for (const key of fields) visitor[key] = profile[key] = data.get(key);
         post.draft = '';
-        post.draftNotify = false;
+        delete post.draftNotify;
         post.draftParent = null;
         if (form.isConnected) close();
         if (result.comment) threads.get(area).add(result.comment);

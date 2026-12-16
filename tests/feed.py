@@ -825,6 +825,44 @@ class Feed(SiteTest):
         expect(rows.last.locator("p")).to_have_text("回复 阿屿：给新同事留点空间。")
         self.assertEqual(self.page.url, HOME)
 
+    def test_friend_avatars_in_settings_and_preview(self):
+        self.login("options-theme.php")
+        self.find('#editor [aria-controls="friends"]').click()
+        row = self.find("#friendList .friend").first
+        display = row.locator(".initial")
+        expect(display).to_have_text("小")
+        expect(display.locator("img")).to_have_count(0)
+        self.page.context.route("**/missing-friend-avatar.webp", lambda route: route.abort())
+
+        def set_avatar(url):
+            row.locator("[data-edit]").click()
+            self.find('#friendForm [name="avatar"]').fill(url)
+            self.find("#saveFriend").click()
+
+        def open_preview():
+            self.find("#togglePreview").click()
+            expect(self.find("#livePreview")).to_be_visible()
+            return self.find(".friendSample .initial").first
+
+        url = "/usr/uploads/test/cat.webp"
+        set_avatar(url)
+        preview = open_preview()
+        for avatar in (display, preview):
+            img = avatar.locator("img")
+            expect(img).to_have_attribute("src", url)
+            expect(img).to_be_visible()
+            expect(img).to_have_js_property("complete", True)
+            self.assertGreater(img.evaluate("el => el.naturalWidth"), 0)
+        self.find("#closePreview").click()
+
+        for url in ("/missing-friend-avatar.webp", ""):
+            set_avatar(url)
+            preview = open_preview()
+            for avatar in (display, preview):
+                expect(avatar.locator("img")).to_have_count(0)
+                expect(avatar).to_have_text("小")
+            self.find("#closePreview").click()
+
     def test_avatar_mirror_and_footer_settings(self):
         self.login("options-theme.php")
         admin = HOME + "admin/options-theme.php"
