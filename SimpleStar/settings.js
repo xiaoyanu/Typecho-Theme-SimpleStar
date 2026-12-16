@@ -61,7 +61,12 @@ const ThemePreview=(()=>{
    if(typeof item?.label!=='string'||!item.label.trim())throw new Error(path+'缺少名称 label。');
    if('icon' in item&&(typeof item.icon!=='string'||!Object.hasOwn(simpleStarIcons,item.icon)))
     throw new Error(path+'「'+item.label+'」的 icon 无效，请填写 Lucide 图标名或移除 icon。');
-   const keys=Object.keys(item).filter(key=>key!=='label'&&key!=='icon');
+   if('target' in item){
+    if('children' in item)throw new Error(path+'是分组，请在子菜单的链接上填写 target。');
+    if(typeof item.target!=='string'||!/^(?:_(?:blank|self|parent|top)|[\p{L}\p{N}][\p{L}\p{N}_.:-]*)$/iu.test(item.target))
+     throw new Error(path+'的 target 请填 _blank、_self、_parent、_top 或窗口名。');
+   }
+   const keys=Object.keys(item).filter(key=>key!=='label'&&key!=='icon'&&key!=='target');
    if(keys.length!==1||!['cid','url','children','categories'].includes(keys[0]))
     throw new Error(path+'请从 cid、url、children、categories 中选择一个。');
    if('cid' in item&&(!Number.isSafeInteger(item.cid)||item.cid<1))throw new Error(path+'的 cid 应为正整数。');

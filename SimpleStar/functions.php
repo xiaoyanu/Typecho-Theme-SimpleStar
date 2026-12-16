@@ -138,7 +138,11 @@ function simpleStarValidItems($items): bool
         if (property_exists($item, 'icon') && (!is_string($item->icon) || !isset(simpleStarIcons()[$item->icon]))) {
             return false;
         }
-        $keys = array_diff(array_keys((array) $item), ['label', 'icon']);
+        if (property_exists($item, 'target') && (property_exists($item, 'children') || !is_string($item->target)
+            || !preg_match('/^(?:_(?:blank|self|parent|top)|[\p{L}\p{N}][\p{L}\p{N}_.:-]*)$/iuD', $item->target))) {
+            return false;
+        }
+        $keys = array_diff(array_keys((array) $item), ['label', 'icon', 'target']);
         if (count($keys) !== 1) {
             return false;
         }

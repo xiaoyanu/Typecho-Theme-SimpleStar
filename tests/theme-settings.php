@@ -71,7 +71,7 @@ $settings = array_replace($defaults, [
     'lines' => '3',
     'commentOrder' => 'desc',
     'commentLimit' => '12',
-    'sidebar' => '[{"label":"常读","icon":"book-open","children":[{"label":"笔记","url":"/notes/","icon":"pencil"}]}]',
+    'sidebar' => '[{"label":"常读","icon":"book-open","children":[{"label":"笔记","url":"/notes/","icon":"pencil","target":"_blank"}]}]',
     'friends' => '[{"name":"小满","url":"https://example.org/","avatar":"/images/avatar.png","description":"随笔","email":"xiaoman@example.org"},{"name":"阿栀","url":"http://example.com"}]',
 ]);
 switch ($argv[1]) {
@@ -100,8 +100,16 @@ switch ($argv[1]) {
             check(!simpleStarValidFriends($invalid), 'Invalid friend accepted: ' . $invalid);
         }
         check(simpleStarValidSidebar('[]') && simpleStarValidSidebar('[{"label":"关于","cid":2}]'), 'Optional icons');
+        check(simpleStarValidSidebar($settings['sidebar']), 'Nested link with target');
+        foreach (['_blank', '_self', '_parent', '_top', 'docs-panel'] as $target) {
+            check(simpleStarValidSidebar(json_encode([['label' => '关于', 'cid' => 2, 'target' => $target]])), 'Page target ' . $target);
+        }
+        foreach ([null, 1, [], '', '_typo', 'two words', '" onclick="bad'] as $target) {
+            check(!simpleStarValidSidebar(json_encode([['label' => '链接', 'url' => '/', 'target' => $target]])), 'Invalid target accepted');
+        }
         foreach (['{}', '[{"label":"空","children":[]}]', '[{"label":"页面","url":"//example.com"}]',
             '[{"label":"页面","cid":0}]', '[{"label":"页面","cid":1,"url":"/"}]',
+            '[{"label":"分组","target":"_blank","children":[{"label":"笔记","url":"/"}]}]',
             str_replace('pencil', 'no-such-icon', $settings['sidebar'])] as $invalid) {
             check(!simpleStarValidSidebar($invalid), 'Invalid sidebar accepted');
         }

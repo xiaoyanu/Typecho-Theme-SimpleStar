@@ -42,10 +42,11 @@ function simpleStarAddSettings(Form $form): void
         '首页、归档、搜索固定显示。每项填写 label 和 cid（独立页面）、url、children（子菜单）或 categories（自动分类）之一。'
         . '<br>可选的 icon 填 <a href="https://lucide.dev/icons/" target="_blank" rel="noopener noreferrer">Lucide 图标库</a>'
         . '中的名称，如 <code>user-round</code>、<code>tags</code>、<code>book-open</code>。'
-        . '<br><code>{"label":"阅读","icon":"book-open","url":"/books/"}</code>');
+        . '<br>跳转方式 target 选填。url、cid、categories 支持 _blank（新标签页）、_self（当前页）、_parent、_top 或窗口名。'
+        . '<br><code>{"label":"阅读","icon":"book-open","url":"/books/","target":"_blank"}</code>');
     $sidebar->input->setAttribute('rows', 9)->setAttribute('spellcheck', 'false');
     $form->addInput($sidebar->addRule('required', '仅保留固定菜单请填 []。')
-        ->addRule('simpleStarValidSidebar', '请检查侧栏 JSON、菜单类型和 Lucide 图标名。'));
+        ->addRule('simpleStarValidSidebar', '请检查侧栏 JSON、菜单类型、跳转方式 target 和 Lucide 图标名。'));
 
     $friends = new Textarea('friends', null, $defaults['friends'], '友人帐',
         '<code>[{"name":"小满","url":"https://example.org/"}]</code>，头像 avatar、简介 description 和评论匹配邮箱 email 选填。');

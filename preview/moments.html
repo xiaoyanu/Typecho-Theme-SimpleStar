@@ -129,21 +129,27 @@ frame.addEventListener('error',event=>{
 },true);
 const menuLinks=new Map();
 let aboutLink;
+function sidebarLink(item,label,key,value){
+ const data=`data-${key}="${value}"`;
+ if(!item.url&&!item.target)return `<button ${data}>${label}</button>`;
+ const href=item.url||`?${key}=${encodeURIComponent(value)}`;
+ const target=item.target?` target="${esc(item.target)}"`:'';
+ const rel=item.target?.toLowerCase()==='_blank'?' rel="noopener noreferrer"':'';
+ return `<a ${data} href="${esc(href)}"${target}${rel}>${label}</a>`;
+}
 function sidebarItems(items,path='item'){
  return items.map((item,index)=>{
   const id=`${path}-${index}`,label=ThemePreview.menuIcon(item)+esc(item.label);
   if(item.children||item.categories){
    const children=item.categories
-    ?Object.keys(topics).map(cat=>`<button data-category="${cat}">${dot(cat)}${cat}</button>`).join('')
+    ?Object.keys(topics).map(cat=>sidebarLink(item,dot(cat)+cat,'category',cat)).join('')
     :sidebarItems(item.children,id);
    return `<button class="toggle-topics" aria-expanded="false" aria-controls="${id}">${label}${icon('right',16)}</button>
     <div class="children" id="${id}" hidden>${children}</div>`;
   }
   menuLinks.set(id,item);
   if(!aboutLink&&item.label.trim()==='关于')aboutLink=id;
-  return item.url
-   ?`<a href="${esc(item.url)}">${label}</a>`
-   :`<button data-link="${id}">${label}</button>`;
+  return sidebarLink(item,label,'link',id);
  }).join('');
 }
 function controls(){
@@ -501,6 +507,11 @@ window.addEventListener('storage',event=>{
 });
 simpleStarMotion.bindSidebar(aside);
 renderSidebar();
+// 静态预览没有 Typecho 路由，通过查询参数在目标窗口显示示例页面或分类。
+const params=new URLSearchParams(location.search);
+const linkedPage=menuLinks.get(params.get('link'));
+if(linkedPage?.cid)Object.assign(state,{page:'custom',custom:linkedPage});
+else if(Object.hasOwn(topics,params.get('category')))state.category=params.get('category');
 draw();
 
 </script>

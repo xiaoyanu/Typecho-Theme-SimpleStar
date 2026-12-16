@@ -212,6 +212,12 @@ class Touch(SiteTest):
 
 
 class Feed(SiteTest):
+    def test_desktop_first_screen_fits_media_and_comments(self):
+        self.page.set_viewport_size({"width": 1366, "height": 768})
+        expect(self.find("#post-3 .comment-row").last).to_be_in_viewport(ratio=0.99)
+        self.page.set_viewport_size({"width": 1440, "height": 900})
+        expect(self.find("#post-4 .copy")).to_be_in_viewport(ratio=0.5)
+
     def test_first_like_and_last_unlike_change_height_gradually(self):
         self.page.emulate_media(reduced_motion="no-preference")
         for selector in ("#post-4", "#post-3"):
@@ -633,6 +639,46 @@ class Feed(SiteTest):
         self.page.keyboard.press("PageDown")
         self.page.wait_for_function("document.querySelector('#page').scrollTop > 0", timeout=2000)
         self.assertEqual(self.page.evaluate("scrollY"), 0)
+
+    def test_sidebar_link_targets_saved_and_opened(self):
+        self.login("options-theme.php")
+        editor = self.find("#editor")
+        field = editor.locator("#sidebar")
+        original = field.input_value()
+
+        def save(value):
+            field.fill(value)
+            expect(editor.locator("#sidebarError")).to_be_empty()
+            with self.page.expect_navigation():
+                editor.locator('[type="submit"]').click()
+            expect(field).to_have_value(value)
+
+        field.fill('[{"label":"网址","url":"/","target":"_typo"}]')
+        expect(editor.locator("#sidebarError")).to_contain_text("target")
+        try:
+            save('[{"label":"关于","cid":2,"target":"_self"},'
+                 '{"label":"文章分类","categories":true,"target":"docs-panel"},'
+                 '{"label":"收藏","children":[{"label":"文章","url":"/index.php/archives/3/","target":"_blank"}]}]')
+            self.page.goto(HOME, wait_until="domcontentloaded")
+            panel = self.find("#sidebar-items")
+            expect(panel.get_by_role("link", name="关于")).to_have_attribute("target", "_self")
+            panel.get_by_text("文章分类").click()
+            expect(panel.get_by_role("link", name="开发札记")).to_have_attribute("target", "docs-panel")
+            panel.get_by_text("收藏").click()
+            link = panel.get_by_role("link", name="文章", exact=True)
+            expect(link).to_have_attribute("target", "_blank")
+            expect(link).to_have_attribute("rel", re.compile("noopener"))
+            with self.page.expect_popup() as other:
+                link.click()
+            expect(other.value.locator(".detail#post-3")).to_be_visible()
+            self.assertTrue(other.value.evaluate("window.opener === null"))
+            other.value.close()
+            self.assertEqual(self.page.url, HOME)
+            panel.get_by_text("关于").click()
+            expect(self.find(".detail#post-2")).to_be_visible()
+        finally:
+            self.page.goto(HOME + "admin/options-theme.php")
+            save(original)
 
     def test_sidebar_survives_category_navigation_and_history(self):
         self.page.set_viewport_size({"width": 820, "height": 390})

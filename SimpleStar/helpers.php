@@ -71,6 +71,11 @@ function simpleStarMenu(array $items, $archive, ?string &$about, string $path = 
     foreach ($items as $index => $item) {
         $id = $path . '-' . $index;
         $label = '<span>' . simpleStarEscape($item['label']) . '</span>';
+        $target = '';
+        if (isset($item['target'])) {
+            $target = ' target="' . simpleStarEscape($item['target']) . '"';
+            if (strcasecmp($item['target'], '_blank') === 0) $target .= ' rel="noopener noreferrer"';
+        }
         if (isset($item['children']) || isset($item['categories'])) {
             $open = false;
             if (isset($item['categories'])) {
@@ -80,7 +85,7 @@ function simpleStarMenu(array $items, $archive, ?string &$about, string $path = 
                 foreach ($categories as $category) {
                     $current = $archive->is('category', $category['slug']) ? ' aria-current="page"' : '';
                     if ($current) $open = true;
-                    $children .= '<a href="' . simpleStarEscape($category['permalink']) . '"' . $current
+                    $children .= '<a href="' . simpleStarEscape($category['permalink']) . '"' . $target . $current
                         . '>' . simpleStarCategoryDot($category) . simpleStarEscape(html_entity_decode($category['name'])) . '</a>';
                 }
             } else {
@@ -110,7 +115,7 @@ function simpleStarMenu(array $items, $archive, ?string &$about, string $path = 
         }
         if ($about === null && trim($item['label']) === '关于') $about = $href;
         $icon = $item['icon'] ?? (isset($item['cid']) ? 'file-text' : 'link');
-        $html .= '<a href="' . simpleStarEscape($href) . '"' . $current . '>' . simpleStarIcon($icon) . $label . '</a>';
+        $html .= '<a href="' . simpleStarEscape($href) . '"' . $target . $current . '>' . simpleStarIcon($icon) . $label . '</a>';
     }
     return $html;
 }

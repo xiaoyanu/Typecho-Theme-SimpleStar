@@ -97,11 +97,13 @@ template.innerHTML=`
 <section>
  <div class="line"><h2><label for="sidebar">侧栏菜单 JSON</label></h2><button id="addGroup" type="button">＋ 添加分组示例</button></div>
  <p>首页、归档、搜索固定显示。</p>
- <textarea name="sidebar" id="sidebar" rows="12" spellcheck="false" aria-describedby="sidebarError iconHelp" autocapitalize="off"></textarea>
+ <textarea name="sidebar" id="sidebar" rows="12" spellcheck="false" aria-describedby="sidebarError targetHelp iconHelp" autocapitalize="off"></textarea>
  <p id="sidebarError" role="alert"></p>
+ <p id="targetHelp">跳转方式 <code>target</code> 选填。<code>"target":"_blank"</code> 在新标签页打开，<code>_self</code> 在当前页打开。</p>
  <p id="iconHelp"><code>icon</code> 选填。到 <a href="https://lucide.dev/icons/" target="_blank" rel="noopener noreferrer">Lucide 图标库 ↗</a> 查名称，如 <code>book-open</code>、<code>camera</code>。省略时按菜单类型匹配。</p>
  <details><summary>如何配置侧栏菜单？</summary>
   <p>每项用 label 设置名称，再选一种类型。cid 填 Typecho 独立页面的数字 ID，url 填网址或以 / 开头的站内路径。children 填子菜单数组，可再嵌套分组。categories 设为 true 时自动列出文章分类。</p>
+  <p>url、cid 和 categories 可设置 target，也支持 _parent、_top 或自定义窗口名。分组内请给子项单独设置。省略时沿用默认跳转方式。</p>
   <p>分组和子项都可设置图标。填写 [] 可清空自定义菜单。</p>
  </details>
 </section>
@@ -610,7 +612,7 @@ form.addEventListener('input',e=>{
 system.addEventListener('change',render);
 $('addGroup').onclick=()=>{
  if(!fields.sidebar.reportValidity())return;
- const group={label:'更多',icon:'folder',children:[{label:'阅读',icon:'book-open',cid:3},{label:'项目',icon:'folder-git-2',url:'/projects/'}]};
+ const group={label:'更多',icon:'folder',children:[{label:'阅读',icon:'book-open',cid:3},{label:'项目',icon:'folder-git-2',url:'/projects/',target:'_blank'}]};
  fields.sidebar.value=JSON.stringify([...menu,group],null,2);
  fields.sidebar.dispatchEvent(new Event('input',{bubbles:true}));
  fields.sidebar.scrollTop=fields.sidebar.scrollHeight;
