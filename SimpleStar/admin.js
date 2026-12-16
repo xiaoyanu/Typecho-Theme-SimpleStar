@@ -39,6 +39,7 @@ template.innerHTML=`
 <div class="tabs" role="group" aria-label="设置分区">
  <button type="button" aria-controls="site" aria-pressed="true">站点与侧栏</button>
  <button type="button" aria-controls="display" aria-pressed="false">外观与文章</button>
+ <button type="button" aria-controls="comments" aria-pressed="false">评论设置</button>
  <button type="button" aria-controls="friends" aria-pressed="false">友人帐</button>
  <button type="button" aria-controls="assets" aria-pressed="false">加速服务</button>
  <button type="button" aria-controls="backup" aria-pressed="false">主题备份</button>
@@ -138,6 +139,23 @@ template.innerHTML=`
  </div>
 </section>
 </div>
+<div id="comments" hidden>
+ <fieldset>
+  <legend>评论排列方式</legend>
+  <div class="options">
+   <label><input type="radio" name="commentOrder" value="asc" required>最早在前</label>
+   <label><input type="radio" name="commentOrder" value="desc">最新在前</label>
+  </div>
+  <p>按发表时间排列，回复也按时间排序。</p>
+ </fieldset>
+ <section>
+  <h2>评论折叠</h2>
+  <div class="numbers">
+   <label>每篇默认显示<span><input type="number" name="commentLimit" min="1" max="100" required aria-describedby="commentHelp">条</span></label>
+  </div>
+  <p id="commentHelp">每篇先显示 1 至 100 条。点击「查看更多评论」会再加载相同数量，点击「收起评论」恢复默认条数。</p>
+ </section>
+</div>
 <div id="friends" hidden>
  <section class="introEditor">
   <h2><label for="friendsIntro">友链申请说明</label></h2>
@@ -225,7 +243,7 @@ function fromTypecho(){
  try{values.sidebar=JSON.parse(values.sidebar)}catch{values.sidebar=[]}
  values.friends=ThemePreview.validateFriends(JSON.parse(values.friends||'[]'));
  values.showCover=values.showCover==='1';
- for(const k of ['pageSize',...summaryKeys])values[k]=Number(values[k]);
+ for(const k of ['pageSize','commentLimit',...summaryKeys])values[k]=Number(values[k]);
  return values;
 }
 const $=id=>container.querySelector('#'+id);
@@ -541,6 +559,21 @@ function render(){
  $('sampleIntro').innerHTML=friendsOpen&&intro?ThemePreview.markdown(intro):'';
  $('sample').replaceChildren();
  if(friendsOpen)return renderFriends();
+ if(!$('comments').hidden){
+  form.querySelector('.sky').style.display='none';
+  $('miniTitle').textContent='评论';
+  const limit=fields.commentLimit.valueAsNumber;
+  const example=['小满 · 09:15','林一 · 09:42','木子 · 10:30','阿哲 · 11:20','小雨 · 12:06','晴天 · 13:10'];
+  if(fields.commentOrder.value==='desc')example.reverse();
+  for(const item of example.slice(0,limit)){
+   const row=document.createElement('div');
+   row.className='samplePost';
+   row.textContent=item;
+   $('sample').append(row);
+  }
+  $('pageCount').textContent=limit<example.length?'查看更多评论':'';
+  return;
+ }
  $('miniTitle').textContent=stream?'最近动态':'最近更新';
  const count=fields.pageSize.valueAsNumber;
  const pageSize=Number.isSafeInteger(count)&&count>0?count:saved.pageSize;
@@ -558,7 +591,7 @@ function render(){
  }
 }
 function restore(){
- for(const name of ['mode','assetSource',...cdnKeys,'layout','author','bio','blogAvatar','gravatarMirror','footerLeft','footerRight','friendsIntro',...summaryKeys,'pageSize','cover'])fields[name].value=saved[name]??'';
+ for(const name of ['mode','assetSource',...cdnKeys,'layout','author','bio','blogAvatar','gravatarMirror','footerLeft','footerRight','friendsIntro',...summaryKeys,'pageSize','cover','commentOrder','commentLimit'])fields[name].value=saved[name]??'';
  fields.showCover.checked=saved.showCover;
  fields.sidebar.value=live?nativeForm.elements.sidebar.value:JSON.stringify(saved.sidebar,null,2);
  friendList.replaceChildren();
@@ -598,6 +631,7 @@ form.onsubmit=e=>{
   blogAvatar:fields.blogAvatar.value.trim(),gravatarMirror:fields.gravatarMirror.value.trim(),
   footerLeft:fields.footerLeft.value.trim(),footerRight:fields.footerRight.value.trim(),
   mode:fields.mode.value,assetSource:fields.assetSource.value,layout:fields.layout.value,showCover:fields.showCover.checked,
+  commentOrder:fields.commentOrder.value,commentLimit:fields.commentLimit.valueAsNumber,
   cover:fields.cover.value.trim(),pageSize:fields.pageSize.valueAsNumber
  };
  for(const key of cdnKeys){
@@ -661,7 +695,9 @@ function confirmOperation(action){
   }
   try{
    if(restoring){
-    const next={lines:ThemePreview.defaults.lines,...snapshot.settings};
+    const {lines,commentOrder,commentLimit}=ThemePreview.defaults;
+    const next={lines,commentOrder,commentLimit,...snapshot.settings};
+    if(!['asc','desc'].includes(next.commentOrder)||!Number.isInteger(next.commentLimit)||next.commentLimit<1||next.commentLimit>100)throw new Error();
     ThemePreview.validateSidebar(next.sidebar);
     ThemePreview.validateFriends(next.friends);
     if(!['local','cdn'].includes(next.assetSource)||typeof next.friendsIntro!=='string'||

@@ -69,12 +69,15 @@ $settings = array_replace($defaults, [
     'friendsIntro' => "## 申请友链\n\n请先阅读[友链要求](https://example.org/rules)。",
     'pageSize' => '17',
     'lines' => '3',
+    'commentOrder' => 'desc',
+    'commentLimit' => '12',
     'sidebar' => '[{"label":"常读","icon":"book-open","children":[{"label":"笔记","url":"/notes/","icon":"pencil"}]}]',
     'friends' => '[{"name":"小满","url":"https://example.org/","avatar":"/images/avatar.png","description":"随笔","email":"xiaoman@example.org"},{"name":"阿栀","url":"http://example.com"}]',
 ]);
 switch ($argv[1]) {
     case 'save':
         check(simpleStarReadOption($current) === $defaults, 'Activation defaults');
+        check(($defaults['commentOrder'] ?? '') === 'asc' && ($defaults['commentLimit'] ?? '') === '5', 'Default comment order and batch size');
         check($defaults['assetSource'] === 'local', 'Assets default to local');
         check(($defaults['footerLeft'] ?? null) === '© {year} {site}' && $defaults['footerRight'] === 'Powered by {typecho}', 'Default footer');
         check($defaults['friends'] === '[]' && simpleStarValidFriends('[]'), 'Friends default to empty');
@@ -106,6 +109,12 @@ switch ($argv[1]) {
         check(simpleStarReadOption($backup)['settings'] === $defaults, 'Initial backup');
         submitSettings($settings);
         check(simpleStarReadOption($current) === $settings, 'Native settings save');
+        foreach (['0', '-1', '1.5', '101', ''] as $invalid) {
+            submitSettings(['commentLimit' => $invalid] + $settings);
+            check(simpleStarReadOption($current) === $settings, 'Reject invalid comment limits');
+        }
+        submitSettings(['commentOrder' => 'random'] + $settings);
+        check(simpleStarReadOption($current) === $settings, 'Reject invalid comment order');
         foreach (['//other.org/avatar/', 'https://a.org/?id=', 'https://a.org/#frag', 'https://user@a.org/'] as $bad) {
             submitSettings(['gravatarMirror' => $bad] + $settings);
             check(simpleStarReadOption($current) === $settings, 'Reject invalid Gravatar endpoint');
@@ -142,6 +151,7 @@ switch ($argv[1]) {
     case 'verify':
         check(Options::alloc()->pageSize === '17', 'Native pagination option');
         check(Options::alloc()->lines === '3', 'Restored summary line limit');
+        check(Options::alloc()->commentLimit === '12' && Options::alloc()->commentOrder === 'desc', 'Restored comment preferences');
         check(Options::alloc()->assetSource === 'cdn', 'Restored CDN setting');
         check(Options::alloc()->cdnCore === $settings['cdnCore'] && Options::alloc()->cdnVideo === $settings['cdnVideo'], 'Restored custom CDN URLs');
         check(Options::alloc()->friendsIntro === $settings['friendsIntro'], 'Restored friends Markdown');
@@ -172,7 +182,7 @@ switch ($argv[1]) {
         submitSettings(['simplestar_action' => 'restore']);
         check(simpleStarReadOption($current) === $settings, 'Incomplete snapshot must not clear saved friends');
         $legacy = $settings;
-        unset($legacy['lines']);
+        unset($legacy['lines'], $legacy['commentOrder'], $legacy['commentLimit']);
         $db->query($db->update('table.options')->rows(['value' => json_encode(['settings' => $legacy, 'time' => time()])])
             ->where('name = ?', $backup));
         submitSettings(['simplestar_action' => 'restore']);

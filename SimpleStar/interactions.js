@@ -84,8 +84,21 @@ function simpleStarWrapSummary(body, text) {
   }).observe(body.parentElement);
 }
 
+async function simpleStarLoadComments(href, direction, coid, signal) {
+  const url = new URL(href, location.href);
+  url.searchParams.set('simplestar_comments', direction);
+  url.searchParams.set('coid', coid);
+  const response = await fetch(url, {mode:'same-origin', signal});
+  if (!response.ok) throw new Error();
+  const result = await response.json();
+  if (!result.cid) throw new Error();
+  return result;
+}
+
 // 主题和静态预览共用交互。访客资料只从当前页面和 Typecho 记忆的字段中读取。
-function simpleStarInteractions({posts, visitor, threaded, newestFirst, likeUrl, request}) {
+function simpleStarInteractions(options) {
+  let {posts, visitor, threaded, likeUrl, request} = options;
+  const threads = new WeakMap();
   request ||= submit;
   async function submit(url, values) {
     const response = await fetch(url, {method: 'POST', body: values, mode: 'same-origin'});
@@ -165,7 +178,7 @@ function simpleStarInteractions({posts, visitor, threaded, newestFirst, likeUrl,
   // 在评论和回复按钮打开新编辑器之前处理外部点击，保留当前点击目标的焦点。
   document.addEventListener('click', event => {
     if (!editor || editor.form.contains(event.target) || event.target.closest('a.comment-avatar')) return;
-    if (event.target.closest('.ellipsis,.action') && editor.form.parentElement?.contains(event.target)) return;
+    if (event.target.closest('.ellipsis,.action,.comment-tools,.comments-before') && editor.form.parentElement?.contains(event.target)) return;
     editor.close(false);
   }, true);
   document.addEventListener('click', event => {
@@ -335,15 +348,11 @@ function simpleStarInteractions({posts, visitor, threaded, newestFirst, likeUrl,
       status.textContent = '';
       try {
         const result = await request(post.commentUrl, data);
-        if (result.comment) {
-          if (newestFirst) post.comments.unshift(result.comment);
-          else post.comments.push(result.comment);
-        }
         if (!visitor.loggedIn) for (const key of fields) visitor[key] = profile[key] = data.get(key);
         post.draft = '';
         post.draftParent = null;
         if (form.isConnected) close();
-        refresh(area, post, result.comment);
+        if (result.comment) threads.get(area).add(result.comment);
         if (result.waiting) status.textContent = '评论已提交，等待审核';
       } catch (error) {
         status.textContent = error.message;
@@ -378,25 +387,41 @@ function simpleStarInteractions({posts, visitor, threaded, newestFirst, likeUrl,
     return avatar;
   }
 
-  function refresh(area, post, added) {
-    const {likes, comments, commentUrl} = post;
+  function renderLikes(area, likes, animate = false) {
     const box = area.querySelector('.reactions');
     const like = area.querySelector('[data-like]');
     if (like) like.innerHTML = icon('heart', 17, likes.liked) + (likes.liked ? '取消赞' : '赞');
-    box.replaceChildren();
-    box.hidden = !likes?.count && !comments.length;
+    const hearts = box.querySelector('.likeNames');
+    box.classList.toggle('has-likes', !!likes?.count);
+    hearts.inert = !likes?.count;
     if (likes?.count) {
-      const hearts = node('div', 'likeNames');
-      hearts.innerHTML = icon('heart', 16, likes.liked);
-      hearts.append(node('span', '', label(likes)));
-      box.append(hearts);
+      hearts.innerHTML = '<div>' + icon('heart', 16, likes.liked) + '</div>';
+      hearts.firstElementChild.append(node('span', '', label(likes)));
+      hearts.classList.toggle('liked', animate && likes.liked);
     }
-    if (!comments.length) return;
+  }
+
+  function setupThread(area, post, status) {
+    const {commentLimit, newestFirst} = options;
+    const box = area.querySelector('.reactions');
     const thread = node('div', 'thread');
-    for (const comment of comments) {
+    const list = node('div', 'comment-list');
+    list.id = 'comments-' + area.dataset.area;
+    const tools = node('div', 'comment-tools');
+    const previous = node('button', 'comments-before', '查看前面的评论');
+    const more = node('button', 'comments-more', '查看更多评论');
+    const fold = node('button', 'comments-fold', '收起评论');
+    for (const button of [previous, more, fold]) {
+      button.type = 'button';
+      button.setAttribute('aria-controls', list.id);
+    }
+    tools.append(more, fold);
+    thread.append(previous, list, tools);
+
+    function rowFor(comment) {
       const row = node('div', 'comment-row');
-      if (comment === added) row.classList.add('arriving');
-      const reply = !!(threaded && commentUrl && comment.coid);
+      row.id = 'comment-' + comment.coid;
+      const reply = !!(threaded && post.commentUrl && comment.coid);
       const name = node(reply ? 'button' : 'b', 'comment-name', comment.author);
       if (reply) {
         row.classList.add('can-reply');
@@ -428,12 +453,120 @@ function simpleStarInteractions({posts, visitor, threaded, newestFirst, likeUrl,
       line.append(body);
       content.append(meta, line);
       row.append(commentAvatar(comment), content);
-      thread.append(row);
+      return row;
     }
-    box.append(thread);
+
+    const initial = post.comments.slice(0, commentLimit);
+    let initiallyMore = !!post.hasMore || post.comments.length > initial.length;
+    let before = false, after = initiallyMore, pending;
+    function controls() {
+      if (list.childElementCount && !thread.parentNode) box.append(thread);
+      previous.hidden = !before;
+      more.hidden = !after;
+      fold.hidden = !before && list.childElementCount <= commentLimit;
+      tools.hidden = more.hidden && fold.hidden;
+    }
+    function reset() {
+      before = false;
+      after = initiallyMore;
+      list.replaceChildren(...initial.map(rowFor));
+      controls();
+    }
+    reset();
+    function add(comment) {
+      // 首批已满时保持折叠。读者已经展开的批次则保留全部可见行。
+      const full = !before && !pending && list.childElementCount === commentLimit;
+      if (newestFirst || !initiallyMore) {
+        if (newestFirst) initial.unshift(comment);
+        else initial.push(comment);
+        if (initial.length > commentLimit) {
+          initial.pop();
+          initiallyMore = true;
+        }
+      }
+      if (full) after = true;
+      // 尚有未读评论时保留当前阅读位置，不把刚发送的评论插在错误的时间段。
+      if (newestFirst ? before : after) {
+        const link = node('a', '', '查看评论');
+        link.href = '#comment-' + comment.coid;
+        status.replaceChildren('评论已发表。', link);
+        controls();
+        return;
+      }
+      const row = rowFor(comment);
+      row.classList.add('arriving');
+      if (newestFirst) list.prepend(row);
+      else list.append(row);
+      if (full) list.lastElementChild.remove();
+      controls();
+    }
+    async function load(direction, coid, signal) {
+      if (options.loadComments) return options.loadComments(post, direction, coid);
+      const href = area.querySelector('.details a').href;
+      const batch = await simpleStarLoadComments(href, direction, coid, signal);
+      if (batch.cid !== Number(area.dataset.area) || !Array.isArray(batch.comments)) throw new Error();
+      return batch;
+    }
+    async function extend(back) {
+      if (pending) return;
+      const button = back ? previous : more;
+      const edge = back ? list.firstElementChild : list.lastElementChild;
+      const request = pending = new AbortController();
+      button.setAttribute('aria-busy', 'true');
+      status.textContent = '';
+      try {
+        const batch = await load(back ? 'before' : 'after', edge.id.slice(8), request.signal);
+        if (request.signal.aborted) return;
+        const rows = batch.comments.map(rowFor);
+        if (back) {
+          const top = edge.getBoundingClientRect().top;
+          list.prepend(...rows);
+          before = batch.hasMore;
+          controls();
+          const page = area.closest('#page');
+          const scroller = getComputedStyle(page).overflowY === 'auto' ? page : window;
+          scroller.scrollBy(0, edge.getBoundingClientRect().top - top);
+        } else {
+          list.append(...rows);
+          after = batch.hasMore;
+          controls();
+        }
+        for (const row of rows) row.classList.add('arriving');
+        if (button.hidden && !fold.hidden) fold.focus({preventScroll:true});
+      } catch {
+        if (!request.signal.aborted) status.textContent = '评论加载失败，请重试。';
+      } finally {
+        button.removeAttribute('aria-busy');
+        if (pending === request) pending = null;
+      }
+    }
+    previous.onclick = () => extend(true);
+    more.onclick = () => extend(false);
+    fold.onclick = () => {
+      pending?.abort();
+      status.textContent = '';
+      reset();
+      const target = after ? more : list.lastElementChild;
+      if (!target) return;
+      if (!after) target.tabIndex = -1;
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:'nearest'});
+    };
+    async function reveal(coid, signal) {
+      if (list.querySelector('#comment-' + coid)) return;
+      pending?.abort();
+      if (initial.some(comment => comment.coid === coid)) return reset();
+      const batch = await load('target', coid, signal);
+      if (signal.aborted || batch.comments[0]?.coid !== coid) return;
+      before = true;
+      after = batch.hasMore;
+      list.replaceChildren(...batch.comments.map(rowFor));
+      controls();
+    }
+    threads.set(area, {add, reveal});
   }
 
-  return function mount(container, entries = posts) {
+  function mount(container, entries = posts) {
     container.querySelectorAll('[data-area]').forEach(area => {
       const cid = area.dataset.area;
       const post = entries[cid];
@@ -441,7 +574,9 @@ function simpleStarInteractions({posts, visitor, threaded, newestFirst, likeUrl,
       const line = area.querySelector('.line');
       const status = node('div', 'interaction-status');
       status.setAttribute('role', 'status');
-      area.append(node('div', 'reactions'), status);
+      const box = node('div', 'reactions');
+      box.append(node('div', 'likeNames'));
+      area.append(box, status);
       if (post.likes || post.commentUrl) {
         const actions = node('div', 'action');
         actions.hidden = true;
@@ -473,8 +608,7 @@ function simpleStarInteractions({posts, visitor, threaded, newestFirst, likeUrl,
             data.set('liked', post.likes.liked ? '0' : '1');
             try {
               post.likes = await request(likeUrl, data);
-              refresh(area, post);
-              if (post.likes.liked) area.querySelector('.likeNames')?.classList.add('liked');
+              renderLikes(area, post.likes, true);
             } catch (error) {
               status.textContent = error.message;
             } finally {
@@ -495,7 +629,9 @@ function simpleStarInteractions({posts, visitor, threaded, newestFirst, likeUrl,
           };
         }
       }
-      refresh(area, post);
+      setupThread(area, post, status);
+      renderLikes(area, post.likes);
     });
-  };
+  }
+  return {mount, reveal: (area, coid, signal) => threads.get(area)?.reveal(coid, signal)};
 }

@@ -67,3 +67,29 @@ $db->query($db->insert('table.comments')->rows([
 $db->query($db->insert('table.comments')->rows([
     'cid' => 3, 'author' => '林一', 'text' => '窗边的光线真好。', 'created' => $now - 610,
 ]));
+$db->query('BEGIN');
+// 两篇分别用于提交评论，避免改变相册的排序和分页样本。
+for ($i = 1; $i <= 5; $i++) {
+    foreach ([1, 2] as $cid) {
+        $db->query($db->insert('table.comments')->rows([
+            'cid' => $cid, 'author' => '读者', 'text' => '页面留言' . $i, 'created' => $now - 60 + $i,
+        ]));
+    }
+}
+// 乱序导入、同秒评论和跨批回复，不能只按 coid 排序或把整串评论写进首页。
+for ($i = 1; $i <= 1000; $i++) {
+    $db->query($db->insert('table.comments')->rows([
+        'coid' => 10000 + $i, 'cid' => 5, 'author' => '读者' . $i,
+        'text' => '相册留言' . $i, 'created' => $now - 3600 + ($i === 1000 ? -1 : intdiv($i - 1, 2)),
+        'parent' => $i === 5 ? 10001 : 0,
+    ]));
+}
+foreach ([7, 8, 9, 10] as $cid) {
+    $db->query($db->insert('table.comments')->rows([
+        'cid' => $cid, 'coid' => 12000 + $cid, 'author' => '访客', 'text' => '非公开留言', 'created' => $now - 30,
+    ]));
+}
+$db->query($db->insert('table.comments')->rows([
+    'cid' => 5, 'coid' => 12011, 'author' => '访客', 'text' => '待审核留言', 'status' => 'waiting', 'created' => $now - 10,
+]));
+$db->query('COMMIT');

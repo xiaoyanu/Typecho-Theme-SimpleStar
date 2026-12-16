@@ -34,7 +34,8 @@ if (!$rows->have()): ?>
             <?php
             $discussion['posts'][$cid] = [
                 'commentUrl' => $this->allow('comment') ? simpleStarCommentUrl($this) : null,
-                'comments' => $comments[$cid] ?? [],
+                'comments' => $comments[$cid]['comments'] ?? [],
+                'hasMore' => $comments[$cid]['hasMore'] ?? false,
                 'likes' => $likes[$cid] ?? null,
             ];
             $summary = $stream ? simpleStarSummary((string) $this->content, (int) $settings['characters'],

@@ -30,6 +30,8 @@ class SiteTest(unittest.TestCase):
         options = self.playwright.devices[self.device] if self.device else {"viewport": {"width": 1280, "height": 900}}
         self.page = self.browser.new_page(**options)
         self.page.set_default_timeout(8000)
+        # 页面导航包含 Typecho 的首次登录重定向和静态资源加载，使用 Playwright 默认的导航时限。
+        self.page.set_default_navigation_timeout(30000)
         self.errors = []
         self.page.on("pageerror", lambda error: self.errors.append(str(error)))
         self.page.context.route("https://gravatar.com/**", lambda route: route.fulfill(
@@ -48,9 +50,9 @@ class SiteTest(unittest.TestCase):
         self.page.goto(target)
         self.find("#name").fill("typecho")
         self.find("#password").fill("test.local")
-        self.find("form[name=login] button").click()
         welcome = HOME + "admin/welcome.php"
-        self.page.wait_for_url(lambda url: url in (target, welcome), wait_until="domcontentloaded")
+        with self.page.expect_navigation(url=lambda url: url in (target, welcome), wait_until="domcontentloaded"):
+            self.find("form[name=login] button").click()
         if self.page.url == welcome:
             self.page.goto(target, wait_until="domcontentloaded")
 
@@ -99,12 +101,15 @@ class Touch(SiteTest):
         self.login("options-theme.php")
         self.page.set_viewport_size({"width": 320, "height": 568})
         expect(self.find("#editor")).to_be_visible()
-        positions = self.find(".tabs button, #togglePreview").evaluate_all(
+        positions = self.find(".tabs button").evaluate_all(
             "buttons => buttons.map(button => button.getBoundingClientRect().top)")
         self.assertEqual(positions.count(positions[-1]), 3)
+        expect(self.find("#togglePreview")).to_be_in_viewport()
         self.check_inputs("#site .text input, #site textarea", 6)
         self.find('#editor [aria-controls="display"]').tap()
         self.check_inputs("#display .text input, #display .numbers input", 5)
+        self.find('#editor [aria-controls="comments"]').tap()
+        self.check_inputs('#comments [name="commentLimit"]', 1)
         self.find('#editor [aria-controls="assets"]').tap()
         self.check_inputs('#assets [name="gravatarMirror"]', 1)
         self.find('#editor [name="assetSource"][value="cdn"]').check()
@@ -173,6 +178,177 @@ class Touch(SiteTest):
 
 
 class Feed(SiteTest):
+    def test_first_like_and_last_unlike_change_height_gradually(self):
+        self.page.emulate_media(reduced_motion="no-preference")
+        for selector in ("#post-4", "#post-3"):
+            post = self.find(selector)
+            post.evaluate("""post => {
+                const box = post.querySelector('.reactions');
+                const heights = window.heights = [];
+                function record() {
+                    heights.push(box.getBoundingClientRect().height);
+                    if (window.heights === heights && heights.length < 500) requestAnimationFrame(record);
+                }
+                record();
+            }""")
+            for liked in (True, False):
+                post.locator(".ellipsis").click()
+                self.page.evaluate("window.heights.length = 0")
+                post.locator("[data-like]").click()
+                if liked:
+                    expect(post.locator(".likeNames")).to_be_visible()
+                else:
+                    expect(post.locator(".likeNames")).not_to_be_visible()
+                self.page.wait_for_function("""() => {
+                    const h = window.heights;
+                    return h.length > 3 && h.at(-1) === h.at(-3) && Math.abs(h[0] - h.at(-1)) > 10;
+                }""")
+                heights = self.page.evaluate("window.heights.slice()")
+                self.assertEqual(heights[0] < heights[-1], liked)
+                self.assertTrue(any(min(heights)+1 < h < max(heights)-1 for h in heights), heights)
+
+    def test_comments_are_bounded_on_server_and_fold_back(self):
+        post = self.find("#post-5")
+        rows = post.locator(".comment-row")
+        self.assertFalse("相册留言999" in self.initial, "Initial HTML contains off-screen comments")
+        expect(rows.locator(".says")).to_have_text(["相册留言1000", "相册留言1", "相册留言2", "相册留言3", "相册留言4"])
+        more = post.get_by_role("button", name="查看更多评论")
+        self.page.route("**/*simplestar_comments=after*", lambda route: route.abort(), times=1)
+        more.click()
+        expect(post.locator("[role=status]")).to_contain_text("重试")
+        expect(rows).to_have_count(5)
+        with self.page.expect_response("**/*simplestar_comments=after*") as response:
+            more.click()
+        self.assertEqual(len(response.value.json()["comments"]), 5)
+        expect(rows).to_have_count(10)
+        expect(rows.nth(5).locator("p")).to_have_text("回复 读者1：相册留言5")
+        post.get_by_role("button", name="收起评论").click()
+        expect(rows).to_have_count(5)
+        expect(more).to_be_in_viewport()
+
+    def test_comment_hash_highlights_and_jumps_across_batches(self):
+        self.page.add_init_script("""document.addEventListener('animationstart', e => {
+            if (e.target.id === 'comment-3' && e.animationName === 'comment-nudge') {
+                window.nudged = e.target.getAnimations().some(a =>
+                    a.effect.getKeyframes().some(f => f.transform || f.translate));
+            }
+        })""")
+        self.page.goto(HOME + "?initial=1#comment-3", wait_until="domcontentloaded")
+        target = self.find("#comment-3")
+        expect(target).to_be_in_viewport()
+        expect(target).to_be_focused()
+        self.page.wait_for_function("window.nudged")
+        self.assertTrue(target.evaluate("""async el => {
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            const css = getComputedStyle(el);
+            return !parseFloat(css.borderLeftWidth) && css.boxShadow === 'none' && css.backgroundColor !== 'rgba(0, 0, 0, 0)';
+        }"""))
+        self.assertGreater(target.bounding_box()["y"], 100)
+        expect(self.find("#comment-3.located")).to_have_count(0)
+        expect(target).to_have_css("outline-style", "none")
+        expect(target).to_have_css("background-color", "rgba(0, 0, 0, 0)")
+        self.page.evaluate("location.hash = 'comment-10997'")
+        target = self.find("#comment-10997")
+        expect(target).to_be_in_viewport()
+        expect(target).to_be_focused()
+        post = self.find("#post-5")
+        self.assertLessEqual(post.locator(".comment-row").count(), 5)
+        expect(post.locator(".says").last).to_have_text("相册留言999")
+        expect(post.get_by_role("button", name="查看更多评论")).to_have_count(0)
+        post.get_by_role("button", name="查看前面的评论").click()
+        expect(post.locator(".says").first).to_have_text("相册留言992")
+        post.get_by_role("button", name="收起评论").click()
+        expect(post.locator(".says").first).to_have_text("相册留言1000")
+        self.page.emulate_media(reduced_motion="reduce")
+        self.page.goto(HOME + "index.php/archives/5/#comment-10900", wait_until="domcontentloaded")
+        target = self.find("#comment-10900")
+        expect(target).to_be_in_viewport()
+        expect(target).to_be_focused()
+        expect(target).to_have_class(re.compile(r"\blocated\b"))
+        self.assertEqual(target.evaluate("el=>el.getAnimations().length"), 0)
+
+    def test_comment_links_in_archive_and_outside_current_feed(self):
+        self.page.goto(HOME + "?simplestar_archive=1#comment-10057", wait_until="domcontentloaded")
+        expect(self.find("#post-5 .row-body #comment-10057")).to_be_in_viewport()
+        self.page.goto(HOME + "#comment-1", wait_until="domcontentloaded")
+        expect(self.find(".detail #comment-1")).to_be_in_viewport()
+
+    def test_comment_queries_respect_public_visibility(self):
+        for coid in (12007, 12008, 12009, 12010, 12011):
+            result = self.page.request.get(HOME, params={"simplestar_comments":"target", "coid":coid}).json()
+            self.assertFalse(result.get("cid") or result.get("url") or result.get("comments"))
+        for cid, coid in ((7, 12007), (5, 12011), (3, 10001)):
+            response = self.page.request.get(HOME + f"index.php/archives/{cid}/",
+                params={"simplestar_comments":"after", "coid":coid})
+            self.assertFalse(response.json().get("comments"))
+
+    def test_new_comment_keeps_the_fold_limit_and_can_be_opened_from_status(self):
+        self.page.goto(HOME + "index.php/start-page.html", wait_until="domcontentloaded")
+        post = self.find("#post-2")
+        rows = post.locator(".comment-row")
+        expect(rows).to_have_count(5)
+        post.locator(".ellipsis").click()
+        post.get_by_text("评论", exact=True).click()
+        post.locator(".comment-text").fill("新评论在折叠之外。")
+        post.locator("[data-profile]").click()
+        post.locator("[name=author]").fill("回访者")
+        post.locator("[name=mail]").fill("return@example.org")
+        with self.page.expect_response("**/*simplestar_comment=1*") as sent:
+            post.locator(".respond [type=submit]").click()
+        result = sent.value.json()
+        self.assertTrue(result["ok"], result)
+        status_link = post.locator(".interaction-status a")
+        expect(status_link).to_have_text("查看评论")
+        expect(rows).to_have_count(5)
+        expect(post.get_by_role("button", name="查看更多评论")).to_be_visible()
+        target = "comment-" + str(result["comment"]["coid"])
+        expect(status_link).to_have_attribute("href", "#" + target)
+        status_link.click()
+        comment = self.find("#" + target)
+        expect(comment).to_be_in_viewport()
+        expect(comment.locator(".says")).to_have_text("新评论在折叠之外。")
+        self.assertLessEqual(rows.count(), 5)
+
+    def test_comment_settings_sort_and_limit(self):
+        self.login("options-theme.php")
+        form = self.find("#editor")
+        limit = form.locator('[name="commentLimit"]')
+        def save(order, value):
+            form.get_by_role("button", name="评论设置").click()
+            form.locator(f'[name="commentOrder"][value="{order}"]').check()
+            limit.fill(value)
+            with self.page.expect_navigation():
+                form.locator('[type="submit"]').click()
+            expect(limit).to_have_value(value)
+        expect(limit).to_have_value("5")
+        try:
+            save("desc", "2")
+            self.page.goto(HOME + "index.php/archives/5/", wait_until="domcontentloaded")
+            post = self.find("#post-5")
+            expect(post.locator(".says")).to_have_text(["相册留言999", "相册留言998"])
+            post.get_by_role("button", name="查看更多评论").click()
+            expect(post.locator(".says")).to_have_text(["相册留言999", "相册留言998", "相册留言997", "相册留言996"])
+            self.page.goto(HOME + "index.php/archives/3/", wait_until="domcontentloaded")
+            expect(self.find(".says").first).to_have_text("窗边的光线真好。")
+            expect(self.find(".comment-row p").last).to_contain_text("回复 小满")
+            self.page.goto(HOME + "index.php/archives/1/", wait_until="domcontentloaded")
+            self.find(".comments-more").click()
+            expect(self.find(".comment-row")).to_have_count(4)
+            self.find(".ellipsis").click()
+            self.find(".action").get_by_text("评论", exact=True).click()
+            self.find(".comment-text").fill("展开后发表的留言")
+            with self.page.expect_response("**/*simplestar_comment=1*") as sent:
+                self.find(".respond [type=submit]").click()
+            self.assertTrue(sent.value.json()["ok"])
+            expect(self.find(".says").first).to_have_text("展开后发表的留言")
+            expect(self.find(".comment-row")).to_have_count(5)
+            self.find(".comments-fold").click()
+            expect(self.find(".comment-row")).to_have_count(2)
+            expect(self.find(".says").first).to_have_text("展开后发表的留言")
+        finally:
+            self.page.goto(HOME + "admin/options-theme.php")
+            save("asc", "5")
+
     def test_native_writer_emoji_and_preview(self):
         self.login("write-post.php")
         toolbar = self.find("#wmd-button-row")

@@ -14,6 +14,7 @@ const ThemePreview=(()=>{
    {name:'晚安电台',url:'https://example.org/radio',avatar:'https://example.org/avatars/radio.svg',description:'分享最近循环的歌。'}
   ],
   friendsIntro:'## 友链申请\n\n欢迎交换友情链接，请先介绍一下你的网站。',
+  commentOrder:'asc',commentLimit:5,
   mode:'light',assetSource:'local',cdnCore:'',cdnLightbox:'',cdnVideo:'',cdnCss:'',layout:'stream',showCover:true,cover:'',pageSize:3,characters:100,lines:6,images:9
  };
  function validUrl(value){

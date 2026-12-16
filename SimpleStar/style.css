@@ -55,7 +55,7 @@ nav :is(button,a)[aria-current],nav :is(button,a):hover{background:var(--hover);
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;flex-shrink:0;background:var(--blue)}
 .dot.daily{background:var(--green)}.dot.notes{background:var(--amber)}
 section#page{--top:clamp(19px,3.1cqi,36px);padding:var(--top) var(--gap) 0;min-width:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
-.head,.line,.foot,.who,.details,.reactions,.respond,.action,.heading,.images,.byline,.result,.part,.likeNames{display:flex;align-items:center}
+.head,.line,.foot,.who,.details,.reactions,.respond,.action,.heading,.images,.byline,.result,.part,.likeNames>div{display:flex;align-items:center}
 .head,.line,.foot,.heading,.result,.part{justify-content:space-between}
 .head{min-height:54px;gap:6px;border-bottom:1px solid var(--line);padding-bottom:7px}
 .head h1{font-size:clamp(20px,2.9cqi,28px);line-height:1.45;letter-spacing:.022em;font-weight:700}
@@ -110,15 +110,28 @@ section#page{--top:clamp(19px,3.1cqi,36px);padding:var(--top) var(--gap) 0;min-w
 [data-area]{--comment-size:clamp(13px,1.65cqi,14px)}
 .reactions{flex-direction:column;align-items:stretch;position:relative;background:var(--bubble);border-radius:7px;font-size:var(--comment-size);line-height:1.6;margin-top:12px}
 .reactions:before{content:"";position:absolute;top:-6px;left:16px;border-bottom:6px solid var(--bubble);border-inline:6px solid transparent}
-.likeNames{padding:6px 10px;gap:5px;color:var(--link);font-weight:500;overflow-wrap:anywhere}
+.reactions:not(.has-likes):not(:has(.thread)){margin-top:0}
+.reactions:not(.has-likes):not(:has(.thread)):before{opacity:0}
+.likeNames{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;color:var(--link);font-weight:500;overflow-wrap:anywhere}
+.has-likes .likeNames{grid-template-rows:1fr;opacity:1;visibility:visible}
+.likeNames>div{min-height:0;overflow:hidden;padding-inline:10px;gap:5px}
+.likeNames span{padding-block:6px}
 .likeNames svg{width:1.05em;height:1.05em}
-.likeNames+.thread{border-top:1px solid var(--line)}
+.likeNames:has(+.thread)>div{box-shadow:inset 0 -1px var(--line)}
 .thread{--nick:#486498;--inset:12px;overflow-wrap:anywhere;font-size:15px;line-height:1.48}
 [data-appearance=dark] .thread{--nick:#a7bde9}
 .comment-row{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px;padding:12px var(--inset)}
+.comment-row:target{scroll-margin-block:40dvh}
 .comment-row+.comment-row:before{content:"";position:absolute;inset:0 var(--inset) auto;height:1px;background:var(--line)}
 .comment-row.can-reply{cursor:pointer}
-@media (hover:hover){.comment-row.can-reply:hover{background:color-mix(in srgb,var(--fg) 3%,transparent)}}
+.comment-row.located{background:color-mix(in srgb,var(--match) 74%,var(--bubble));border-radius:5px}
+.comment-tools,.comments-before{display:flex;justify-content:center;gap:18px;margin-inline:var(--inset);border-top:1px solid var(--line)}
+.comments-before{border-top:0;border-bottom:1px solid var(--line);width:calc(100% - 2 * var(--inset))}
+.comment-tools button,.comments-before{min-height:42px;color:var(--nick);font-size:var(--comment-size);gap:8px}
+.comment-tools button:after,.comments-before:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+.comment-tools .comments-fold:after,.comments-before:after{transform:translateY(2px) rotate(225deg)}
+.interaction-status a{color:var(--link);text-underline-offset:3px}
+@media (hover:hover){.comment-row.can-reply:not(.located):hover{background:color-mix(in srgb,var(--fg) 3%,transparent)}}
 .comment-avatar{display:grid;place-items:center;position:relative;overflow:hidden;width:40px;height:40px;border-radius:5px;background:var(--line);color:var(--nick);font-weight:600;text-decoration:none;user-select:none}
 .comment-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--bubble)}
 .comment-meta{display:flex;align-items:baseline;gap:5px;line-height:1.35;margin-bottom:3px}
@@ -233,10 +246,10 @@ html:has(dialog[open]){overflow:hidden}
 #results mark,.post mark,.row mark{background:var(--match);color:var(--fg);border-radius:3px}
 .hint{font-size:13px;color:var(--muted);padding:14px calc(var(--inset) - 10px) 4px}
 .empty{text-align:center;padding:32px 0 42px;font-size:14px}
-article[data-post][tabindex="-1"]:focus{outline:none}
+article[data-post][tabindex="-1"]:focus,.comment-row[tabindex="-1"]:focus{outline:none}
 @media(prefers-reduced-motion:no-preference){
  :root{--ease-out:cubic-bezier(.22,.75,.25,1);--quick:.15s ease-out;--enter:.22s var(--ease-out)}
- body,#frame,#layout,aside,.head,.post,.foot,.topics,.cover,.reactions,.comment-avatar,.likeNames,.thread,.comment-row,.composer,.visitor-fields input,.field,.row-body,.friends-intro,.friend-avatar{
+ body,#frame,#layout,aside,.head,.post,.foot,.topics,.cover,.comment-avatar,.thread,.comment-row,.composer,.visitor-fields input,.field,.row-body,.friends-intro,.friend-avatar{
   transition:background-color .22s,color .22s,border-color .22s,box-shadow .22s
  }
  #frame :is(a,button,.ellipsis span),.bio p,.copy,.details,.byline,.count,.comment-meta time,.friend small,.respond,.part{
@@ -255,7 +268,12 @@ article[data-post][tabindex="-1"]:focus{outline:none}
  #page{animation:page-in var(--enter)}
  @keyframes page-in{from{opacity:.55}}
  .arriving,.composer,.interaction-status:not(:empty),.load-error,#hits:not(:empty){animation:arrive var(--enter)}
+ .reactions{transition:margin-top var(--enter),background-color .22s,color .22s}
+ .reactions:before{transition:opacity var(--quick),border-color .22s}
+ .likeNames{transition:grid-template-rows var(--enter),opacity .18s ease-out,visibility .22s,color .22s}
  .likeNames.liked svg{animation:heartbeat .35s var(--ease-out)}
+ .comment-row.located{animation:comment-nudge .48s ease-in-out}
+ @keyframes comment-nudge{20%,60%{transform:translateX(-4px)}40%,80%{transform:translateX(4px)}}
  .action{transform-origin:right center;animation:actions-in .18s var(--ease-out)}
  .emoji-list{transform-origin:left bottom;animation:picker-in .18s var(--ease-out)}
  #search[open]{animation:search-in var(--enter)}
@@ -309,7 +327,7 @@ html:has(.pswp--open){overflow:hidden}
  .post{gap:11px}.copy{text-wrap:pretty;line-height:1.73;margin-top:4px;letter-spacing:.01em}
  .images{width:100%;gap:4px;margin-top:11px}
  .images button{border-radius:4px}
- .likeNames{padding:6px 9px}
+ .likeNames>div{padding-inline:9px}
  .thread{--inset:10px}
  .comment-row{gap:7px;padding-block:10px}
  .comment-avatar{width:36px;height:36px}

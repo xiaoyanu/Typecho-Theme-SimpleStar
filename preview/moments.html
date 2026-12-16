@@ -166,10 +166,11 @@ const visitor={};
 function isFriend(mail){
  return !!mail&&settings.friends.some(friend=>friend.email?.trim().toLowerCase()===mail.trim().toLowerCase());
 }
+let lastCommentId=0;
 const discussions=posts.map((p,i)=>({
  commentUrl:String(i),likes:{count:p.likes.length+(p.anonymous||0),names:p.likes,liked:false},
  comments:p.comments.map(([who,text,replyTo,mail],n)=>({
-  coid:n+1,get author(){return who??settings.author},text,replyTo,isAuthor:who==null,get isFriend(){return isFriend(mail)},
+  coid:++lastCommentId,get author(){return who??settings.author},text,replyTo,isAuthor:who==null,get isFriend(){return isFriend(mail)},
   created:'2026-'+p.date+(n?'T21:44':'T21:42'),url:mail?'https://example.org/xiaoman':'',
   avatar:who==null?'../SimpleStar/media/avatar.svg':sketches[mail?2:8][0]
  }))
@@ -182,8 +183,17 @@ async function previewGravatar(mail){
  const base=mirror.origin+(mirror.pathname.replace(/\/+$/,'')||'/avatar');
  return base+'/'+hash+'?s=96&d=404&r=g';
 }
-const mountInteractions=simpleStarInteractions({
+const {mount:mountInteractions,reveal:revealComment}=simpleStarInteractions({
  posts:discussions,visitor,threaded:true,likeUrl:'like',
+ get commentLimit(){return settings.commentLimit},
+ get newestFirst(){return settings.commentOrder==='desc'},
+ loadComments({comments},direction,coid){
+  const index=comments.findIndex(item=>item.coid===Number(coid));
+  const back=direction==='before',limit=settings.commentLimit;
+  const start=back?Math.max(0,index-limit):index+Number(direction==='after');
+  const end=back?index:start+limit;
+  return {comments:comments.slice(start,end),hasMore:back?start>0:end<comments.length};
+ },
  async request(url,data){
   if(url==='like'){
    const id=Number(data.get('cid')),p=posts[id],liked=data.get('liked')==='1';
@@ -193,9 +203,19 @@ const mountInteractions=simpleStarInteractions({
   const replyTo=comments.find(c=>c.coid===Number(data.get('parent')))?.author;
   const mail=data.get('mail');
   const now=new Date(),created=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,16);
-  return {comment:{coid:comments.length+1,author:data.get('author'),url:data.get('url'),text:data.get('text').trim(),replyTo,
-   created,avatar:await previewGravatar(mail),get isFriend(){return isFriend(mail)}}};
+  const comment={coid:++lastCommentId,author:data.get('author'),url:data.get('url'),text:data.get('text').trim(),replyTo,
+   created,avatar:await previewGravatar(mail),get isFriend(){return isFriend(mail)}};
+  if(settings.commentOrder==='desc')comments.unshift(comment);else comments.push(comment);
+  return {comment};
  }
+});
+window.addEventListener('hashchange',async()=>{
+ const coid=Number(location.hash.match(/^#comment-(\d+)$/)?.[1]);
+ const index=discussions.findIndex(post=>post.comments.some(item=>item.coid===coid));
+ const area=page.querySelector('[data-area="'+index+'"]');
+ if(!area)return;
+ await revealComment(area,coid,new AbortController().signal);
+ document.getElementById('comment-'+coid)?.scrollIntoView({block:'center'});
 });
 function interactions(i){
  const p=posts[i];
@@ -398,6 +418,7 @@ function screenBody(){
 }
 function draw(){
  page.style.setProperty('--summary-lines',settings.lines);
+ for(const post of discussions)post.comments.sort((a,b)=>settings.commentOrder==='desc'?b.coid-a.coid:a.coid-b.coid);
  controls();page.innerHTML=screenBody();
  for(const post of page.querySelectorAll('.post')){
   const i=Number(post.dataset.post);

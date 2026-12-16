@@ -60,7 +60,8 @@
   });
   const data = document.getElementById('discussion-data');
   const discussion = data && JSON.parse(data.textContent);
-  const mount = discussion && simpleStarInteractions(discussion);
+  const interactions = discussion && simpleStarInteractions(discussion);
+  const mount = interactions?.mount;
   mount?.(page);
 
   function element(tag, className, text) {
@@ -374,6 +375,68 @@
       sessionStorage.removeItem(searchKey);
     } catch {}
     if (target) locate(target, pending?.id === id ? pending.query : '');
+  }
+
+  let locating, highlighted, clearHighlight;
+  async function locateComment() {
+    locating?.abort();
+    clearTimeout(clearHighlight);
+    highlighted?.classList.remove('located');
+    const match = /^#comment-([1-9]\d*)$/.exec(location.hash);
+    if (!match) return;
+    const coid = Number(match[1]);
+    if (!Number.isSafeInteger(coid)) return;
+    const controller = locating = new AbortController();
+    const {signal} = controller;
+    const selector = '.comment-row#comment-' + coid;
+    let row = page.querySelector(selector);
+    let article = row?.closest('article') || page.querySelector('article.detail');
+    try {
+      if (!article) {
+        const target = await simpleStarLoadComments(location.href, 'target', coid, signal);
+        if (signal.aborted) return;
+        article = document.getElementById('post-' + target.cid);
+        if (!article) {
+          const url = new URL(target.url, location.href);
+          if (url.origin !== location.origin) return;
+          url.hash = match[0];
+          if (url.href !== location.href) location.replace(url);
+          return;
+        }
+      }
+      const collapsed = article.querySelector('[data-row][aria-expanded="false"]');
+      if (collapsed && !await togglePost(collapsed)) return;
+      if (signal.aborted) return;
+      simpleStarMotion.stop(article.querySelector('.row-body'));
+      const area = article.querySelector('[data-area]');
+      if (!area) return;
+      if (!row) {
+        await interactions.reveal(area, coid, signal);
+        row = area.querySelector(selector);
+      }
+      if (!row || signal.aborted) return;
+      // WebKit 会在动态插入锚点后继续执行一次滚动锚定，先让新行完成布局再定位。
+      await new Promise(requestAnimationFrame);
+      if (signal.aborted || !row.isConnected) return;
+      row.tabIndex = -1;
+      row.focus({preventScroll:true});
+      row.scrollIntoView({block:'center'});
+      // 等首帧可绘制再开始提示，避免媒体加载期间提示已经结束。
+      requestAnimationFrame(() => {
+        if (signal.aborted || !row.isConnected) return;
+        row.classList.add('located');
+        highlighted = row;
+        clearHighlight = setTimeout(() => row.classList.remove('located'), 2400);
+      });
+    } catch {
+      // 无效或不可见的评论链接不影响文章阅读。
+    }
+  }
+  if (interactions) {
+    window.addEventListener('hashchange', locateComment);
+    if (location.hash.startsWith('#comment-')) {
+      document.addEventListener('DOMContentLoaded', locateComment, {once:true});
+    }
   }
 
   let timer, request;

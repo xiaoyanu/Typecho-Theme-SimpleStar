@@ -5,7 +5,7 @@
  *
  * @package SimpleStar
  * @author 周星星
- * @version 0.2.2
+ * @version 0.2.3
  * @link https://github.com/xiaoyanu/Typecho-Theme-SimpleStar
  * @since 1.3.0
  */
@@ -27,6 +27,9 @@ foreach ($settings as $key => $default) {
     $settings[$key] = in_array($key, ['bio', 'footerLeft', 'footerRight'], true)
         ? (string) $options->{$key} : ($options->{$key} ?? $default);
 }
+$commentLimit = min(100, max(1, (int) $settings['commentLimit']));
+$newestFirst = $settings['commentOrder'] === 'desc';
+simpleStarReadComments($this, $commentLimit, $newestFirst);
 $items = simpleStarValidSidebar($settings['sidebar']) ? json_decode($settings['sidebar'], true) : [];
 $about = null;
 $menu = simpleStarMenu($items, $this, $about);
@@ -59,14 +62,15 @@ if ($friendsPage) {
     $heading = '友人帐';
 } else {
     $withDiscussion = $single || $stream;
-    $comments = $withDiscussion ? simpleStarComments($this) : [];
+    $comments = $withDiscussion ? simpleStarComments($this, $commentLimit, $newestFirst) : [];
     $likePlugin = isset($options->plugins['activated']['SimpleStarPlugin'])
         && class_exists(\TypechoPlugin\SimpleStarPlugin\Plugin::class);
     $likes = $withDiscussion && $likePlugin ? \TypechoPlugin\SimpleStarPlugin\Plugin::summaries($this->toArray('cid')) : [];
     $discussion = [
         'visitor' => simpleStarVisitor($this),
         'threaded' => (bool) $options->commentsThreaded,
-        'newestFirst' => $options->commentsOrder === 'DESC',
+        'newestFirst' => $newestFirst,
+        'commentLimit' => $commentLimit,
         'likeUrl' => $likePlugin ? \TypechoPlugin\SimpleStarPlugin\Plugin::actionUrl() : null,
         'token' => \Widget\Security::alloc()->getToken($this->request->getRequestUrl()),
         'posts' => [],

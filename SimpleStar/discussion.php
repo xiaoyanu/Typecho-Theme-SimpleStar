@@ -3,12 +3,14 @@
 use Typecho\Config;
 use Typecho\Date;
 use Typecho\Db;
+use Typecho\Db\Query;
 use Typecho\Request;
 use Typecho\Response;
 use Typecho\Widget\Exception as CommentException;
 use Typecho\Widget\Request as WidgetRequest;
 use Typecho\Widget\Response as WidgetResponse;
 use Widget\Archive;
+use Widget\Base\Contents;
 use Widget\Feedback;
 use Widget\Options;
 use Widget\Security;
@@ -74,29 +76,106 @@ function simpleStarPublicComment(array $row, string $replyTo): array
     ];
 }
 
-// 仅查询当前页可见文章的公开评论，一次取回回复关系。
-function simpleStarComments(Archive $archive): array
+function simpleStarApprovedComments(string ...$fields): Query
+{
+    return Db::get()->select(...$fields)->from('table.comments')
+        ->where('status = ? AND type = ?', 'approved', 'comment');
+}
+
+// 每篇只多读一条判断是否还有下一批。用时间和 ID 一起定位，避免同秒评论或新留言造成翻页重复。
+function simpleStarCommentBatches(array $ids, int $limit, bool $descending, ?array $cursor = null, bool $inclusive = false): array
+{
+    $db = Db::get();
+    $order = $descending ? Db::SORT_DESC : Db::SORT_ASC;
+    $base = simpleStarApprovedComments('cid', 'coid', 'author', 'authorId', 'ownerId', 'created', 'mail', 'url', 'text', 'parent')
+        ->order('created', $order)->order('coid', $order)->limit($limit + 1);
+    if ($cursor) {
+        $op = $descending ? '<' : '>';
+        $tie = $inclusive ? $op . '=' : $op;
+        $base->where("created $op ? OR (created = ? AND coid $tie ?)", $cursor['created'], $cursor['created'], $cursor['coid']);
+    }
+
+    $batches = $parents = $authors = [];
+    // 每个子查询单独 LIMIT，避免一篇热门文章挤掉其他文章的评论，列表也不用逐篇往返数据库。
+    foreach (array_chunk($ids, 50) as $group) {
+        $parts = [];
+        foreach ($group as $cid) {
+            $batches[$cid] = ['comments' => [], 'hasMore' => false];
+            $query = (clone $base)->where('cid = ?', $cid);
+            $parts[] = 'SELECT * FROM (' . $query->prepare((string) $query) . ') AS batch';
+        }
+        $sql = implode(' UNION ALL ', $parts) . " ORDER BY cid, created $order, coid $order";
+        foreach ($db->fetchAll($sql) as $row) {
+            $cid = $row['cid'];
+            if (count($batches[$cid]['comments']) >= $limit) {
+                $batches[$cid]['hasMore'] = true;
+                continue;
+            }
+            $batches[$cid]['comments'][] = $row;
+            $authors[$cid][$row['coid']] = $row['author'];
+            if ($row['parent']) $parents[$row['parent']] = $cid;
+        }
+    }
+    // 回复的上级可能在另一批。仅补查已公开且同篇的昵称，不传上级正文和邮箱。
+    foreach ($parents as $parent => $cid) {
+        if (isset($authors[$cid][$parent])) unset($parents[$parent]);
+    }
+    if ($parents) {
+        $query = simpleStarApprovedComments('cid', 'coid', 'author')->where('coid IN ?', array_keys($parents));
+        foreach ($db->fetchAll($query) as $row) {
+            if ($parents[$row['coid']] == $row['cid']) $authors[$row['cid']][$row['coid']] = $row['author'];
+        }
+    }
+    foreach ($batches as $cid => $batch) {
+        $batches[$cid]['comments'] = array_map(static fn($row) =>
+            simpleStarPublicComment($row, $authors[$cid][$row['parent']] ?? ''), $batch['comments']);
+    }
+    return $batches;
+}
+
+function simpleStarComments(Archive $archive, int $limit, bool $descending): array
 {
     $ids = [];
     while ($archive->next()) {
         if (!$archive->hidden) $ids[] = (int) $archive->cid;
     }
-    if (!$ids) return [];
+    return simpleStarCommentBatches($ids, $limit, $descending);
+}
 
+function simpleStarReadComments(Archive $archive, int $limit, bool $descending): void
+{
+    $request = $archive->request;
+    $direction = $request->get('simplestar_comments');
+    if (!$request->isGet() || $direction === null) return;
+    $archive->response->setHeader('Cache-Control', 'private, no-store');
+    $coid = filter_var($request->get('coid'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if (!$coid || !in_array($direction, ['after', 'before', 'target'], true)) {
+        $archive->response->throwJson(['ok' => false]);
+    }
     $db = Db::get();
-    $order = Options::alloc()->commentsOrder === 'DESC' ? Db::SORT_DESC : Db::SORT_ASC;
-    $rows = $db->fetchAll($db->select('cid', 'coid', 'author', 'authorId', 'ownerId', 'created', 'mail', 'url', 'text', 'parent')
-        ->from('table.comments')->where('cid IN ?', $ids)
-        ->where('status = ? AND type = ?', 'approved', 'comment')->order('coid', $order));
-    $authors = $comments = [];
-    foreach ($rows as $row) {
-        $authors[$row['cid']][$row['coid']] = $row['author'];
+    if (!$archive->is('single')) {
+        // 首页的 #comment-123 可能指向另一页。这里只解析公开文章地址，正文仍通过文章自身的路由读取。
+        if ($direction !== 'target') $archive->response->throwJson(['ok' => false]);
+        $content = Contents::allocWithAlias('simplestar-comment-target');
+        $query = $content->select('table.contents.*')
+            ->join('table.comments', 'table.contents.cid = table.comments.cid')
+            ->where('table.comments.coid = ? AND table.comments.status = ? AND table.comments.type = ?', $coid, 'approved', 'comment')
+            ->where('table.contents.type IN ?', ['post', 'page'])
+            ->where('table.contents.status = ? AND table.contents.created < ?', 'publish', Options::alloc()->time)
+            ->where('table.contents.password IS NULL OR table.contents.password = ?', '');
+        $db->fetchAll($query, [$content, 'push']);
+        $archive->response->throwJson($content->have()
+            ? ['cid' => (int) $content->cid, 'url' => $content->permalink] : ['ok' => false]);
     }
-    foreach ($rows as $row) {
-        $cid = $row['cid'];
-        $comments[$cid][] = simpleStarPublicComment($row, $authors[$cid][$row['parent']] ?? '');
-    }
-    return $comments;
+
+    $cid = (int) $archive->cid;
+    $cursor = $archive->hidden ? null : $db->fetchRow(simpleStarApprovedComments('coid', 'created')
+        ->where('cid = ? AND coid = ?', $cid, $coid));
+    if (!$cursor) $archive->response->throwJson(['ok' => false]);
+    $back = $direction === 'before';
+    $batch = simpleStarCommentBatches([$cid], $limit, $back ? !$descending : $descending, $cursor, $direction === 'target')[$cid];
+    if ($back) $batch['comments'] = array_reverse($batch['comments']);
+    $archive->response->throwJson(['cid' => $cid] + $batch);
 }
 
 function simpleStarCommentUrl(Archive $archive): string

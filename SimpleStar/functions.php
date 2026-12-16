@@ -48,6 +48,7 @@ JSON,
         'assetSource' => 'local',
         'layout' => 'stream',
         'showCover' => '1',
+        'commentOrder' => 'asc',
         'cdnCore' => '',
         'cdnLightbox' => '',
         'cdnVideo' => '',
@@ -58,6 +59,7 @@ JSON,
         'characters' => '100',
         'lines' => '6',
         'images' => '9',
+        'commentLimit' => '5',
     ];
 }
 

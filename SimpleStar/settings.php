@@ -61,6 +61,7 @@ function simpleStarAddSettings(Form $form): void
         'assetSource' => ['加速服务', ['local' => '本地', 'cdn' => 'CDN 加速 / 自定义']],
         'layout' => ['首页布局', ['stream' => '朋友圈式', 'list' => '紧凑列表']],
         'showCover' => ['朋友圈封面', ['1' => '开启', '0' => '关闭']],
+        'commentOrder' => ['评论排列方式', ['asc' => '最早在前', 'desc' => '最新在前']],
     ] as $name => [$label, $choices]) {
         $item = new Radio($name, $choices, $defaults[$name], $label);
         $form->addInput($item->addRule('required', "请选择{$label}。")
@@ -88,6 +89,7 @@ function simpleStarAddSettings(Form $form): void
         'characters' => ['摘要字数', 2000],
         'lines' => ['摘要行数', 2000],
         'images' => ['预览图片数', 9],
+        'commentLimit' => ['每篇默认显示的评论数', 100],
     ] as $name => [$label, $max]) {
         $item = new Text($name, null, $defaults[$name], $label);
         $item->input->setAttribute('type', 'number')->setAttribute('min', 1);
@@ -127,9 +129,9 @@ function simpleStarCopySettings(Form $form, bool $restore): void
     $values = $restore ? ($data['settings'] ?? null) : $data;
     $error = $restore ? '备份缺失或无效，未更改当前配置。' : '当前配置无效，请先保存设置。';
     $fields = $form->getInputs();
-    // 旧版配置和备份没有摘要行数，其余字段仍需完整且有效。
-    if (is_array($values) && !array_key_exists('lines', $values)) {
-        $values['lines'] = simpleStarDefaults()['lines'];
+    // 只补齐旧版没有的字段，避免把损坏或不完整的备份当成有效配置。
+    if (is_array($values)) {
+        $values += array_intersect_key(simpleStarDefaults(), array_flip(['lines', 'commentOrder', 'commentLimit']));
     }
     if (($restore && !is_int($data['time'] ?? null)) || !is_array($values)
         || array_diff_key($values, $fields) || array_diff_key($fields, $values)) {
