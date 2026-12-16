@@ -92,6 +92,22 @@ const simpleStarMotion = (() => {
     });
     window.addEventListener('popstate', close);
   }
+  function bindBackTop(page, signal) {
+    const button = document.getElementById('back-top');
+    // 双栏只滚动正文，单栏滚动整个窗口。切换页面时一起解除旧监听。
+    function update() {
+      button.toggleAttribute('hidden', Math.max(page.scrollTop, window.scrollY) < 240);
+    }
+    page.addEventListener('scroll', update, {passive:true, signal});
+    window.addEventListener('scroll', update, {passive:true, signal});
+    window.addEventListener('resize', update, {signal});
+    button.addEventListener('click', () => {
+      const scroller = page.scrollTop > 0 ? page : window;
+      page.focus({preventScroll:true});
+      scroller.scrollTo({top:0, behavior:reduced.matches ? 'instant' : 'smooth'});
+    }, {signal});
+    update();
+  }
   function swap(before, after, change, open) {
     const rect = before.getBoundingClientRect();
     stop(before);
@@ -127,5 +143,5 @@ const simpleStarMotion = (() => {
     };
     return close;
   }
-  return {disclose, swap, stop, bindSidebar, searchDialog};
+  return {disclose, swap, stop, bindSidebar, bindBackTop, searchDialog};
 })();

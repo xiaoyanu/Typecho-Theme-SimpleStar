@@ -2,6 +2,7 @@
 
 use Typecho\Widget\Helper\Form;
 use TypechoPlugin\SimpleStarPlugin\Plugin as SimpleStarPlugin;
+use TypechoPlugin\SimpleStarPlugin\Sitemap;
 use Widget\Options;
 
 if (!defined('__TYPECHO_ROOT_DIR__')) {
@@ -54,6 +55,12 @@ function themeInit($archive)
             . '<meta name="viewport" content="width=device-width,initial-scale=1"><title>站点暂时无法访问</title>'
             . '<main style="max-width:32rem;margin:18vh auto;padding:1rem;font:1rem/1.7 system-ui;overflow-wrap:anywhere">'
             . '<p>' . $message . '</p>' . htmlspecialchars($hint, ENT_QUOTES, 'UTF-8') . '</main></html>');
+    }
+    // 旧站首次保存插件设置前，Typecho 的 404 处理器已预设 HTML 响应头。
+    if ($archive->is('archive', '404') && $archive->request->getPathInfo() === Sitemap::PATH
+        && !\Typecho\Router::get(Sitemap::ROUTE)) {
+        header_remove('Content-Type');
+        Sitemap::alloc()->render();
     }
     // 仅覆盖当前主题请求的访客资料规则，保留站点原有讨论设置。
     $options = Options::alloc();

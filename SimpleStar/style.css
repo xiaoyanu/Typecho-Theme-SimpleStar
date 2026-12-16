@@ -24,6 +24,11 @@ body{background:var(--surface);color:var(--fg)}
 #frame [data-appearance]:hover{background:var(--hover);color:var(--brand)}
 #frame.small{max-width:390px}
 #frame button:hover{color:var(--brand)}
+#back-top{position:fixed;z-index:2;right:16px;bottom:calc(64px + env(safe-area-inset-bottom));width:44px;height:44px;border:1px solid var(--line);border-radius:50%;color:var(--link);background:var(--surface);box-shadow:0 3px 14px #1018201c}
+#back-top[hidden]{display:none}
+#back-top:hover{color:var(--brand);background:var(--soft)}
+@media(min-width:1100px){#back-top{right:calc(50% - 544px);bottom:40px}}
+#frame.small~#back-top{right:max(16px,calc(50% - 179px))}
 #layout{display:grid;grid-template-columns:24% minmax(0,1fr);grid-template-rows:minmax(0,1fr);height:100%;background:var(--surface);--size:15px;--sub:clamp(12px,1.6cqi,13px);--gap:clamp(20px,3.5cqi,34px);--pad:clamp(20px,3cqi,30px);--ava:clamp(38px,5.2cqi,42px);--name:clamp(15px,1.8cqi,16px)}
 aside{background:var(--surface);min-width:0;border-right:1px solid var(--line)}
 .sidebar{position:relative;height:100%;overflow-y:auto;scrollbar-width:none;padding:44px clamp(14px,2.3cqi,22px) 24px}
@@ -243,6 +248,7 @@ html:has(dialog[open]){overflow:hidden}
 .field input:focus{outline:none}
 .field input::-webkit-search-cancel-button{display:none}
 .field:focus-within{border-color:var(--muted)}
+.field:has(+#results[hidden]){border-color:transparent}
 .field button{min-width:44px;height:44px;color:var(--muted);border-radius:50%}
 .field button:hover{background:var(--soft)}
 #results{padding:0 10px;overflow-y:auto;overscroll-behavior:contain}
@@ -278,7 +284,7 @@ article[data-post][tabindex="-1"]:focus,.comment-row[tabindex="-1"]:focus{outlin
  #page{animation:page-in var(--enter)}
  #page[aria-busy=true]{transition:opacity var(--quick) .12s}
  @keyframes page-in{from{opacity:.55}}
- .arriving,.composer,.interaction-status:not(:empty),.load-error{animation:arrive var(--enter)}
+ #back-top,.arriving,.composer,.interaction-status:not(:empty),.load-error{animation:arrive var(--enter)}
  .reactions{transition:margin-top var(--enter),background-color .22s,color .22s}
  .reactions:before{transition:opacity var(--quick),border-color .22s}
  .likeNames{transition:grid-template-rows var(--enter),opacity .18s ease-out,visibility .22s,color .22s}

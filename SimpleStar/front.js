@@ -134,6 +134,7 @@
   function mountPage() {
     pageLifetime?.abort();
     pageLifetime = new AbortController();
+    simpleStarMotion.bindBackTop(page, pageLifetime.signal);
     fallbackImages(page);
     const data = page.querySelector(':scope > #discussion-data');
     discussion = data && JSON.parse(data.textContent);
@@ -544,8 +545,7 @@
       results.scrollTop = 0;
     }, true);
   }
-  async function search() {
-    const query = input.value.trim();
+  async function search(query) {
     const url = new URL(frame.dataset.home, location.href);
     url.searchParams.set('simplestar_search', query);
     const controller = request = new AbortController();
@@ -561,7 +561,7 @@
         const title = element('strong', '', result.title);
         highlight(title, query);
         label.append(title);
-        if (query && result.snippet) {
+        if (result.snippet) {
           const snippet = element('span', 'snippet', result.snippet);
           highlight(snippet, query);
           label.append(snippet);
@@ -578,26 +578,32 @@
         button.onclick = () => selectResult(result, query);
         buttons.append(button);
       }
-      showResults(!matches.length ? '没有找到相关文章，换个词试试。' : !query ? '最近更新'
+      showResults(!matches.length ? '没有找到相关文章，换个词试试。'
         : matches.length === 20 ? '显示前 20 篇文章' : '找到 ' + matches.length + ' 篇文章', buttons);
     } catch {
       if (!controller.signal.aborted) showResults('搜索失败，请重试');
     }
   }
-  sidebar.querySelector('[data-search]').onclick = () => {
-    cancelSearch();
+  function clearResults() {
     simpleStarMotion.stop(results);
     results.hidden = true;
+    hint.textContent = '';
     hits.replaceChildren();
+  }
+  sidebar.querySelector('[data-search]').onclick = () => {
+    cancelSearch();
+    clearResults();
+    input.value = '';
     dialog.showModal();
-    input.select();
-    search();
+    input.focus();
   };
   function scheduleSearch(event) {
     cancelSearch();
+    const query = input.value.trim();
+    if (!query) return clearResults();
     // 保留上一批的高度，等新结果到齐再一次过渡，期间禁止选中旧结果。
     hits.inert = true;
-    if (dialog.open && !event.isComposing && event.type !== 'compositionstart') timer = setTimeout(search, 220);
+    if (dialog.open && !event.isComposing && event.type !== 'compositionstart') timer = setTimeout(search, 220, query);
   }
   // 部分输入法在最后一次 input 之后才发出 compositionend，确认候选词的回车不能打开文章。
   input.addEventListener('compositionstart', scheduleSearch);

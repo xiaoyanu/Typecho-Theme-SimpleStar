@@ -37,7 +37,7 @@ final class MailSettings extends Element
         require __DIR__ . '/settings.php';
     }
 
-    public static function submit(array $input): void
+    public static function submit(array $settings): void
     {
         // 由 Typecho 的 plugins-edit 完成管理员和来源令牌校验。
         $options = Options::alloc();
@@ -47,7 +47,7 @@ final class MailSettings extends Element
             if (!Plugin::isReady() || !Request::getInstance()->isPost() || !User::alloc()->pass('administrator', true)) {
                 throw new DomainException('请先启用同版 SimpleStar 主题和插件。');
             }
-            $values = self::validate($input, $test);
+            $values = self::validate($settings['mail'], $test);
             if ($test) {
                 $to = $_POST['testTo'] ?? '';
                 if (!is_string($to) || !filter_var(trim($to), FILTER_VALIDATE_EMAIL)) {
@@ -57,8 +57,12 @@ final class MailSettings extends Element
                 $message = '测试邮件已提交给 SMTP 服务器，请检查收件箱和垃圾邮件。';
             } else {
                 CommentMail::upgrade();
-                Edit::configPlugin('SimpleStarPlugin', ['mail' => $values]);
-                $message = '邮件设置已保存。';
+                Sitemap::install();
+                Edit::configPlugin('SimpleStarPlugin', [
+                    'sitemap' => $settings['sitemap'] === ['enabled'] ? ['enabled'] : [],
+                    'mail' => $values,
+                ]);
+                $message = '插件设置已保存。';
             }
             $ok = true;
         } catch (DomainException $error) {
@@ -90,8 +94,15 @@ final class MailSettings extends Element
         foreach (['reply', 'new', 'pending'] as $key) {
             $mail[$key] = ($input[$key] ?? null) === '1';
         }
-        if (!$test && !$mail['reply'] && !$mail['new'] && !$mail['pending'] && $mail['host'] === '') {
-            return ['reply' => false, 'new' => false, 'pending' => false];
+        if (!$test && $mail['host'] === '') {
+            if (!$mail['reply'] && !$mail['new'] && !$mail['pending']) {
+                return ['reply' => false, 'new' => false, 'pending' => false];
+            }
+            // 首次只设置站点地图时，保留通知选项，等配置 SMTP 后再发信。
+            if ($mail['sender'] === '' && $mail['login'] === '' && $mail['password'] === ''
+                && empty(Plugin::mailOptions()['password'])) {
+                return $mail;
+            }
         }
         if (!filter_var($mail['host'], FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)) {
             throw new DomainException('请填写 SMTP 服务器域名，不含协议或端口。');

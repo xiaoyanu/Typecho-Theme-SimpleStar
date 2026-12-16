@@ -6,6 +6,7 @@ use Typecho\Response;
 use Typecho\Widget\Terminal;
 use TypechoPlugin\SimpleStarPlugin\Like;
 use TypechoPlugin\SimpleStarPlugin\Plugin;
+use TypechoPlugin\SimpleStarPlugin\Sitemap;
 use Widget\Options;
 use Widget\Plugins\Edit;
 use Widget\Security;
@@ -59,11 +60,14 @@ if ($step === 'activate' || $step === 'deactivate') {
     throw new RuntimeException('Expected a Typecho redirect');
 }
 $action = Options::alloc()->actionTable['simplestar-like'] ?? null;
+$sitemap = Typecho\Router::get('simplestar-sitemap');
 if ($step === 'inactive') {
     check(!Typecho\Plugin::exists('SimpleStarPlugin') && !$action, 'Deactivation unregisters action');
+    check(!$sitemap, 'Deactivation unregisters sitemap');
     return;
 }
 check(Typecho\Plugin::exists('SimpleStarPlugin') && $action === Like::class, 'Registered action');
+check($sitemap && $sitemap['widget'] === Sitemap::class, 'Registered sitemap');
 parse_str(parse_url(Plugin::actionUrl(), PHP_URL_QUERY), $_GET);
 check($_GET['_'] === Security::alloc()->getToken($_SERVER['HTTP_REFERER']), 'Action URL');
 

@@ -35,6 +35,8 @@ if (isset($argv[1])) {
     $options = Options::alloc();
     if ($mode === 'no-plugin') Typecho\Plugin::deactivate('SimpleStarPlugin');
     if ($mode === 'custom') {
+        $options->title = '山 &amp; 海';
+        $options->bio = '写作 & <摄影>';
         $options->blogAvatar = '/head.png?a=1&b=2';
         $options->gravatarMirror = 'https://img.example.org';
         $options->commentsAvatarRating = 'PG';
@@ -42,6 +44,7 @@ if (isset($argv[1])) {
         $options->footerRight = '[备案号](https://example.org/show?a=1&b=2) <img src=x> [坏链接](javascript:bad)';
     }
     if ($mode === 'disabled') {
+        $options->bio = null;
         $options->commentsAvatar = false;
         $options->commentsShowUrl = false;
         $options->footerLeft = null;
@@ -148,12 +151,15 @@ $reply = json_decode(request('http://localhost/?simplestar_search=test'), true, 
 check(isset($reply['error']), 'Mismatched versions block theme requests before search');
 file_put_contents($plugin, $source);
 $custom = request('http://localhost/', null, 'custom');
+check(strpos($custom, '<title>山 &amp; 海 - 写作 &amp; &lt;摄影&gt;</title>') !== false, 'Home title escapes site and bio once');
 check(substr_count($custom, 'src="/head.png?a=1&amp;b=2"') === 2, 'Custom avatar in both sidebar and feed');
 check(strpos($custom, '© ' . (new Typecho\Date())->year . ' <a href="http://localhost/"') !== false
     && strpos($custom, '· 阿屿 / SimpleStar') !== false, 'Footer variables and home link');
 check(strpos($custom, 'href="https://example.org/show?a=1&amp;b=2"') !== false
     && strpos($custom, '&lt;img src=x&gt;') !== false && strpos($custom, 'href="javascript:') === false, 'Safe footer links and text');
-check(strpos(request('http://localhost/', null, 'disabled'), '<footer class="foot"') === false, 'Hide empty footer');
+$disabled = request('http://localhost/', null, 'disabled');
+check(strpos($disabled, '<title>Hello World</title>') !== false, 'Empty bio leaves just the site title');
+check(strpos($disabled, '<footer class="foot"') === false, 'Hide empty footer');
 check(strpos(request(), 'simplestar_friends') === false, 'Hide empty friends menu');
 $home = request('http://localhost/', null, 'friends');
 check(strpos($home, '?simplestar_friends=1') !== false && strpos($home, 'data-post=') !== false, 'Friends menu on home');

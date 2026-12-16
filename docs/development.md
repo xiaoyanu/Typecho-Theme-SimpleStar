@@ -9,7 +9,7 @@
 | 目录 | 内容 |
 | --- | --- |
 | [SimpleStar](../SimpleStar/) | 主题入口、页面模板、交互、样式和静态资源 |
-| [plugins/SimpleStarPlugin](../plugins/SimpleStarPlugin/) | 主题必备的同版配套插件，提供点赞、评论邮件通知和测试发信 |
+| [plugins/SimpleStarPlugin](../plugins/SimpleStarPlugin/) | 主题必备的同版配套插件，提供站点地图、点赞、评论邮件通知和测试发信 |
 | [preview](../preview/) | 静态预览页面与演示素材 |
 | [tests](../tests/) | Typecho 集成测试和 Playwright 浏览器用例 |
 | [emoji](../emoji/) | 表情原图和合成脚本 |

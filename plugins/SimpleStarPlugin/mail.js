@@ -16,7 +16,7 @@
     hint.hidden = !Number.isInteger(port) || port < 1 || port > 65535;
     hint.querySelector('span').textContent = mode;
     form.querySelector('#ss-owner').hidden = !field('new').checked && !field('pending').checked;
-    const count = form.querySelectorAll('[role=switch]:checked').length;
+    const count = form.querySelectorAll('#ss-rules [role=switch]:checked').length;
     form.querySelector('#ss-rule-count').textContent = count ? '已开启 ' + count + ' 项' : '已全部关闭';
   }
   update();

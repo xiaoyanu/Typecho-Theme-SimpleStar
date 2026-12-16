@@ -2,6 +2,7 @@
 
 namespace TypechoPlugin\SimpleStarPlugin;
 
+use Typecho\Common;
 use Typecho\Cookie;
 use Typecho\Db;
 use Typecho\Db\Query;
@@ -9,6 +10,7 @@ use Typecho\Plugin as Plugins;
 use Typecho\Plugin\Exception as PluginException;
 use Typecho\Plugin\PluginInterface;
 use Typecho\Widget\Helper\Form;
+use Typecho\Widget\Helper\Form\Element\Checkbox;
 use Utils\Helper;
 use Widget\Options;
 use Widget\Plugins\Edit as PluginEdit;
@@ -20,7 +22,7 @@ if (!defined('__TYPECHO_ROOT_DIR__')) {
 }
 
 /**
- * SimpleStar 主题的必备插件，为文章和独立页面提供点赞、评论邮件通知和发信测试。请先上传同版主题，再启用插件和主题。
+ * SimpleStar 主题的必备插件，提供站点地图、文章和独立页面点赞、评论邮件通知和发信测试。请先上传同版主题，再启用插件和主题。
  *
  * @package SimpleStar 配套插件
  * @author 周星星
@@ -48,7 +50,7 @@ class Plugin implements PluginInterface
         if (!is_readable($theme . 'index.php') || !is_readable($theme . 'functions.php')) {
             return '请先将同版 SimpleStar 主题完整上传到 usr/themes/SimpleStar/。';
         }
-        if (!is_readable(__DIR__ . '/Like.php') || !class_exists(Like::class)
+        if (!is_readable(__DIR__ . '/Like.php') || !class_exists(Like::class) || !is_readable(__DIR__ . '/Sitemap.php')
             || !is_readable(__DIR__ . '/CommentMail.php') || !is_readable(__DIR__ . '/MailSettings.php')) {
             return 'SimpleStarPlugin 文件不完整，请重新上传同版配套插件。';
         }
@@ -83,6 +85,7 @@ class Plugin implements PluginInterface
         )$charset", Db::WRITE);
         Helper::addAction(self::ACTION, Like::class);
         CommentMail::install();
+        Sitemap::install();
         if (Options::alloc()->theme !== 'SimpleStar') {
             return '配套插件已启用，请到「控制台 → 外观」启用 SimpleStar 主题。';
         }
@@ -95,6 +98,7 @@ class Plugin implements PluginInterface
         }
         Helper::removeAction(self::ACTION);
         Helper::removeAction(CommentMail::ACTION);
+        Helper::removeRoute(Sitemap::ROUTE);
     }
 
     public static function config(Form $form)
@@ -105,16 +109,22 @@ class Plugin implements PluginInterface
             $options->{'plugin:SimpleStarPlugin'} = '{"mail":[]}';
         }
         $form->setAttribute('id', 'simplestar-mail')->setAttribute('novalidate', 'novalidate');
+        $url = htmlspecialchars(Common::url(Sitemap::PATH, $options->index), ENT_QUOTES, 'UTF-8');
+        $sitemap = new Checkbox('sitemap', ['enabled' => '站点地图（Sitemap）'], ['enabled'], null,
+            '<a href="' . $url . '" target="_blank" rel="noopener">' . $url . '</a>');
+        $sitemap->setAttribute('id', 'ss-sitemap');
+        $sitemap->input->setAttribute('role', 'switch');
+        $form->addInput($sitemap);
         $form->addInput(new MailSettings('mail', null, []));
     }
 
     public static function configHandle(array $settings, bool $isInit)
     {
         if ($isInit) {
-            PluginEdit::configPlugin('SimpleStarPlugin', ['mail' => []]);
+            PluginEdit::configPlugin('SimpleStarPlugin', $settings);
             return;
         }
-        MailSettings::submit(is_array($settings['mail'] ?? null) ? $settings['mail'] : []);
+        MailSettings::submit($settings);
     }
 
     public static function mailOptions(): array
@@ -153,12 +163,13 @@ class Plugin implements PluginInterface
         return hash('sha256', 'guest:' . $id);
     }
 
-    public static function publicContent(array $cids): Query
+    public static function publicContent(?array $cids = null): Query
     {
-        return Db::get()->select('cid')->from('table.contents')
-            ->where('cid IN ?', $cids)->where('type IN ?', ['post', 'page'])
+        $query = Db::get()->select('cid')->from('table.contents')
+            ->where('type IN ?', ['post', 'page'])
             ->where('status = ?', 'publish')->where('created < ?', Options::alloc()->time)
             ->where("password IS NULL OR password = ''");
+        return $cids === null ? $query : $query->where('cid IN ?', $cids);
     }
 
     /** @return array<int, array{count:int, names:string[], liked:bool}> */

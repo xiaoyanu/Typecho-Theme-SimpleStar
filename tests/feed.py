@@ -3,6 +3,7 @@ import hashlib
 import os
 import re
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import sync_playwright, expect
@@ -195,7 +196,7 @@ class Touch(SiteTest):
     def test_search_waits_for_ime_confirmation(self):
         self.find("[data-search]").tap()
         field = self.find("#search input")
-        expect(self.find("#hits .result")).to_have_count(4)
+        expect(self.find("#results")).to_be_hidden()
         field.evaluate("""el => {
             el.dispatchEvent(new CompositionEvent('compositionstart'));
             el.value = '唯一线索';
@@ -684,6 +685,7 @@ class Feed(SiteTest):
     def test_sidebar_survives_category_navigation_and_history(self):
         self.page.set_viewport_size({"width": 820, "height": 390})
         self.page.emulate_media(reduced_motion="reduce")
+        expect(self.page).to_have_title("Hello World - 写代码，也写生活。")
         sidebar = self.find(".sidebar")
         sidebar.locator(".toggle-topics").click()
         category = sidebar.get_by_text("开发札记")
@@ -691,6 +693,8 @@ class Feed(SiteTest):
         top = sidebar.evaluate("el => { window.originalSidebar = el; return el.scrollTop }")
         self.assertGreater(top, 0)
         self.find("#page").evaluate("el => el.scrollTop = 250")
+        back_top = self.page.get_by_role("button", name="回到顶部")
+        expect(back_top).to_be_in_viewport()
 
         def check_sidebar(label):
             expect(self.find(".head h1")).to_have_text(label)
@@ -702,6 +706,7 @@ class Feed(SiteTest):
 
         category.click()
         check_sidebar("开发札记")
+        expect(back_top).to_be_hidden()
         self.assertEqual(self.page.url, category.get_attribute("href"))
         self.assertEqual(self.find("#page").evaluate("el => el.scrollTop"), 0)
         self.find("#page").evaluate("el => el.scrollTop = 180")
@@ -714,6 +719,11 @@ class Feed(SiteTest):
         check_sidebar("默认分类")
         self.find(".head .back").click()
         expect(self.find(".head h1")).to_have_text("最近动态")
+        expect(self.page).to_have_title("Hello World - 写代码，也写生活。")
+        self.find("#page").evaluate("el => el.scrollTop = 320")
+        back_top.click()
+        expect(self.find("#page")).to_have_js_property("scrollTop", 0)
+        expect(back_top).to_be_hidden()
         expect(sidebar.locator("[aria-current]")).to_have_text("首页")
         self.assertEqual(sidebar.evaluate("el => el.scrollTop"), top)
         expect(category).to_be_visible()
@@ -769,10 +779,17 @@ class Feed(SiteTest):
 
     def test_phone_scrolls_as_one_page(self):
         self.page.set_viewport_size({'width': 390, 'height': 720})
+        back_top = self.page.get_by_role('button', name='回到顶部')
+        expect(back_top).to_be_hidden()
         self.page.evaluate('window.scrollTo(0, 420)')
         self.assertGreater(self.page.evaluate('scrollY'), 0)
         self.assertEqual(self.find('#page').evaluate('el => el.scrollTop'), 0)
         expect(self.find('.bio')).not_to_be_in_viewport()
+        expect(back_top).to_be_in_viewport()
+        back_top.click()
+        self.page.wait_for_function('scrollY === 0')
+        expect(back_top).to_be_hidden()
+        expect(self.find('.bio')).to_be_in_viewport()
 
     def test_whole_comment_replies_except_linked_avatar(self):
         rows = self.find("#post-3 .comment-row")
@@ -1045,6 +1062,24 @@ class Feed(SiteTest):
         self.find("#post-6 .expand").click()
         expect(self.find("#post-6 .post-content")).not_to_be_visible()
 
+    def test_search_only_requests_nonempty_keywords(self):
+        self.assertEqual(self.page.request.get(HOME, params={"simplestar_search": "  "}).json(), [])
+        queries = []
+        self.page.on("request", lambda req: queries.append(req.url) if "simplestar_search=" in req.url else None)
+        self.find("[data-search]").click()
+        field = self.find("#search input")
+        expect(field).to_be_focused()
+        expect(self.find("#results")).to_be_hidden()
+        field.fill("唯一线索")
+        expect(self.find("#hits .result")).to_have_count(1)
+        field.fill("  ")
+        expect(self.find("#results")).to_be_hidden()
+        expect(self.find("#hits .result")).to_have_count(0)
+        self.find("[data-close-search]").click()
+        self.find("[data-search]").click()
+        expect(self.find("#results")).to_be_hidden()
+        self.assertEqual(len(queries), 1, queries)
+
     def test_public_category_search_and_cross_page_location(self):
         self.assertEqual(self.page.request.get(HOME, params={"simplestar_search": "保密内容"}).json(), [])
         self.assertEqual(self.page.request.get(HOME, params={"simplestar_search": "_%"}).json(), [])
@@ -1080,10 +1115,11 @@ class Feed(SiteTest):
                 return [...samples, dialog.offsetHeight];
             }""")
 
+        field = dialog.locator("input")
+        field.fill("开发札记")
         expect(self.find("#hits .result")).to_have_count(4)
         opening = heights()
         self.assertTrue(any(opening[0] < h < opening[-1] for h in opening), opening)
-        field = dialog.locator("input")
         field.fill("唯一线索")
         field.press("Enter")
         expect(self.find("#hits .result")).to_have_count(1)
@@ -1099,6 +1135,7 @@ class Feed(SiteTest):
     def test_search_dismiss_fades_without_changing_size(self):
         self.page.emulate_media(reduced_motion="no-preference")
         self.find("[data-search]").press("Enter")
+        self.find("#search input").fill("开发札记")
         expect(self.find("#hits .result")).to_have_count(4)
         frames = self.find("#search").evaluate("""async dialog => {
             await Promise.allSettled(dialog.getAnimations({subtree:true}).map(a => a.finished));
@@ -1116,10 +1153,11 @@ class Feed(SiteTest):
         expect(self.find("#search")).not_to_be_visible()
         expect(self.find("[data-search]")).to_be_focused()
 
-    def test_search_from_archive_opens_recent_update_in_home_feed(self):
+    def test_search_from_archive_opens_first_page_result_in_home_feed(self):
         self.page.goto(HOME + "?simplestar_archive=1")
         self.find(".toggle-topics").click()
         self.find("[data-search]").click()
+        self.find("#search input").fill("窗边")
         self.find("#hits .result").filter(has_text="窗边的新工位").click()
         self.page.wait_for_url(HOME + "#post-3", wait_until="commit")
         expect(self.find("h1")).to_have_text("最近动态")
@@ -1209,6 +1247,29 @@ class Feed(SiteTest):
             self.assertIn("opacity", properties)
         expect(panel).to_be_hidden()
 
+    def test_sitemap_switch_without_smtp(self):
+        url = HOME + "index.php/sitemap.xml"
+        response = self.page.request.get(url)
+        self.assertEqual(response.status, 200)
+        self.assertIn("application/xml", response.headers["content-type"])
+        root = ET.fromstring(response.body())
+        ns = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+        self.assertEqual(root.tag, ns + "urlset")
+        links = [item.findtext(ns + "loc") for item in root.findall(ns + "url")]
+        self.assertCountEqual(links, [HOME, HOME + "index.php/start-page.html"] + [
+            HOME + f"index.php/archives/{cid}/" for cid in (1, 3, 4, 5, 6)])
+        self.login("options-plugin.php?config=SimpleStarPlugin")
+        switch = self.page.get_by_role("switch", name=re.compile("站点地图|网站地图"))
+        expect(self.find('#simplestar-mail a[href$="sitemap.xml"]')).to_have_attribute("href", url)
+        expect(switch).to_be_checked()
+        for enabled in (False, True):
+            switch.set_checked(enabled)
+            self.find("#simplestar-mail [type=submit]").click()
+            expect(self.find("#ss-save-status")).to_contain_text("已保存")
+            self.page.reload(wait_until="domcontentloaded")
+            self.assertEqual(switch.is_checked(), enabled)
+            self.assertEqual(self.page.request.get(url).status, 200 if enabled else 404)
+
     def test_compact_layout_saved_in_typecho(self):
         self.login("themes.php")
         theme = self.find("#theme-SimpleStar")
@@ -1235,6 +1296,7 @@ class Feed(SiteTest):
         try:
             layout("list")
             self.page.goto(HOME)
+            expect(self.page).to_have_title("Hello World - 写代码，也写生活。")
             expect(self.find(".row > .result")).to_have_count(3)
             expect(self.find("#post-3 .byline")).to_contain_text("开发札记")
             self.find("#post-4 > .result").click()

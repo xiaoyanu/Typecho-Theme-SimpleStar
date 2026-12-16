@@ -8,7 +8,13 @@
 }
 #simplestar-mail * {box-sizing:border-box}
 #simplestar-mail [hidden] {display:none!important}
-#simplestar-mail header {margin:0 calc(-1 * var(--ss-pad)); padding:20px var(--ss-pad) 17px; border-bottom:1px solid var(--ss-line)}
+#simplestar-mail header {margin:0 calc(-1 * var(--ss-pad)); padding:16px var(--ss-pad) 0; border-top:1px solid var(--ss-line)}
+#simplestar-mail #ss-sitemap {list-style:none; padding:20px 0; margin:0}
+#ss-sitemap li {padding:0; margin:0}
+#ss-sitemap li>span {display:flex; flex-direction:row-reverse; align-items:center; gap:12px; margin:0}
+#simplestar-mail #ss-sitemap label {flex:1; font-size:16px; font-weight:650; cursor:pointer}
+#ss-sitemap .description {margin:4px 0 0; font-size:13px}
+#ss-sitemap a {color:var(--ss-link); text-decoration:underline; text-underline-offset:3px}
 #simplestar-mail h2 {color:inherit; line-height:1.5; font-family:inherit; font-size:18px; font-weight:650; margin:3px 0 0}
 #simplestar-mail small {color:var(--ss-dim); display:block; font-size:12.5px; font-weight:400; line-height:1.65}
 #simplestar-mail summary, #simplestar-mail summary span, #simplestar-mail button, #simplestar-mail .ss-rule {display:flex; gap:8px; align-items:center}

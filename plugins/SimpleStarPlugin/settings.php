@@ -26,7 +26,7 @@ $rules = [
 ];
 ?>
 <link rel="stylesheet" href="<?= $url ?>mail.css?t=<?= filemtime(__DIR__ . '/mail.css') ?>">
-<header><small>SimpleStar 配套插件</small><h2>评论邮件通知</h2></header>
+<header><h2>评论邮件通知</h2></header>
 <details open id="ss-smtp">
     <summary><?php $icon('mail') ?>发信设置<span id="ss-encryption"><?php $icon('lock-keyhole') ?><span>自动加密</span></span><?php $icon('chevron-down') ?></summary>
     <div class="ss-fields">

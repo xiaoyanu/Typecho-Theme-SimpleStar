@@ -27,7 +27,7 @@ class ReleaseTest(unittest.TestCase):
                 plugin, = (work / "dist").glob("SimpleStarPlugin-*.zip")
                 with ZipFile(plugin) as archive:
                     for name in ("CommentMail.php", "MailSettings.php", "MailTemplate.php", "MailTransport.php",
-                                 "Reminder.php", "letter.php", "settings.php", "mail.css", "mail.js",
+                                 "Reminder.php", "Sitemap.php", "letter.php", "settings.php", "mail.css", "mail.js",
                                  "vendor/phpmailer/PHPMailer.php", "vendor/phpmailer/SMTP.php",
                                  "vendor/phpmailer/Exception.php", "vendor/phpmailer/LICENSE"):
                         entry = "SimpleStarPlugin/" + name

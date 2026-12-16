@@ -146,23 +146,22 @@ function simpleStarSearchFeedUrls(Archive $home, Contents $matches): array
 // 只查询公开文章。即使请求来自已登录的站长，也不让私密内容进入搜索结果。
 function simpleStarSearch(string $query, Archive $home): array
 {
+    if (!preg_match('/\S/u', $query)) return [];
     $db = Db::get();
     $rows = Contents::allocWithAlias('simplestar-search');
+    // 与前端高亮一样按字面搜索，代码中的下划线和百分号不能当作通配符。
+    $position = $db->getAdapter()->getDriver() === 'pgsql' ? 'STRPOS' : 'INSTR';
+    $contains = static fn($field) => "$position(LOWER($field), LOWER(?)) > 0";
     $select = $rows->select('table.contents.*')->where('table.contents.type = ?', 'post')
         ->where('table.contents.status = ?', 'publish')->where('table.contents.created < ?', Options::alloc()->time)
-        ->where('table.contents.password IS NULL OR table.contents.password = ?', '');
-    if ($query !== '') {
-        // 与前端高亮一样按字面搜索，代码中的下划线和百分号不能当作通配符。
-        $position = $db->getAdapter()->getDriver() === 'pgsql' ? 'STRPOS' : 'INSTR';
-        $contains = static fn($field) => "$position(LOWER($field), LOWER(?)) > 0";
-        $select->join('table.relationships', 'table.contents.cid = table.relationships.cid', Db::LEFT_JOIN)
-            ->join('table.metas', 'table.relationships.mid = table.metas.mid', Db::LEFT_JOIN)
-            ->where($contains('table.contents.title') . ' OR ' . $contains('table.contents.text')
-                . ' OR (table.metas.type = ? AND ' . $contains('table.metas.name') . ')',
-                $query, $query, 'category', $query)
-            ->group('table.contents.cid');
-    }
-    $db->fetchAll($select->order('table.contents.created', Db::SORT_DESC)->limit($query === '' ? 4 : 20), [$rows, 'push']);
+        ->where('table.contents.password IS NULL OR table.contents.password = ?', '')
+        ->join('table.relationships', 'table.contents.cid = table.relationships.cid', Db::LEFT_JOIN)
+        ->join('table.metas', 'table.relationships.mid = table.metas.mid', Db::LEFT_JOIN)
+        ->where($contains('table.contents.title') . ' OR ' . $contains('table.contents.text')
+            . ' OR (table.metas.type = ? AND ' . $contains('table.metas.name') . ')',
+            $query, $query, 'category', $query)
+        ->group('table.contents.cid')->order('table.contents.created', Db::SORT_DESC)->limit(20);
+    $db->fetchAll($select, [$rows, 'push']);
     $ids = $rows->toArray('cid');
     if (!$ids) return [];
     $feedUrls = simpleStarSearchFeedUrls($home, $rows);
@@ -176,7 +175,7 @@ function simpleStarSearch(string $query, Archive $home): array
     $results = [];
     while ($rows->next()) {
         $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $rows->content))));
-        $match = $query === '' ? false : mb_stripos($text, $query);
+        $match = mb_stripos($text, $query);
         $start = max(0, (int) $match - 15);
         $results[] = [
             'cid' => (int) $rows->cid,

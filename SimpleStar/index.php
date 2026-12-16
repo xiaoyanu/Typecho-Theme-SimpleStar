@@ -50,7 +50,7 @@ $defaultAvatar = $asset('media/avatar.svg');
 $avatarUrl = simpleStarValidUrl($settings['blogAvatar']) ? simpleStarEscape($settings['blogAvatar']) : $defaultAvatar;
 $avatar = '<img class="face" src="' . $avatarUrl . '" data-fallback="' . $defaultAvatar . '" alt="">';
 $author = simpleStarEscape($settings['author']);
-$site = simpleStarEscape(html_entity_decode($options->title));
+$site = html_entity_decode($options->title);
 $defaultCover = $asset('media/cover.svg');
 $cover = simpleStarValidUrl($settings['cover']) ? simpleStarEscape($settings['cover']) : $defaultCover;
 $single = $this->is('single');
@@ -58,7 +58,8 @@ $nativeArchive = $options->frontPage !== 'recent' && $options->frontArchive;
 $hasArchive = $nativeArchive || $options->frontPage === 'recent';
 $archiveUrl = $nativeArchive ? simpleStarEscape(\Typecho\Router::url('archive', [], $options->index)) : $home . '?simplestar_archive=1';
 $archive = $nativeArchive ? $this->is('front') : ($this->is('index') && !$single && $this->request->get('simplestar_archive') === '1');
-$homeFeed = $this->is('index') && !$single && !$archive && !$friendsPage;
+$isHome = $this->is('index') && !$archive && !$friendsPage;
+$homeFeed = $isHome && !$single;
 $stream = !$single && !$archive && $settings['layout'] === 'stream';
 $discussion = null;
 if ($friendsPage) {
@@ -85,9 +86,11 @@ if ($friendsPage) {
         require __DIR__ . '/articles.php';
         $this->response->throwJson(['html' => ob_get_clean(), 'posts' => $discussion['posts']]);
     }
-    $heading = $archive ? '归档' : (simpleStarEscape(html_entity_decode($single ? $this->title : ($this->getArchiveTitle() ?? '')))
+    $heading = $archive ? '归档' : (html_entity_decode($single ? $this->title : ($this->getArchiveTitle() ?? ''))
         ?: ($stream ? '最近动态' : '最近更新'));
 }
+$bio = trim($settings['bio']);
+$pageTitle = $isHome ? $site . ($bio === '' ? '' : ' - ' . $bio) : $heading . ' · ' . $site;
 // 分栏导航直接请求目标网址，评论和密码表单的令牌与浏览器地址一致。
 $partial = $this->request->isGet() && $this->request->getHeader('X-SimpleStar-Page') === '1';
 $this->response->setHeader('Vary', 'X-SimpleStar-Page');
@@ -101,7 +104,7 @@ if ($partial) {
 <head>
     <meta charset="<?= simpleStarEscape($options->charset) ?>">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title><?= $heading ?> · <?= $site ?></title>
+    <title><?= simpleStarEscape($pageTitle) ?></title>
     <link rel="stylesheet" href="<?= $asset('style.css') ?>">
     <link rel="stylesheet" href="<?= $asset('scrollbar.css') ?>">
     <link rel="stylesheet" href="<?= $asset('emoji.css') ?>">
@@ -116,7 +119,7 @@ if ($partial) {
         <button data-appearance aria-label="切换明暗模式"><?= simpleStarIcon('moon') ?></button>
         <div class="bio"><?= $avatar ?><strong><?= $author ?></strong><p><?= simpleStarEscape($settings['bio']) ?></p></div>
         <nav aria-label="博客导航">
-            <a href="<?= $home ?>"<?= $this->is('index') && !$archive && !$friendsPage ? ' aria-current="page"' : '' ?>><?= simpleStarIcon('house') ?>首页</a>
+            <a href="<?= $home ?>"<?= $isHome ? ' aria-current="page"' : '' ?>><?= simpleStarIcon('house') ?>首页</a>
             <?php if ($hasArchive): ?>
             <a href="<?= $archiveUrl ?>"<?= $archive ? ' aria-current="page"' : '' ?>><?= simpleStarIcon('archive') ?>归档</a>
             <?php endif; ?>
@@ -157,7 +160,7 @@ if ($partial) {
     <div class="cover"><img src="<?= $cover ?>" data-fallback="<?= $defaultCover ?>" alt="博客封面"></div>
     <?php endif; ?>
     <header class="head">
-        <h1><?= $heading ?></h1>
+        <h1><?= simpleStarEscape($heading) ?></h1>
         <?php if ($this->is('category')): ?>
             <a class="back" href="<?= $home ?>">全部文章 <?= simpleStarIcon('chevron-right', 15) ?></a>
         <?php elseif (!$single && !$archive && $this->have()): ?>
@@ -168,7 +171,7 @@ if ($partial) {
     <?php endif; ?>
     <?php
     $variables = [
-        '{year}' => (new \Typecho\Date())->year, '{site}' => html_entity_decode($options->title),
+        '{year}' => (new \Typecho\Date())->year, '{site}' => $site,
         '{url}' => $options->siteUrl, '{author}' => $settings['author'], '{theme}' => 'SimpleStar', '{typecho}' => 'Typecho',
     ];
     $left = simpleStarFooterText($settings['footerLeft'], $variables);
@@ -191,7 +194,7 @@ if ($partial) {
     elseif ($this->is('index')) $current = $options->siteUrl;
     $this->response->throwJson([
         'html' => ob_get_clean(),
-        'title' => html_entity_decode($heading . ' · ' . $site),
+        'title' => $pageTitle,
         'current' => $current,
         'feed' => $homeFeed,
     ]);
@@ -204,10 +207,11 @@ if ($partial) {
         <input type="search" aria-label="搜索文章" aria-controls="results" placeholder="搜索标题、正文或分类" maxlength="120" autocomplete="off">
         <button data-close-search aria-label="关闭搜索"><?= simpleStarIcon('x', 20) ?></button>
     </div>
-    <div id="results"><p role="status" class="hint"></p><div id="hits"></div></div>
+    <div id="results" hidden><p role="status" class="hint"></p><div id="hits"></div></div>
     <template id="hit-arrow"><?= simpleStarIcon('chevron-right', 17) ?></template>
 </dialog>
 </div>
+<button id="back-top" type="button" aria-label="回到顶部" title="回到顶部" hidden><?= simpleStarIcon('arrow-up-to-line', 20) ?></button>
 </main>
 <script src="<?= $asset('motion.js') ?>"></script>
 <script src="<?= $asset('emoji.js') ?>"></script>

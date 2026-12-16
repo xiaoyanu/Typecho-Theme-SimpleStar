@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>阿屿的小栈 · 文章</title>
+<title>阿屿的小栈</title>
 <link rel="stylesheet" href="../SimpleStar/style.css">
 <link rel="stylesheet" href="../SimpleStar/scrollbar.css">
 <link rel="stylesheet" href="../SimpleStar/emoji.css">
@@ -11,12 +11,13 @@
 <body>
 <main id="sandbox">
 <div id="switches"></div>
-<div id="frame"><div id="layout"><aside><div class="sidebar"></div></aside><section id="page" aria-label="博客内容"></section></div>
+<div id="frame"><div id="layout"><aside><div class="sidebar"></div></aside><section id="page" aria-label="博客内容" tabindex="0"></section></div>
 <dialog id="search" aria-label="搜索文章">
  <div class="field"><input type="search" aria-label="搜索文章" aria-controls="results" placeholder="搜索标题、正文或分类" autocomplete="off"><button data-close-search aria-label="关闭搜索"></button></div>
- <div id="results"><p role="status" class="hint"></p><div id="hits"></div></div>
+ <div id="results" hidden><p role="status" class="hint"></p><div id="hits"></div></div>
 </dialog>
 </div>
+<button id="back-top" type="button" aria-label="回到顶部" title="回到顶部" hidden></button>
 </main>
 <script src="../SimpleStar/icons.js"></script>
 <script src="../SimpleStar/settings.js"></script>
@@ -30,6 +31,7 @@
 const photos=[['media/workspace.webp','刚挪到窗边的书桌'],['media/cat.webp','抢了工位的橘猫']];
 
 const paths={
+  'arrow-up-to-line':simpleStarIcons['arrow-up-to-line'],
   play:'<path d="M7 4v16l13-8Z"/>',
   moon:'<path d="M20.8 13.2A9 9 0 0 1 10.9 3.3a9 9 0 1 0 9.9 9.9Z"/>',
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
@@ -356,13 +358,19 @@ function byline(i,searching=false){
 }
 function findPosts(){
  const query=searchInput.value.trim().toLowerCase();
+ if(!query){
+  simpleStarMotion.stop(results);
+  results.hidden=true;
+  hits.replaceChildren();
+  return;
+ }
  const ids=posts.map((_,i)=>i).filter(i=>[posts[i].title,posts[i].cat,articles[i].text].some(t=>t.toLowerCase().includes(query)));
  const hint=results.querySelector('.hint');
  simpleStarMotion.swap(results,results,()=>{
   results.hidden=false;
   hint.classList.toggle('empty',!ids.length);
-  hint.textContent=!query?'最近更新':ids.length?`找到 ${ids.length} 篇文章`:'没有找到相关文章，换个词试试。';
-  hits.innerHTML=(query?ids:ids.slice(0,4)).map(i=>`<button class="result" data-hit="${i}">${byline(i,true)}${icon('right',17)}</button>`).join('');
+  hint.textContent=ids.length?`找到 ${ids.length} 篇文章`:'没有找到相关文章，换个词试试。';
+  hits.innerHTML=ids.map(i=>`<button class="result" data-hit="${i}">${byline(i,true)}${icon('right',17)}</button>`).join('');
   results.scrollTop=0;
  },true);
 }
@@ -397,7 +405,6 @@ searchInput.addEventListener('keydown',e=>{
  if(e.key==='ArrowDown'){e.preventDefault();hits.querySelector('button')?.focus()}
 });
 searchInput.addEventListener('input',findPosts);
-searchDialog.addEventListener('close',()=>{if(!searchDialog.open){hits.replaceChildren()}});
 function friendsPage(){
  const avatars=new Map(ThemePreview.defaults.friends.map((f,i)=>[f.avatar,sketches[[2,8,5,1,0,3][i]][0]]));
  const links=settings.friends.map(({name,url,avatar,description})=>{
@@ -427,6 +434,8 @@ function draw(){
  page.style.setProperty('--summary-lines',settings.lines);
  for(const post of discussions)post.comments.sort((a,b)=>settings.commentOrder==='desc'?b.coid-a.coid:a.coid-b.coid);
  controls();page.innerHTML=screenBody();
+ const site='阿屿的小栈',bio=settings.bio.trim();
+ document.title=state.page==='home'&&!state.category?site+(bio?' - '+bio:''):page.querySelector('h1').textContent+' · '+site;
  for(const post of page.querySelectorAll('.post')){
   const i=Number(post.dataset.post);
   if(!articles[i].folded)simpleStarWrapSummary(document.getElementById('body-'+i),articles[i].text);
@@ -467,8 +476,8 @@ document.addEventListener('click',e=>{
   setAppearance();return;
  }
  if('search'in d){
-  simpleStarMotion.stop(results);results.hidden=true;
-  searchDialog.showModal();searchInput.select();findPosts();return;
+  searchInput.value='';findPosts();
+  searchDialog.showModal();searchInput.focus();return;
  }
  if('hit'in d){locatePost(Number(d.hit));return}
  if(searchDialog.contains(el))return;
@@ -506,6 +515,8 @@ window.addEventListener('storage',event=>{
  if(event.key===ThemePreview.key)applySettings(ThemePreview.read());
 });
 simpleStarMotion.bindSidebar(aside);
+document.getElementById('back-top').innerHTML=icon('arrow-up-to-line',20);
+simpleStarMotion.bindBackTop(page);
 renderSidebar();
 // 静态预览没有 Typecho 路由，通过查询参数在目标窗口显示示例页面或分类。
 const params=new URLSearchParams(location.search);
