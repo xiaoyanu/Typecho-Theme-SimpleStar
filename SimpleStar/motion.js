@@ -33,22 +33,64 @@ const simpleStarMotion = (() => {
     let start = panel.getBoundingClientRect().height;
     stop(panel);
     button.setAttribute('aria-expanded', String(open));
-    // 手机菜单在宽屏下始终可见，仍交给容器查询控制。
-    if (!button.matches('.menu-toggle')) panel.hidden = !open;
+    panel.hidden = !open;
     // 收起时立即禁止点击和键盘进入，保留画面到过渡结束。
     panel.inert = !open;
     const end = open ? panel.getBoundingClientRect().height : 0;
     if (open && button.matches('.toggle-topics')) {
-      const sidebar = button.closest('.sidebar');
-      const overflow = panel.getBoundingClientRect().bottom - sidebar.getBoundingClientRect().bottom;
+      const topics = button.closest('.topics');
+      const scroller = getComputedStyle(topics).overflowY === 'auto' ? topics : button.closest('.sidebar');
+      const overflow = panel.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom;
       if (overflow > 0) {
         // 可滚动高度由展开后的菜单决定，此时只做淡入，以免滚动距离被第一帧截短。
         start = end;
-        sidebar.scrollBy({top:Math.max(0, Math.min(overflow, button.offsetTop - sidebar.scrollTop)),
+        scroller.scrollBy({top:Math.max(0, Math.min(Math.ceil(overflow), button.offsetTop - scroller.scrollTop)),
           behavior:reduced.matches ? 'instant' : 'smooth'});
       }
     }
     resize(panel, start, end, open);
+  }
+  function bindSidebar(sidebar) {
+    let more;
+    function close() {
+      more?.setAttribute('aria-expanded', 'false');
+      more = null;
+    }
+    sidebar.addEventListener('click', event => {
+      const item = event.target.closest('button, a');
+      if (!item) return;
+      if (item.matches('.toggle-topics')) {
+        const children = document.getElementById(item.getAttribute('aria-controls'));
+        disclose(item, children, item.getAttribute('aria-expanded') !== 'true');
+      } else if (item.matches('.menu-toggle') && item !== more) {
+        // 根据导航栏两侧的可用高度定位，避免长简介把浮层挤到屏幕之外。
+        const rect = item.closest('nav').getBoundingClientRect();
+        const panel = sidebar.querySelector('.topics');
+        const above = rect.top > innerHeight - rect.bottom;
+        panel.dataset.side = above ? 'top' : 'bottom';
+        panel.style.setProperty('--more-offset', (above ? innerHeight - rect.top : rect.bottom) + 8 + 'px');
+        panel.style.setProperty('--more-right', (document.documentElement.clientWidth - rect.right) + 'px');
+        more = item;
+        more.setAttribute('aria-expanded', 'true');
+      } else close();
+    });
+    function outside(event) {
+      if (more && !event.target.closest('.menu-toggle, .topics')) close();
+    }
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('focusin', outside);
+    document.addEventListener('keydown', event => {
+      if (more && event.key === 'Escape') {
+        more.focus({preventScroll:true});
+        close();
+      }
+    });
+    window.addEventListener('scroll', close, {passive:true});
+    window.addEventListener('resize', () => {
+      close();
+      sidebar.querySelector('.topics')?.removeAttribute('data-side');
+    });
+    window.addEventListener('popstate', close);
   }
   function swap(before, after, change, open) {
     const rect = before.getBoundingClientRect();
@@ -60,5 +102,30 @@ const simpleStarMotion = (() => {
     const large = Math.abs(rect.height - end) > innerHeight || rect.top + end < 0;
     resize(after, large ? end : rect.height, end, open);
   }
-  return {disclose, swap, stop};
+  function searchDialog(dialog, cancelSearch) {
+    async function close() {
+      if (!dialog.open || dialog.classList.contains('closing')) return false;
+      cancelSearch?.();
+      // 原生 close() 会立即移出顶层，先保持弹窗布局完成淡出。
+      dialog.classList.add('closing');
+      if (!reduced.matches && dialog.getAnimations) {
+        await Promise.allSettled(dialog.getAnimations().map(animation => animation.finished));
+      }
+      dialog.close();
+      dialog.classList.remove('closing');
+      return true;
+    }
+    dialog.oncancel = event => {
+      event.preventDefault();
+      close();
+    };
+    dialog.onclick = event => {
+      const rect = dialog.getBoundingClientRect();
+      const outside = event.clientX < rect.left || event.clientX > rect.right ||
+        event.clientY < rect.top || event.clientY > rect.bottom;
+      if (event.target.closest('[data-close-search]') || (event.target === dialog && outside)) close();
+    };
+    return close;
+  }
+  return {disclose, swap, stop, bindSidebar, searchDialog};
 })();

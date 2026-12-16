@@ -19,7 +19,8 @@ $options = $this->options;
 simpleStarHandleComment($this);
 if ($this->is('index') && isset($_GET['simplestar_search'])) {
     $query = is_string($_GET['simplestar_search']) ? trim($_GET['simplestar_search']) : '';
-    $this->response->throwJson(simpleStarSearch(mb_substr($query, 0, 120), $options->time));
+    $this->response->setHeader('Cache-Control', 'private, no-store');
+    $this->response->throwJson(simpleStarSearch(mb_substr($query, 0, 120), $this));
 }
 
 $settings = simpleStarDefaults();
@@ -57,7 +58,9 @@ $nativeArchive = $options->frontPage !== 'recent' && $options->frontArchive;
 $hasArchive = $nativeArchive || $options->frontPage === 'recent';
 $archiveUrl = $nativeArchive ? simpleStarEscape(\Typecho\Router::url('archive', [], $options->index)) : $home . '?simplestar_archive=1';
 $archive = $nativeArchive ? $this->is('front') : ($this->is('index') && !$single && $this->request->get('simplestar_archive') === '1');
+$homeFeed = $this->is('index') && !$single && !$archive && !$friendsPage;
 $stream = !$single && !$archive && $settings['layout'] === 'stream';
+$discussion = null;
 if ($friendsPage) {
     $heading = '友人帐';
 } else {
@@ -86,6 +89,13 @@ if ($friendsPage) {
     $heading = $archive ? '归档' : (simpleStarEscape(html_entity_decode($single ? $this->title : ($this->getArchiveTitle() ?? '')))
         ?: ($stream ? '最近动态' : '最近更新'));
 }
+// 分栏导航直接请求目标网址，评论和密码表单的令牌与浏览器地址一致。
+$partial = $this->request->isGet() && $this->request->getHeader('X-SimpleStar-Page') === '1';
+$this->response->setHeader('Vary', 'X-SimpleStar-Page');
+if ($partial) {
+    $this->response->setHeader('Cache-Control', 'private, no-store');
+    ob_start();
+} else {
 ?>
 <!doctype html>
 <html lang="zh-CN" data-mode="<?= simpleStarEscape($settings['mode']) ?>" data-appearance="<?= $settings['mode'] === 'dark' ? 'dark' : 'light' ?>">
@@ -94,12 +104,13 @@ if ($friendsPage) {
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title><?= $heading ?> · <?= $site ?></title>
     <link rel="stylesheet" href="<?= $asset('style.css') ?>">
-    <?php if (!$friendsPage): ?><link rel="stylesheet" href="<?= $asset('emoji.css') ?>"><?php endif; ?>
+    <link rel="stylesheet" href="<?= $asset('scrollbar.css') ?>">
+    <link rel="stylesheet" href="<?= $asset('emoji.css') ?>">
     <?php $this->header(); ?>
 </head>
 <body>
 <main id="sandbox">
-<div id="frame" data-home="<?= $home ?>" data-archive="<?= $hasArchive ? $archiveUrl : '' ?>">
+<div id="frame" data-home="<?= $home ?>"<?= $homeFeed ? ' data-feed' : '' ?>>
 <div id="layout">
 <aside>
     <div class="sidebar">
@@ -112,12 +123,13 @@ if ($friendsPage) {
             <?php endif; ?>
             <button data-search aria-haspopup="dialog" aria-controls="search"><?= simpleStarIcon('search') ?>搜索</button>
             <?php if ($menu): ?>
-            <button class="menu-toggle" aria-expanded="false" aria-controls="sidebar-items"><?= simpleStarIcon('menu') ?>菜单</button>
+            <button class="menu-toggle" aria-expanded="false" aria-controls="sidebar-items"><?= simpleStarIcon('ellipsis') ?>更多</button>
             <?php endif; ?>
         </nav>
         <?php if ($menu): ?><div class="topics" id="sidebar-items"><?= $menu ?></div><?php endif; ?>
     </div>
 </aside>
+<?php } ?>
 <section id="page" aria-label="博客内容" tabindex="0" style="--summary-lines:<?= (int) $settings['lines'] ?>;--emoji-image:url('<?= $asset('media/emoji.png') ?>')">
     <?php if ($friendsPage): ?>
     <header class="head"><h1>友人帐</h1><?php if ($friends): ?><span class="count">共 <?= count($friends) ?> 位朋友</span><?php endif; ?></header>
@@ -168,7 +180,24 @@ if ($friendsPage) {
         <?php if ($right !== ''): ?><span class="foot-right"><?= $right ?></span><?php endif; ?>
     </footer>
     <?php endif; ?>
+    <?php if ($discussion): ?>
+    <script type="application/json" id="discussion-data"><?= json_encode($discussion, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
+    <?php endif; ?>
 </section>
+<?php
+if ($partial) {
+    $current = $this->getArchiveUrl();
+    if ($friendsPage) $current = $options->siteUrl . '?simplestar_friends=1';
+    elseif ($archive) $current = html_entity_decode($archiveUrl);
+    elseif ($this->is('index')) $current = $options->siteUrl;
+    $this->response->throwJson([
+        'html' => ob_get_clean(),
+        'title' => html_entity_decode($heading . ' · ' . $site),
+        'current' => $current,
+        'feed' => $homeFeed,
+    ]);
+}
+?>
 </div>
 <dialog id="search" aria-label="搜索文章">
     <div class="field">
@@ -182,15 +211,12 @@ if ($friendsPage) {
 </div>
 </main>
 <script src="<?= $asset('motion.js') ?>"></script>
-<?php if (!$friendsPage): ?>
-<script type="application/json" id="discussion-data"><?= json_encode($discussion, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
 <script src="<?= $asset('emoji.js') ?>"></script>
 <script src="<?= $asset('interactions.js') ?>"></script>
 <script src="<?= $asset('gallery.js') ?>"></script>
-<?php endif; ?>
 <?php
 $cdnSettings = [];
-if (!$friendsPage && $settings['assetSource'] === 'cdn') {
+if ($settings['assetSource'] === 'cdn') {
     foreach (['cdnCore', 'cdnLightbox', 'cdnVideo', 'cdnCss'] as $key) {
         if ($settings[$key] !== '' && simpleStarValidHttpUrl($settings[$key])) {
             $cdnSettings[$key] = $settings[$key];

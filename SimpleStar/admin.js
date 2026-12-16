@@ -13,11 +13,14 @@ if(live){
 }
 const container=mount?mount.attachShadow({mode:'open'}):document.body;
 if(mount){
- const css=document.createElement('link');
- css.rel='stylesheet';
  const script=new URL(document.currentScript.src);
- css.href=new URL('admin.css'+script.search,script);
- container.append(css);
+ for(const file of ['admin.css','scrollbar.css']){
+  const css=document.createElement('link');
+  css.rel='stylesheet';
+  css.href=new URL(file+script.search,script);
+  container.append(css);
+  if(file==='scrollbar.css')document.head.append(css.cloneNode());
+ }
 }
 const template=document.createElement('template');
 template.innerHTML=`

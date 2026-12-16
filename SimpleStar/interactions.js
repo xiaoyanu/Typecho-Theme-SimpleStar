@@ -96,7 +96,7 @@ async function simpleStarLoadComments(href, direction, coid, signal) {
 }
 
 // 主题和静态预览共用交互。访客资料只从当前页面和 Typecho 记忆的字段中读取。
-function simpleStarInteractions(options) {
+function simpleStarInteractions(options, signal) {
   let {posts, visitor, threaded, likeUrl, request} = options;
   const threads = new WeakMap();
   request ||= submit;
@@ -165,8 +165,8 @@ function simpleStarInteractions(options) {
       content.dispatchEvent(new Event('input', {bubbles:true}));
     }
   }
-  document.addEventListener('copy', copyComment);
-  document.addEventListener('cut', copyComment);
+  document.addEventListener('copy', copyComment, {signal});
+  document.addEventListener('cut', copyComment, {signal});
   let menu, editor;
   function closeMenu() {
     if (!menu) return;
@@ -180,11 +180,11 @@ function simpleStarInteractions(options) {
     if (!editor || editor.form.contains(event.target) || event.target.closest('a.comment-avatar')) return;
     if (event.target.closest('.ellipsis,.action,.comment-tools,.comments-before') && editor.form.parentElement?.contains(event.target)) return;
     editor.close(false);
-  }, true);
+  }, {capture: true, signal});
   document.addEventListener('click', event => {
     if (!event.target.closest('.action,.ellipsis')) closeMenu();
     if (!event.target.closest('.emoji-list,[data-emoji]')) editor?.hideEmoji();
-  });
+  }, {signal});
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || event.isComposing || document.querySelector('dialog[open],.pswp--open')) return;
     if (menu) {
@@ -193,7 +193,7 @@ function simpleStarInteractions(options) {
     } else if (editor?.form.isConnected) {
       editor.escape();
     }
-  });
+  }, {signal});
 
   function compose(area, post, parent) {
     editor?.close(false);
@@ -516,7 +516,7 @@ function simpleStarInteractions(options) {
       status.textContent = '';
       try {
         const batch = await load(back ? 'before' : 'after', edge.id.slice(8), request.signal);
-        if (request.signal.aborted) return;
+        if (request.signal.aborted || !area.isConnected) return;
         const rows = batch.comments.map(rowFor);
         if (back) {
           const top = edge.getBoundingClientRect().top;

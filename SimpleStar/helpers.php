@@ -2,9 +2,12 @@
 
 use Typecho\Common;
 use Typecho\Db;
+use Typecho\Router;
+use Widget\Archive;
 use Widget\Base\Contents;
 use Widget\Contents\Page\Rows as Pages;
 use Widget\Metas\Category\Rows as Categories;
+use Widget\Options;
 
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
@@ -61,7 +64,7 @@ function simpleStarIcon(string $name, int $size = 18, string $class = 'menu-icon
         . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">' . $shapes . '</svg>';
 }
 
-function simpleStarMenu(array $items, $archive, ?string &$about, string $path = 'item'): string
+function simpleStarMenu(array $items, $archive, ?string &$about, string $path = 'item', bool &$active = false): string
 {
     static $pages, $categories;
     $html = '';
@@ -69,23 +72,27 @@ function simpleStarMenu(array $items, $archive, ?string &$about, string $path = 
         $id = $path . '-' . $index;
         $label = '<span>' . simpleStarEscape($item['label']) . '</span>';
         if (isset($item['children']) || isset($item['categories'])) {
+            $open = false;
             if (isset($item['categories'])) {
                 $icon = $item['icon'] ?? 'tags';
                 $categories ??= Categories::alloc()->toArray(['mid', 'name', 'slug', 'permalink']);
                 $children = '';
                 foreach ($categories as $category) {
                     $current = $archive->is('category', $category['slug']) ? ' aria-current="page"' : '';
+                    if ($current) $open = true;
                     $children .= '<a href="' . simpleStarEscape($category['permalink']) . '"' . $current
                         . '>' . simpleStarCategoryDot($category) . simpleStarEscape(html_entity_decode($category['name'])) . '</a>';
                 }
             } else {
                 $icon = $item['icon'] ?? 'folder';
-                $children = simpleStarMenu($item['children'], $archive, $about, $id);
+                $children = simpleStarMenu($item['children'], $archive, $about, $id, $open);
             }
             if ($children !== '') {
-                $html .= '<button class="toggle-topics" aria-expanded="false" aria-controls="' . $id . '">'
+                // 直接打开或刷新分类、独立页面时，首屏就展开它所在的各级分组。
+                if ($open) $active = true;
+                $html .= '<button class="toggle-topics" aria-expanded="' . ($open ? 'true' : 'false') . '" aria-controls="' . $id . '">'
                     . simpleStarIcon($icon) . $label . simpleStarIcon('chevron-right', 16, 'chevron')
-                    . '</button><div class="children" id="' . $id . '" hidden>' . $children . '</div>';
+                    . '</button><div class="children" id="' . $id . '"' . ($open ? '' : ' hidden') . '>' . $children . '</div>';
             }
             continue;
         }
@@ -94,7 +101,10 @@ function simpleStarMenu(array $items, $archive, ?string &$about, string $path = 
             $pages ??= array_column(Pages::alloc()->toArray(['cid', 'permalink']), 'permalink', 'cid');
             if (!isset($pages[$item['cid']])) continue;
             $href = $pages[$item['cid']];
-            if ($archive->is('page') && (int) $archive->cid === $item['cid']) $current = ' aria-current="page"';
+            if ($archive->is('page') && (int) $archive->cid === $item['cid']) {
+                $current = ' aria-current="page"';
+                $active = true;
+            }
         } else {
             $href = $item['url'];
         }
@@ -105,13 +115,36 @@ function simpleStarMenu(array $items, $archive, ?string &$about, string $path = 
     return $html;
 }
 
+// 用首页相同的可见范围和顺序计算分页。加密文章虽不参与搜索，仍占用首页的位置。
+function simpleStarSearchFeedUrls(Archive $home, Contents $matches): array
+{
+    if (!$home->getCountSql()) return [];
+    $options = Options::alloc();
+    $size = max(1, (int) $options->pageSize);
+    $wanted = array_flip($matches->toArray('cid'));
+    $urls = [];
+    // 只读到最早命中时间为止的 ID，避免逐篇查询页码或下载中间各页的正文。
+    $query = (clone $home->getCountSql())->select('table.contents.cid')
+        ->where('table.contents.created >= ?', min($matches->toArray('created')))
+        ->order('table.contents.created', Db::SORT_DESC);
+    $db = Db::get();
+    $cursor = $db->query($query);
+    for ($i = 0; $row = $db->fetchRow($cursor); $i++) {
+        if (!isset($wanted[$row['cid']])) continue;
+        $page = intdiv($i, $size) + 1;
+        $urls[$row['cid']] = $page === 1 ? $options->siteUrl
+            : Router::url('index_page', ['page' => $page], $options->index);
+    }
+    return $urls;
+}
+
 // 只查询公开文章。即使请求来自已登录的站长，也不让私密内容进入搜索结果。
-function simpleStarSearch(string $query, int $now): array
+function simpleStarSearch(string $query, Archive $home): array
 {
     $db = Db::get();
     $rows = Contents::allocWithAlias('simplestar-search');
     $select = $rows->select('table.contents.*')->where('table.contents.type = ?', 'post')
-        ->where('table.contents.status = ?', 'publish')->where('table.contents.created < ?', $now)
+        ->where('table.contents.status = ?', 'publish')->where('table.contents.created < ?', Options::alloc()->time)
         ->where('table.contents.password IS NULL OR table.contents.password = ?', '');
     if ($query !== '') {
         // 与前端高亮一样按字面搜索，代码中的下划线和百分号不能当作通配符。
@@ -127,6 +160,7 @@ function simpleStarSearch(string $query, int $now): array
     $db->fetchAll($select->order('table.contents.created', Db::SORT_DESC)->limit($query === '' ? 4 : 20), [$rows, 'push']);
     $ids = $rows->toArray('cid');
     if (!$ids) return [];
+    $feedUrls = simpleStarSearchFeedUrls($home, $rows);
     $categories = [];
     $related = $db->select('table.relationships.cid', 'table.metas.name', 'table.metas.mid')
         ->from('table.relationships')->join('table.metas', 'table.relationships.mid = table.metas.mid')
@@ -143,6 +177,7 @@ function simpleStarSearch(string $query, int $now): array
             'cid' => (int) $rows->cid,
             'title' => html_entity_decode($rows->title),
             'url' => $rows->permalink,
+            'feedUrl' => $feedUrls[$rows->cid] ?? null,
             'date' => $rows->date->format('Y-m-d'),
             'categories' => $categories[$rows->cid] ?? [],
             'snippet' => $match === false ? '' : ($start ? '…' : '') . Common::subStr($text, $start, 75, '…'),

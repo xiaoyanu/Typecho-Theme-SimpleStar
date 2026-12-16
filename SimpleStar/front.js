@@ -27,12 +27,11 @@
   system.addEventListener('change', applyAppearance);
   applyAppearance();
 
-  for (const img of frame.querySelectorAll('.friend-avatar img')) {
-    if (img.complete && !img.naturalWidth) img.remove();
-    else img.addEventListener('error', () => img.remove(), {once: true});
-  }
-
   function fallbackImages(container) {
+    for (const img of container.querySelectorAll('.friend-avatar img')) {
+      if (img.complete && !img.naturalWidth) img.remove();
+      else img.addEventListener('error', () => img.remove(), {once: true});
+    }
     for (const img of container.querySelectorAll('.cover img[data-fallback],.face[data-fallback]')) {
       if (img.getAttribute('src') === img.dataset.fallback) continue;
       const fallback = () => { img.src = img.dataset.fallback; };
@@ -40,29 +39,17 @@
       else img.addEventListener('error', fallback, {once: true});
     }
   }
-  fallbackImages(frame);
+  fallbackImages(sidebar);
+  simpleStarMotion.bindSidebar(sidebar);
 
-  function disclosure(button) {
-    const expanded = button.getAttribute('aria-expanded') !== 'true';
-    const children = document.getElementById(button.getAttribute('aria-controls'));
-    simpleStarMotion.disclose(button, children, expanded);
-  }
-  frame.querySelectorAll('.menu-toggle, .toggle-topics').forEach(button => {
-    button.onclick = () => disclosure(button);
-  });
-
-  const page = frame.querySelector('#page');
+  let page = frame.querySelector('#page');
   // 在未聚焦控件时，让浏览器把翻页键交给双栏布局中的正文滚动区。
   document.addEventListener('keydown', event => {
     if (event.target !== document.body || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
     if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)
         && page.scrollHeight > page.clientHeight) page.focus({preventScroll: true});
   });
-  const data = document.getElementById('discussion-data');
-  const discussion = data && JSON.parse(data.textContent);
-  const interactions = discussion && simpleStarInteractions(discussion);
-  const mount = interactions?.mount;
-  mount?.(page);
+  let discussion, interactions, pageLifetime;
 
   function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -144,8 +131,20 @@
     container.querySelectorAll('.post-summary,.post-content').forEach(simpleStarEmoji.render);
     shortPosts.forEach((body, i) => simpleStarWrapSummary(body, texts[i]));
   }
-  if (page.querySelector('.detail')) simpleStarEmoji.render(page.querySelector('.detail .post-content'));
-  else if (discussion) prepareFeed(page);
+  function mountPage() {
+    pageLifetime?.abort();
+    pageLifetime = new AbortController();
+    fallbackImages(page);
+    const data = page.querySelector(':scope > #discussion-data');
+    discussion = data && JSON.parse(data.textContent);
+    interactions = discussion && simpleStarInteractions(discussion, pageLifetime.signal);
+    if (!interactions) return;
+    interactions.mount(page);
+    const detail = page.querySelector('.detail .post-content');
+    if (detail) simpleStarEmoji.render(detail);
+    else prepareFeed(page);
+  }
+  mountPage();
 
   // Typecho 的评论令牌和密码表单都绑定浏览器所在页，不能使用异步请求地址的令牌。
   function forCurrentPage(href) {
@@ -158,7 +157,7 @@
   async function fragment(href) {
     const url = new URL(href, location.href);
     url.searchParams.set('simplestar_fragment', '1');
-    const response = await fetch(url, {mode: 'same-origin'});
+    const response = await fetch(url, {mode: 'same-origin', signal: pageLifetime.signal});
     if (!response.ok && response.status !== 403) throw new Error();
     const {html, posts} = await response.json();
     const template = document.createElement('template');
@@ -178,7 +177,12 @@
     if (pending.has(link)) return pending.get(link);
     link.setAttribute('aria-busy', 'true');
     if (link.nextElementSibling?.matches('.load-error')) link.nextElementSibling.remove();
-    const request = fragment(link.href).then(apply).then(() => true).catch(() => {
+    const request = fragment(link.href).then(result => {
+      if (!link.isConnected) return false;
+      apply(result);
+      return true;
+    }).catch(() => {
+      if (!link.isConnected) return false;
       const error = element('span', 'load-error', '加载失败，请重试或');
       error.setAttribute('role', 'alert');
       const open = element('a', '', '直接打开');
@@ -231,7 +235,7 @@
         const collapse = element('button', 'expand', '收起');
         collapse.onclick = () => show(false);
         body.append(text, collapse, detail.querySelector('[data-area]'));
-        mount(body, posts);
+        interactions.mount(body, posts);
       }
       arrangeMedia(article);
       show(true);
@@ -249,7 +253,7 @@
         older.before(article);
         fallbackImages(article);
         prepareFeed(article);
-        mount(article, posts);
+        interactions.mount(article, posts);
         article.classList.add('arriving');
       }
       next.querySelector('.prev')?.remove();
@@ -259,12 +263,19 @@
     });
   }
 
-  page.addEventListener('click', event => {
-    const link = event.target.closest('a[data-row],a[data-expand],.older a.next');
-    if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
-    event.preventDefault();
-    if (link.matches('.next')) more(link);
-    else togglePost(link);
+  frame.addEventListener('click', event => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    const link = event.target.closest('a[href]');
+    if (!link || link.target || link.hasAttribute('download') || link.origin !== location.origin) return;
+    if (link.matches('[data-row],[data-expand],.older .next')) {
+      event.preventDefault();
+      if (link.matches('.next')) more(link);
+      else togglePost(link);
+    } else if (link.matches('.sidebar a,.details a,a.pic,a.who,a.back,.older > a') ||
+               (link.closest('.foot') && link.href === frame.dataset.home)) {
+      event.preventDefault();
+      navigate(new URL(link.href));
+    }
   });
 
   const {source, cdn} = document.currentScript.dataset;
@@ -298,7 +309,9 @@
   });
 
   const dialog = frame.querySelector('#search');
+  const closeSearch = simpleStarMotion.searchDialog(dialog, cancelSearch);
   const input = dialog.querySelector('input');
+  const results = dialog.querySelector('#results');
   const hint = dialog.querySelector('.hint');
   const hits = dialog.querySelector('#hits');
   function highlight(container, query) {
@@ -322,6 +335,7 @@
     post.querySelector('[data-wrap][aria-expanded="false"]')?.click();
     const link = post.querySelector(':is([data-row],[data-expand])[aria-expanded="false"]');
     if (link) await togglePost(link);
+    if (!post.isConnected) return;
     // 搜索定位依赖展开后的实际高度。
     post.querySelectorAll('.post-content,.row-body').forEach(simpleStarMotion.stop);
     const content = post.querySelector('.post-summary:not([hidden]),.post-content:not([hidden])');
@@ -343,9 +357,13 @@
   const searchKey = 'simplestar.search.target';
   async function selectResult(result, query) {
     const id = 'post-' + result.cid;
-    let post = document.getElementById(id);
-    const next = page.querySelector('.older .next');
-    if (!post && next) {
+    // 归档、分类和详情页也有同名锚点，只有首页动态可以原地定位。
+    const homeFeed = frame.hasAttribute('data-feed');
+    let post = homeFeed && document.getElementById(id);
+    const url = new URL(result.feedUrl || result.url, location.href);
+    if (!['https:', 'http:'].includes(url.protocol)) return;
+    const next = homeFeed && page.querySelector('.older .next');
+    if (!post && next && next.href === url.href) {
       const current = request;
       hint.textContent = '正在定位文章…';
       const loaded = await more(next);
@@ -356,15 +374,10 @@
       }
       post = document.getElementById(id);
     }
-    dialog.close();
-    sidebar.querySelector('.menu-toggle')?.setAttribute('aria-expanded', 'false');
+    if (!await closeSearch()) return;
     if (post) return locate(post, query);
-    // 远期或其他分类的文章从完整归档定位，避免依次下载几十页正文。
-    const url = new URL(frame.dataset.archive || result.url, location.href);
-    if (!['https:', 'http:'].includes(url.protocol)) return;
     url.hash = id;
-    try { sessionStorage.setItem(searchKey, JSON.stringify({id, query})); } catch {}
-    location.assign(url);
+    navigate(url, {query});
   }
   if (/^#post-\d+$/.test(location.hash)) {
     const id = location.hash.slice(1);
@@ -382,8 +395,9 @@
     locating?.abort();
     clearTimeout(clearHighlight);
     highlighted?.classList.remove('located');
+    highlighted = null;
     const match = /^#comment-([1-9]\d*)$/.exec(location.hash);
-    if (!match) return;
+    if (!match || !interactions) return;
     const coid = Number(match[1]);
     if (!Number.isSafeInteger(coid)) return;
     const controller = locating = new AbortController();
@@ -432,18 +446,103 @@
       // 无效或不可见的评论链接不影响文章阅读。
     }
   }
-  if (interactions) {
-    window.addEventListener('hashchange', locateComment);
-    if (location.hash.startsWith('#comment-')) {
-      document.addEventListener('DOMContentLoaded', locateComment, {once:true});
-    }
+  if (interactions && location.hash.startsWith('#comment-')) {
+    document.addEventListener('DOMContentLoaded', locateComment, {once:true});
   }
 
+  const route = url => url.pathname + url.search;
+  const positions = [];
+  let entry = history.state?.simpleStarEntry ?? 0;
+  let currentRoute = route(location);
+  let navigation;
+  // 只接管右栏的阅读位置，浏览器自动还原整个文档时也会滚动左栏。
+  history.scrollRestoration = 'manual';
+  async function navigate(url, {restore = false, query = ''} = {}) {
+    navigation?.abort();
+    if (!restore && !url.hash && url.href === location.href && currentRoute === route(url)) {
+      page.scrollTop = 0;
+      window.scrollTo(0, 0);
+      return;
+    }
+    const controller = navigation = new AbortController();
+    const {signal} = controller;
+    page.setAttribute('aria-busy', 'true');
+    try {
+      const response = await fetch(url, {
+        mode: 'same-origin', headers: {'X-SimpleStar-Page': '1'}, signal
+      });
+      if ((!response.ok && response.status !== 403) || !response.headers.get('content-type')?.includes('application/json')) throw new Error();
+      const result = await response.json();
+      if (signal.aborted) return;
+      const template = document.createElement('template');
+      template.innerHTML = result.html;
+      const next = template.content.firstElementChild;
+      if (!next?.matches('section#page') || !result.title) throw new Error();
+
+      const target = new URL(response.url);
+      target.hash = url.hash;
+      positions[entry] = page.scrollTop || window.scrollY;
+      if (restore) {
+        entry = history.state?.simpleStarEntry ?? 0;
+        if (target.href !== location.href) history.replaceState(history.state, '', target);
+      } else if (target.href !== location.href) {
+        history.pushState({simpleStarEntry: ++entry}, '', target);
+      }
+      const top = restore ? positions[entry] || 0 : 0;
+      currentRoute = route(target);
+      document.title = result.title;
+      frame.toggleAttribute('data-feed', result.feed);
+      const active = new URL(result.current || target, location.href);
+      for (const link of sidebar.querySelectorAll('a')) {
+        if (link.href === active.href) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+      }
+      page.replaceWith(next);
+      page = next;
+      mountPage();
+      if (getComputedStyle(page).overflowY === 'auto') page.scrollTop = top;
+      else window.scrollTo(0, top);
+      page.focus({preventScroll:true});
+      locateComment();
+      if (target.hash && !target.hash.startsWith('#comment-')) {
+        const post = document.getElementById(target.hash.slice(1));
+        if (post?.matches('article[data-post]')) locate(post, query);
+        else post?.scrollIntoView();
+      }
+    } catch {
+      if (signal.aborted) return;
+      // 网络异常、非主题页面等仍走原链接，搜索高亮可随整页跳转恢复。
+      if (query) {
+        try { sessionStorage.setItem(searchKey, JSON.stringify({id:url.hash.slice(1), query})); } catch {}
+      }
+      if (restore || url.href === location.href) location.reload();
+      else location.assign(url);
+    } finally {
+      if (navigation === controller) page.removeAttribute('aria-busy');
+    }
+  }
+  window.addEventListener('popstate', () => {
+    navigation?.abort();
+    if (currentRoute !== route(location)) navigate(new URL(location.href), {restore:true});
+  });
+  window.addEventListener('hashchange', () => {
+    if (currentRoute === route(location) && interactions) locateComment();
+  });
+
   let timer, request;
-  function cancelSearch(clear = true) {
+  function cancelSearch() {
     clearTimeout(timer);
     request?.abort();
-    if (clear) hits.replaceChildren();
+  }
+  function showResults(message, buttons = document.createDocumentFragment()) {
+    simpleStarMotion.swap(results, results, () => {
+      hint.classList.toggle('empty', !buttons.childElementCount);
+      hint.textContent = message;
+      hits.replaceChildren(buttons);
+      hits.inert = false;
+      results.hidden = false;
+      results.scrollTop = 0;
+    }, true);
   }
   async function search() {
     const query = input.value.trim();
@@ -453,12 +552,10 @@
     try {
       const response = await fetch(url, {signal: controller.signal});
       if (!response.ok) throw new Error();
-      const results = await response.json();
+      const matches = await response.json();
       if (controller.signal.aborted) return;
-      hint.classList.toggle('empty', !results.length);
-      hint.textContent = !results.length ? '没有找到相关文章，换个词试试。' : !query ? '最近更新'
-        : results.length === 20 ? '显示前 20 篇文章' : '找到 ' + results.length + ' 篇文章';
-      for (const result of results) {
+      const buttons = document.createDocumentFragment();
+      for (const result of matches) {
         const button = element('button', 'result');
         const label = document.createElement('span');
         const title = element('strong', '', result.title);
@@ -479,40 +576,38 @@
         label.append(byline);
         button.append(label, document.getElementById('hit-arrow').content.cloneNode(true));
         button.onclick = () => selectResult(result, query);
-        hits.append(button);
+        buttons.append(button);
       }
-      hits.parentElement.scrollTop = 0;
+      showResults(!matches.length ? '没有找到相关文章，换个词试试。' : !query ? '最近更新'
+        : matches.length === 20 ? '显示前 20 篇文章' : '找到 ' + matches.length + ' 篇文章', buttons);
     } catch {
-      if (!controller.signal.aborted) hint.textContent = '搜索失败，请重试';
+      if (!controller.signal.aborted) showResults('搜索失败，请重试');
     }
   }
   sidebar.querySelector('[data-search]').onclick = () => {
     cancelSearch();
+    simpleStarMotion.stop(results);
+    results.hidden = true;
+    hits.replaceChildren();
     dialog.showModal();
     input.select();
-    hint.textContent = '';
     search();
   };
   function scheduleSearch(event) {
     cancelSearch();
-    hint.textContent = '';
-    if (dialog.open && !event.isComposing) timer = setTimeout(search, 220);
+    // 保留上一批的高度，等新结果到齐再一次过渡，期间禁止选中旧结果。
+    hits.inert = true;
+    if (dialog.open && !event.isComposing && event.type !== 'compositionstart') timer = setTimeout(search, 220);
   }
   // 部分输入法在最后一次 input 之后才发出 compositionend，确认候选词的回车不能打开文章。
-  input.addEventListener('compositionstart', () => cancelSearch());
+  input.addEventListener('compositionstart', scheduleSearch);
   input.addEventListener('compositionend', scheduleSearch);
   input.addEventListener('input', scheduleSearch);
   input.onkeydown = event => {
     if (event.isComposing || event.keyCode === 229) return;
     if (event.key === 'Enter' || event.key === 'ArrowDown') event.preventDefault();
+    if (hits.inert) return;
     if (event.key === 'Enter') hits.firstElementChild?.click();
     if (event.key === 'ArrowDown') hits.firstElementChild?.focus();
   };
-  dialog.onclick = event => {
-    const rect = dialog.getBoundingClientRect();
-    const outside = event.clientX < rect.left || event.clientX > rect.right ||
-      event.clientY < rect.top || event.clientY > rect.bottom;
-    if (event.target.closest('[data-close-search]') || (event.target === dialog && outside)) dialog.close();
-  };
-  dialog.onclose = () => { if (!dialog.open) cancelSearch(false); };
 })();

@@ -4,7 +4,7 @@
 #simplestar-insert-emoji{width:26px;height:26px;color:#777}
 #wmd-button-bar .wmd-button-row li:has(#simplestar-insert-emoji){padding:0}
 #simplestar-insert-emoji[aria-expanded=true]{color:#467b96}
-#simplestar-emojis:not([hidden]){position:fixed;z-index:1100;display:grid;grid-template-columns:repeat(auto-fit,minmax(38px,1fr));width:min(360px,calc(100vw - 16px));box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:7px;border:1px solid #ddd;border-radius:11px;background:#fff;box-shadow:0 5px 22px #17242e22}
+#simplestar-emojis:not([hidden]){position:fixed;z-index:1100;display:grid;grid-template-columns:repeat(auto-fit,minmax(38px,1fr));width:min(360px,calc(100vw - 16px));box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;padding:7px;border:1px solid #ddd;border-radius:11px;background:#fff;box-shadow:0 5px 22px #17242e22}
 #simplestar-emojis button{height:40px}
 #simplestar-emojis button:is(:hover,:focus-visible){background:#eef1f3}
 #simplestar-emojis button:focus-visible,#simplestar-insert-emoji:focus-visible{outline:2px solid #467b96}

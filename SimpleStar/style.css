@@ -54,7 +54,7 @@ nav :is(button,a)[aria-current],nav :is(button,a):hover{background:var(--hover);
 .topics button.active,.topics [aria-current]{font-weight:600;color:var(--brand);background:var(--hover)}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;flex-shrink:0;background:var(--blue)}
 .dot.daily{background:var(--green)}.dot.notes{background:var(--amber)}
-section#page{--top:clamp(19px,3.1cqi,36px);padding:var(--top) var(--gap) 0;min-width:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+section#page{--top:clamp(19px,3.1cqi,36px);padding:var(--top) var(--gap) 0;min-width:0;overflow-y:auto;overscroll-behavior:contain}
 .head,.line,.foot,.who,.details,.reactions,.respond,.action,.heading,.images,.byline,.result,.part,.likeNames>div{display:flex;align-items:center}
 .head,.line,.foot,.heading,.result,.part{justify-content:space-between}
 .head{min-height:54px;gap:6px;border-bottom:1px solid var(--line);padding-bottom:7px}
@@ -167,7 +167,7 @@ section#page{--top:clamp(19px,3.1cqi,36px);padding:var(--top) var(--gap) 0;min-w
  .visitor-fields{grid-template-columns:2fr 3fr}
  .visitor-fields label:has([name=url]){grid-column:1/-1}
 }
-.emoji-list{position:absolute;bottom:calc(100% + 5px);left:0;width:min(345px,100%);max-height:min(235px,45dvh);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;display:grid;grid-template-columns:repeat(auto-fit,minmax(37px,1fr));padding:6px;background:var(--surface);border-radius:11px;border:1px solid var(--line);box-shadow:0 4px 18px #171b2414;z-index:2}
+.emoji-list{position:absolute;bottom:calc(100% + 5px);left:0;width:min(345px,100%);max-height:min(235px,45dvh);overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(auto-fit,minmax(37px,1fr));padding:6px;background:var(--surface);border-radius:11px;border:1px solid var(--line);box-shadow:0 4px 18px #171b2414;z-index:2}
 .emoji-list button{width:100%;height:38px;font-size:20px}
 .interaction-status:not(:empty),.reply-target{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
 .interaction-status:not(:empty){margin-top:10px}
@@ -237,7 +237,9 @@ html:has(dialog[open]){overflow:hidden}
 .field:focus-within{border-color:var(--muted)}
 .field button{min-width:44px;height:44px;color:var(--muted);border-radius:50%}
 .field button:hover{background:var(--soft)}
-#results{padding:0 10px 11px;overflow-y:auto;overscroll-behavior:contain}
+#results{padding:0 10px;overflow-y:auto;overscroll-behavior:contain}
+#hits{padding-bottom:11px}
+#hits[inert]{opacity:.5}
 #results .result{min-height:68px;padding:11px calc(var(--inset) - 10px);border:0;border-radius:13px;gap:10px}
 #results .result:hover,#results .result:focus-visible{background:var(--surface);color:var(--brand)}
 #results .result strong{font-size:16px}
@@ -266,8 +268,9 @@ article[data-post][tabindex="-1"]:focus,.comment-row[tabindex="-1"]:focus{outlin
  }
  #frame [data-appearance]:focus svg{animation:turn-light .29s var(--ease-out)}
  #page{animation:page-in var(--enter)}
+ #page[aria-busy=true]{transition:opacity var(--quick) .12s}
  @keyframes page-in{from{opacity:.55}}
- .arriving,.composer,.interaction-status:not(:empty),.load-error,#hits:not(:empty){animation:arrive var(--enter)}
+ .arriving,.composer,.interaction-status:not(:empty),.load-error{animation:arrive var(--enter)}
  .reactions{transition:margin-top var(--enter),background-color .22s,color .22s}
  .reactions:before{transition:opacity var(--quick),border-color .22s}
  .likeNames{transition:grid-template-rows var(--enter),opacity .18s ease-out,visibility .22s,color .22s}
@@ -276,14 +279,16 @@ article[data-post][tabindex="-1"]:focus,.comment-row[tabindex="-1"]:focus{outlin
  @keyframes comment-nudge{20%,60%{transform:translateX(-4px)}40%,80%{transform:translateX(4px)}}
  .action{transform-origin:right center;animation:actions-in .18s var(--ease-out)}
  .emoji-list{transform-origin:left bottom;animation:picker-in .18s var(--ease-out)}
- #search[open]{animation:search-in var(--enter)}
- #search[open]::backdrop{animation:veil .2s ease-out}
+ #search[open]{animation:search-in .28s var(--ease-out)}
+ #search[open]::backdrop{animation:veil .24s ease-out}
+ #search.closing{animation:search-out .16s ease-in both}
+ #search.closing::backdrop{animation:veil-out .16s ease-in both}
+ #hits{transition:opacity var(--quick)}
  @supports(transition-behavior:allow-discrete){
-  #search:not([open]),#search:not([open])::backdrop,.action[hidden],.emoji-list[hidden]{
+  .action[hidden],.emoji-list[hidden]{
    pointer-events:none;opacity:0;
    transition:opacity .13s ease-in,translate .13s ease-in,display .13s allow-discrete,overlay .13s allow-discrete
   }
-  #search:not([open]){translate:0 -5px}
   .action[hidden]{translate:7px 0}
   .emoji-list[hidden]{translate:0 4px}
  }
@@ -292,8 +297,10 @@ article[data-post][tabindex="-1"]:focus,.comment-row[tabindex="-1"]:focus{outlin
  @keyframes actions-in{from{opacity:0;transform:translate(6px,-50%) scale(.88,.96)}}
  @keyframes picker-in{from{opacity:0;transform:translateY(5px) scale(.97)}}
  @keyframes heartbeat{0%{transform:scale(.6)}45%{transform:scale(1.28)}75%{transform:scale(.94)}}
- @keyframes search-in{from{opacity:0;transform:translateY(-10px) scale(.985)}}
+ @keyframes search-in{from{opacity:0;transform:translateY(-16px)}}
+ @keyframes search-out{to{opacity:0;transform:translateY(-7px)}}
  @keyframes veil{from{opacity:0}}
+ @keyframes veil-out{to{opacity:0}}
  .nudge{animation:nudge .32s ease-in-out}
  @keyframes nudge{25%{transform:translateX(-3px)}65%{transform:translateX(3px)}}
 }
@@ -319,9 +326,22 @@ html:has(.pswp--open){overflow:hidden}
  nav :is(button,a){gap:6px;justify-content:center;min-height:44px;padding:0;font-size:14px;border-radius:8px}
  nav svg{width:17px}
  .menu-toggle{display:inline-flex}
- .menu-toggle[aria-expanded=true]{background:var(--hover)}
- .topics{margin:8px 0 0;padding-top:6px}
- nav:has(.menu-toggle[aria-expanded=false])+.topics{display:none}
+ .menu-toggle[aria-expanded=true]{background:var(--hover);color:var(--brand);font-weight:600}
+ .topics{
+  position:fixed;z-index:3;top:var(--more-offset);right:var(--more-right);
+  width:min(226px,100cqi - 2 * var(--gap));max-height:calc(100dvh - var(--more-offset) - 12px - var(--safe-edge,env(safe-area-inset-bottom)));
+  overflow-y:auto;overscroll-behavior:contain;gap:4px;margin:0;padding:7px;
+  border:1px solid var(--line);border-radius:15px;background:var(--surface);box-shadow:0 4px 10px #1018200a,0 12px 36px #10182021;
+  transform-origin:top right
+ }
+ .topics[data-side]{transition:opacity var(--quick),transform var(--enter),visibility var(--enter)}
+ .topics[data-side=top]{top:auto;bottom:var(--more-offset);transform-origin:bottom right;--safe-edge:env(safe-area-inset-top);--shift:6px}
+ .topics button,.topics a{min-height:44px}
+ .topics .children:not([hidden]){gap:4px}
+ nav:has(.menu-toggle[aria-expanded=false])+.topics{
+  visibility:hidden;pointer-events:none;opacity:0;transform:translateY(var(--shift,-6px)) scale(.97);
+  transition-duration:.14s
+ }
  section#page{--top:9px;overflow:visible}
  .head{padding:0;min-height:53px}.head h1{font-size:19px}
  .post{gap:11px}.copy{text-wrap:pretty;line-height:1.73;margin-top:4px;letter-spacing:.01em}
@@ -402,7 +422,7 @@ a.expand{text-decoration:none;width:fit-content;align-items:center;gap:6px}
 .post-content video{cursor:pointer}
 .post-content[hidden],.post-summary[hidden],.row-body[hidden]{display:none!important}
 /* 已收起的面板仅在退场期间保留画面，inert 同时移除所有交互。 */
-#frame :is(.children,.topics)[inert]{display:grid!important;gap:8px;grid-template-columns:minmax(0,1fr)}
+#frame .children[inert]{display:grid!important;gap:inherit;grid-template-columns:minmax(0,1fr)}
 #frame .visitor-fields[inert]{display:grid!important}
 #frame .row-body[inert]{display:block!important}
 .detail mark{background:var(--match);color:inherit}

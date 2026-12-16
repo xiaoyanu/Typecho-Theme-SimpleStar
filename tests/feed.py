@@ -60,6 +60,40 @@ class SiteTest(unittest.TestCase):
 class Touch(SiteTest):
     device = "iPhone 13"
 
+    def test_more_floats_above_content_and_dismisses(self):
+        more = self.find(".menu-toggle")
+        panel = self.find("#sidebar-items")
+        expect(more).to_have_text("更多")
+        expect(panel).to_be_hidden()
+
+        def layout():
+            return self.page.evaluate("""() => [
+                document.querySelector('#page').getBoundingClientRect().top,
+                document.documentElement.scrollHeight, scrollY]""")
+
+        start = layout()
+        more.tap()
+        expect(panel).to_be_visible()
+        panel.locator(".toggle-topics").tap()
+        expect(panel.get_by_text("开发札记")).to_be_in_viewport()
+        self.assertEqual(layout(), start)
+        self.assertTrue(panel.evaluate("""el => {
+            const r = el.getBoundingClientRect();
+            const button = document.querySelector('.menu-toggle').getBoundingClientRect();
+            return r.top >= button.bottom && Math.abs(r.right - button.right) < 1 &&
+                r.left > 0 && r.bottom < innerHeight &&
+                el.contains(document.elementFromPoint(r.left + 15, r.top + 20));
+        }"""))
+        self.find(".bio strong").tap()
+        expect(panel).to_be_hidden()
+        self.assertEqual(layout(), start)
+        more.press("Enter")
+        panel.locator(".toggle-topics").focus()
+        self.page.keyboard.press("Escape")
+        expect(panel).to_be_hidden()
+        expect(more).to_be_focused()
+        expect(more).to_have_attribute("aria-expanded", "false")
+
     def check_inputs(self, selector, count):
         fields = self.find(selector)
         expect(fields).to_have_count(count)
@@ -468,7 +502,7 @@ class Feed(SiteTest):
         self.page.keyboard.press("Escape")
         self.login("options-theme.php")
         expect(self.find('#editor')).to_be_visible()
-        required = {"style.css", "front.js", "interactions.js", "gallery.js", "avatar.svg", "cover.svg",
+        required = {"style.css", "scrollbar.css", "front.js", "interactions.js", "gallery.js", "avatar.svg", "cover.svg",
                     "emoji.css", "emoji.js", "motion.js",
                     "emoji.png", "photoswipe.css", "photoswipe.umd.min.js", "photoswipe-lightbox.umd.min.js",
                     "photoswipe-video-plugin.min.js", "admin.css", "admin.js", "settings.js", "icons.js",
@@ -483,7 +517,7 @@ class Feed(SiteTest):
         self.find('#simplestar-insert-emoji').click()
         expect(self.find('#simplestar-emojis')).to_be_visible()
         self.page.wait_for_function("performance.getEntriesByType('resource').some(e => e.name.includes('media/emoji.png'))")
-        self.assertEqual({assets[key] for key in ('emoji.css', 'emoji.js', 'writer.js', 'emoji.png')}, {stamp})
+        self.assertEqual({assets[key] for key in ('scrollbar.css', 'emoji.css', 'emoji.js', 'writer.js', 'emoji.png')}, {stamp})
 
     def test_short_lines_fold_on_next_page(self):
         self.find(".older .next").click()
@@ -547,6 +581,31 @@ class Feed(SiteTest):
             self.page.goto(HOME + "admin/options-theme.php")
             save("6")
 
+    def test_scrollbars_follow_the_theme_and_share_both_dimensions(self):
+        def scrollbar(selector):
+            return self.find(selector).evaluate("""el => {
+                const bar = getComputedStyle(el, '::-webkit-scrollbar');
+                const thumb = getComputedStyle(el, '::-webkit-scrollbar-thumb');
+                const track = getComputedStyle(el, '::-webkit-scrollbar-track');
+                return [bar.width, bar.height, thumb.borderRadius, track.borderRadius,
+                        getComputedStyle(el).scrollbarWidth, thumb.backgroundColor, track.backgroundColor];
+            }""")
+
+        light = scrollbar("#page")
+        self.assertEqual(light[:5], ["4px", "4px", "5px", "5px", "auto"])
+        self.assertEqual(scrollbar(".sidebar")[4], "none")
+        for selector in ("html", ".topics", "#results"):
+            self.assertEqual(scrollbar(selector), light, selector)
+        self.find("button[data-appearance]").click()
+        self.assertNotEqual(scrollbar("#page")[5:], light[5:])
+        self.assertEqual(scrollbar("#results"), scrollbar("#page"))
+        self.login("options-theme.php")
+        self.assertEqual(scrollbar("html"), light)
+        self.assertEqual(scrollbar("#editor #sidebar"), light)
+        self.page.goto(HOME + "admin/write-post.php", wait_until="domcontentloaded")
+        self.find("#simplestar-insert-emoji").click()
+        self.assertEqual(scrollbar("#simplestar-emojis"), light)
+
     def test_only_content_scrolls_in_two_columns(self):
         def positions():
             return self.page.evaluate("""() => ['#frame','.bio','.cover'].map(selector =>
@@ -574,6 +633,92 @@ class Feed(SiteTest):
         self.page.keyboard.press("PageDown")
         self.page.wait_for_function("document.querySelector('#page').scrollTop > 0", timeout=2000)
         self.assertEqual(self.page.evaluate("scrollY"), 0)
+
+    def test_sidebar_survives_category_navigation_and_history(self):
+        self.page.set_viewport_size({"width": 820, "height": 390})
+        self.page.emulate_media(reduced_motion="reduce")
+        sidebar = self.find(".sidebar")
+        sidebar.locator(".toggle-topics").click()
+        category = sidebar.get_by_text("开发札记")
+        expect(category).to_be_in_viewport()
+        top = sidebar.evaluate("el => { window.originalSidebar = el; return el.scrollTop }")
+        self.assertGreater(top, 0)
+        self.find("#page").evaluate("el => el.scrollTop = 250")
+
+        def check_sidebar(label):
+            expect(self.find(".head h1")).to_have_text(label)
+            self.assertTrue(sidebar.evaluate("el => el === window.originalSidebar"))
+            self.assertEqual(sidebar.evaluate("el => el.scrollTop"), top)
+            expect(sidebar.locator(".toggle-topics")).to_have_attribute("aria-expanded", "true")
+            expect(sidebar.locator("[aria-current]")).to_have_text(label)
+            self.assertTrue(self.page.title().startswith(label + " · "))
+
+        category.click()
+        check_sidebar("开发札记")
+        self.assertEqual(self.page.url, category.get_attribute("href"))
+        self.assertEqual(self.find("#page").evaluate("el => el.scrollTop"), 0)
+        self.find("#page").evaluate("el => el.scrollTop = 180")
+        sidebar.get_by_text("默认分类").click()
+        check_sidebar("默认分类")
+        self.page.go_back(wait_until="commit")
+        check_sidebar("开发札记")
+        self.assertEqual(self.find("#page").evaluate("el => el.scrollTop"), 180)
+        self.page.go_forward(wait_until="commit")
+        check_sidebar("默认分类")
+        self.find(".head .back").click()
+        expect(self.find(".head h1")).to_have_text("最近动态")
+        expect(sidebar.locator("[aria-current]")).to_have_text("首页")
+        self.assertEqual(sidebar.evaluate("el => el.scrollTop"), top)
+        expect(category).to_be_visible()
+
+    def test_direct_category_opens_its_group(self):
+        self.page.goto(HOME + "index.php/category/dev/", wait_until="domcontentloaded")
+        expect(self.find(".topics [aria-current]")).to_be_visible()
+        expect(self.find(".toggle-topics")).to_have_attribute("aria-expanded", "true")
+
+    def test_category_navigation_ignores_slow_response_and_falls_back_to_link(self):
+        self.find(".toggle-topics").click()
+        category = self.find(".topics").get_by_text("开发札记")
+        url = category.get_attribute("href")
+        delayed = []
+        self.page.route(url, lambda route: delayed.append(route), times=1)
+        with self.page.expect_request(url) as first:
+            category.click()
+        self.assertEqual(first.value.resource_type, "fetch")
+        self.find(".topics").get_by_text("默认分类").click()
+        expect(self.find(".head h1")).to_have_text("默认分类")
+        delayed[0].continue_()
+        expect(self.find(".topics [aria-current]")).to_have_text("默认分类")
+        self.page.route(url, lambda route: route.abort(), times=1)
+        with self.page.expect_navigation(url=url, wait_until="domcontentloaded"):
+            category.click()
+        expect(self.find(".head h1")).to_have_text("开发札记")
+        expect(self.find(".topics [aria-current]")).to_be_visible()
+
+    def test_navigation_mounts_each_page_once_with_current_tokens(self):
+        self.page.goto(HOME + "?simplestar_friends=1", wait_until="domcontentloaded")
+        sidebar = self.find(".sidebar")
+        sidebar.evaluate("el => window.originalSidebar = el")
+        sidebar.get_by_text("归档").click()
+        expect(self.find(".head h1")).to_have_text("归档")
+        with self.page.expect_response("**/archives/3/?simplestar_fragment=1") as fragment:
+            self.find("#post-3 .textrow").click()
+        self.assertTrue(fragment.value.ok)
+        expect(self.find("#post-3 .row-body .images button")).to_have_count(3, timeout=10000)
+        self.find("#post-4 .textrow").click()
+        self.comment("#post-4", "切换页面后评论")
+        sidebar.get_by_text("关于").click()
+        expect(self.find(".detail#post-2")).to_be_visible()
+        self.find(".back").click()
+        expect(self.find("#post-4.post .thread")).to_contain_text("切换页面后评论")
+        self.find("#post-3 .details a").last.click()
+        expect(self.find(".head h1")).to_have_text("开发札记")
+        expect(self.find("#post-3 .ellipsis")).to_have_count(1)
+        self.find("#post-4 .expand").click()
+        expect(self.find("#post-4 .post-content strong")).to_have_text("长文结尾")
+        sidebar.get_by_text("友人帐").click()
+        expect(self.find(".friend")).to_be_visible()
+        self.assertTrue(sidebar.evaluate("el => el === window.originalSidebar"))
 
     def test_phone_scrolls_as_one_page(self):
         self.page.set_viewport_size({'width': 390, 'height': 720})
@@ -764,7 +909,7 @@ class Feed(SiteTest):
         self.page.keyboard.press("Escape")
         expect(self.find(".pswp--open")).not_to_be_visible()
         self.find("#post-3 .who").click()
-        self.assertTrue(self.page.url.endswith("/start-page.html"))
+        expect(self.page).to_have_url(HOME + "index.php/start-page.html")
         expect(self.find(".back")).to_have_text("回到首页")
 
     def test_load_more_keeps_open_posts_and_uses_current_page_tokens(self):
@@ -826,24 +971,155 @@ class Feed(SiteTest):
         expect(self.find("#post-6 mark")).to_have_text("唯一线索")
         self.assertEqual(self.page.url, HOME)
 
-    def test_search_from_independent_page_opens_archive_result(self):
+    def test_search_results_resize_without_collapsing_between_queries(self):
+        self.page.emulate_media(reduced_motion="no-preference")
+        dialog = self.find("#search")
+        dialog.evaluate("""dialog => {
+            window.heights = [];
+            document.querySelector('[data-search]').addEventListener('click', function record() {
+                if (!dialog.open) return;
+                window.heights.push(dialog.offsetHeight);
+                requestAnimationFrame(record);
+            }, {once:true});
+        }""")
+        self.find("[data-search]").click()
+
+        def heights():
+            return dialog.evaluate("""async dialog => {
+                await Promise.allSettled(dialog.getAnimations({subtree:true}).map(a => a.finished));
+                const samples = window.heights;
+                window.heights = [dialog.offsetHeight];
+                return [...samples, dialog.offsetHeight];
+            }""")
+
+        expect(self.find("#hits .result")).to_have_count(4)
+        opening = heights()
+        self.assertTrue(any(opening[0] < h < opening[-1] for h in opening), opening)
+        field = dialog.locator("input")
+        field.fill("唯一线索")
+        field.press("Enter")
+        expect(self.find("#hits .result")).to_have_count(1)
+        shrinking = heights()
+        self.assertTrue(any(shrinking[0] > h > shrinking[-1] for h in shrinking), shrinking)
+        self.assertGreaterEqual(min(shrinking), shrinking[-1] - 1, shrinking)
+        expect(field).to_be_focused()
+        self.page.emulate_media(reduced_motion="reduce")
+        field.fill("完全没有匹配的文章")
+        expect(dialog.locator(".hint")).to_contain_text("没有找到")
+        self.assertEqual(dialog.evaluate("el => el.getAnimations({subtree:true}).length"), 0)
+
+    def test_search_dismiss_fades_without_changing_size(self):
+        self.page.emulate_media(reduced_motion="no-preference")
+        self.find("[data-search]").press("Enter")
+        expect(self.find("#hits .result")).to_have_count(4)
+        frames = self.find("#search").evaluate("""async dialog => {
+            await Promise.allSettled(dialog.getAnimations({subtree:true}).map(a => a.finished));
+            const sample = () => [dialog.offsetHeight, Number(getComputedStyle(dialog).opacity)];
+            const frames = [sample()];
+            dialog.querySelector('[data-close-search]').click();
+            while (dialog.offsetHeight && frames.length < 100) {
+                frames.push(sample());
+                await new Promise(requestAnimationFrame);
+            }
+            return frames;
+        }""")
+        self.assertTrue(all(h == frames[0][0] for h, _ in frames), frames)
+        self.assertTrue(any(0 < opacity < 1 for _, opacity in frames), frames)
+        expect(self.find("#search")).not_to_be_visible()
+        expect(self.find("[data-search]")).to_be_focused()
+
+    def test_search_from_archive_opens_recent_update_in_home_feed(self):
+        self.page.goto(HOME + "?simplestar_archive=1")
+        self.find(".toggle-topics").click()
+        self.find("[data-search]").click()
+        self.find("#hits .result").filter(has_text="窗边的新工位").click()
+        self.page.wait_for_url(HOME + "#post-3", wait_until="commit")
+        expect(self.find("h1")).to_have_text("最近动态")
+        expect(self.find("#post-3.post")).to_be_focused()
+        expect(self.find(".toggle-topics")).to_have_attribute("aria-expanded", "true")
+        self.assertEqual(self.page.url, HOME + "#post-3")
+
+    def test_search_from_archive_locates_older_post_in_home_feed(self):
+        self.page.goto(HOME + "?simplestar_archive=1")
+        self.find("[data-search]").click()
+        self.find("#search input").fill("唯一线索")
+        self.find("#hits .result").filter(has_text="唯一线索").click()
+        self.page.wait_for_url(HOME + "index.php/page/2/#post-6", wait_until="commit")
+        expect(self.find("#post-6.post mark")).to_have_text("唯一线索")
+        expect(self.find('nav a[aria-current="page"]')).to_have_text("首页")
+        expect(self.find("#post-6.post")).to_be_in_viewport()
+        self.assertEqual(self.page.url, HOME + "index.php/page/2/#post-6")
+
+    def test_search_from_independent_page_opens_home_result(self):
         self.find("#post-3 .who").click()
+        expect(self.find(".detail#post-2")).to_be_visible()
         self.find("[data-search]").click()
         self.find("#search input").fill("长文结尾")
         self.find("#hits .result").filter(has_text="长文结尾").click()
-        expect(self.find("#post-4 .row-body strong mark")).to_have_text("长文结尾")
-        self.assertEqual(self.page.url, HOME + "?simplestar_archive=1#post-4")
+        self.page.wait_for_url(HOME + "#post-4", wait_until="commit")
+        expect(self.find("#post-4.post .post-content strong mark")).to_have_text("长文结尾")
+        self.assertEqual(self.page.url, HOME + "#post-4")
 
     def test_category_on_phone(self):
         self.page.set_viewport_size({"width": 375, "height": 812})
-        self.find(".menu-toggle").click()
+        more = self.find(".menu-toggle")
+        more.click()
         self.find(".toggle-topics").click()
         self.find(".topics").get_by_text("开发札记").click()
         expect(self.find("h1")).to_have_text("开发札记")
+        expect(more).to_have_attribute("aria-expanded", "false")
+        expect(self.find(".topics")).to_be_hidden()
+        more.click()
+        expect(self.find(".toggle-topics")).to_have_attribute("aria-expanded", "true")
+        expect(self.find(".topics [aria-current]")).to_have_text("开发札记")
+        expect(self.find(".topics [aria-current]")).to_be_visible()
+        more.click()
+        expect(self.find(".topics")).to_be_hidden()
         expect(self.find(".head .back")).to_have_text("全部文章")
         self.find(".older .next").click()
         expect(self.find(".post")).to_have_count(5)
         self.assertFalse(self.page.evaluate("document.documentElement.scrollWidth > innerWidth"))
+
+    def test_more_scrolls_independently_on_short_pages(self):
+        self.page.emulate_media(reduced_motion="reduce")
+        self.page.set_viewport_size({"width": 320, "height": 380})
+        self.page.goto(HOME + "?simplestar_friends=1", wait_until="domcontentloaded")
+        more, panel = self.find(".menu-toggle"), self.find(".topics")
+        height = self.page.evaluate("document.documentElement.scrollHeight")
+        more.click()
+        panel.locator(".toggle-topics").click()
+        expect(panel.get_by_text("开发札记")).to_be_in_viewport()
+        self.assertEqual(self.page.evaluate("document.documentElement.scrollHeight"), height)
+        self.assertTrue(panel.evaluate("""el => el.scrollTop > 0 &&
+            el.getBoundingClientRect().bottom < innerHeight && !el.getAnimations().length"""))
+        self.page.set_viewport_size({"width": 1024, "height": 800})
+        expect(more).to_be_hidden()
+        expect(panel.get_by_text("开发札记")).to_be_visible()
+        self.page.set_viewport_size({"width": 375, "height": 740})
+        expect(panel).to_be_hidden()
+
+    def test_more_opens_above_low_navigation(self):
+        self.page.set_viewport_size({"width": 390, "height": 460})
+        self.find(".bio p").evaluate("el => el.textContent = '简介一行\\n'.repeat(13)")
+        panel = self.find(".topics")
+        expect(panel).to_be_hidden()
+        transitions = panel.evaluate("""async el => {
+            const more = document.querySelector('.menu-toggle');
+            const toggle = () => {
+                more.click();
+                el.getBoundingClientRect();
+                return el.getAnimations().map(a => a.transitionProperty);
+            };
+            const opening = toggle();
+            await Promise.allSettled(el.getAnimations().map(a => a.finished));
+            const r = el.getBoundingClientRect();
+            const fits = r.top > 0 && r.bottom <= more.getBoundingClientRect().top && el.clientHeight === el.scrollHeight;
+            return [fits, opening, toggle()];
+        }""")
+        self.assertTrue(transitions[0])
+        for properties in transitions[1:]:
+            self.assertIn("opacity", properties)
+        expect(panel).to_be_hidden()
 
     def test_compact_layout_saved_in_typecho(self):
         self.login("themes.php")

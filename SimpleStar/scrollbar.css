@@ -1,0 +1,15 @@
+/* 前台、主题设置和撰写页共用。高对比度模式沿用系统外观。 */
+@media (forced-colors:none){
+ :root,:host{--scroll-ink:0 0 0}
+ :root[data-appearance=dark],#example.dark{--scroll-ink:255 255 255}
+ ::-webkit-scrollbar{width:4px;height:4px}
+ ::-webkit-scrollbar-thumb,::-webkit-scrollbar-track{
+  border-radius:5px;box-shadow:inset 0 0 5px rgb(var(--scroll-ink)/.1);background:rgb(var(--scroll-ink)/.1)
+ }
+ ::-webkit-scrollbar-thumb:hover{background:rgb(var(--scroll-ink)/.28)}
+ ::-webkit-scrollbar-corner{background:transparent}
+ /* 在支持伪元素的浏览器中，scrollbar-width:thin 会覆盖上面的像素宽度。 */
+ @supports not selector(::-webkit-scrollbar){
+  *{scrollbar-width:thin;scrollbar-color:rgb(var(--scroll-ink)/.26) rgb(var(--scroll-ink)/.1)}
+ }
+}

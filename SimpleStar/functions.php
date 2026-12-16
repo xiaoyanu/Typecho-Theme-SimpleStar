@@ -191,6 +191,7 @@ function themeFields($layout)
         $url = htmlspecialchars(rtrim($options->themeUrl, '/'), ENT_QUOTES, 'UTF-8');
         $stamp = simpleStarAssetTime();
         echo <<<HTML
+<link rel="stylesheet" href="{$url}/scrollbar.css?t={$stamp}">
 <link rel="stylesheet" href="{$url}/emoji.css?t={$stamp}">
 <script src="{$url}/emoji.js?t={$stamp}"></script>
 <script src="{$url}/writer.js?t={$stamp}"></script>
