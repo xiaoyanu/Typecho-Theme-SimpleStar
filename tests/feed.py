@@ -460,7 +460,7 @@ class Feed(SiteTest):
         self.page.route(api, release)
         self.login("options-theme.php")
         expect(self.find('#versions')).to_contain_text('主题 ' + VERSION)
-        expect(self.find('#versions')).to_contain_text('点赞插件 ' + VERSION)
+        expect(self.find('#versions')).to_contain_text('配套插件 ' + VERSION)
         self.assertFalse(calls)
         draft = self.find('#editor [name="author"]')
         draft.fill("尚未保存的修改")
@@ -470,6 +470,7 @@ class Feed(SiteTest):
             expect(button).to_be_enabled()
             expect(self.find('#updateStatus')).to_contain_text(msg)
             if msg.startswith('新版本'):
+                expect(self.find('#updateStatus')).to_contain_text('同版主题和配套插件')
                 expect(self.find('#releaseLink')).to_have_attribute('href',
                     'https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases/tag/' + newer)
         expect(draft).to_have_value("尚未保存的修改")
@@ -883,8 +884,11 @@ class Feed(SiteTest):
     def test_plugin_list_shows_activated_simplestar_plugin(self):
         self.login("plugins.php")
         plugin = self.find("#plugin-SimpleStarPlugin")
-        expect(plugin.locator("td").first).to_have_text("SimpleStar 点赞")
+        expect(plugin.locator("td").first).to_have_text("SimpleStar 配套插件")
+        expect(plugin.locator("td").nth(1)).to_contain_text("必备")
         expect(plugin.locator("td").nth(1)).to_contain_text("文章和独立页面")
+        expect(plugin.locator("td").nth(1)).to_contain_text("评论邮件通知")
+        expect(plugin.locator('a[href*="config=SimpleStarPlugin"]')).to_be_visible()
         expect(plugin.locator("td").nth(2)).to_have_text(VERSION)
         expect(plugin.locator("td").nth(3)).to_have_text("周星星")
         expect(plugin.locator('a[href*="deactivate=SimpleStarPlugin"]')).to_be_visible()
@@ -1174,6 +1178,7 @@ class Feed(SiteTest):
         expect(theme.locator("cite")).to_contain_text("周星星")
         expect(theme.locator("cite")).to_contain_text(VERSION)
         expect(theme.locator("p").first).to_contain_text("朋友圈式时间线")
+        expect(theme.locator("p").first).to_contain_text("SimpleStarPlugin")
         repo = "https://github.com/xiaoyanu/Typecho-Theme-SimpleStar"
         expect(theme.locator("p a").first).to_have_attribute("href", repo)
         expect(theme.locator("p a").first).to_have_text(repo)

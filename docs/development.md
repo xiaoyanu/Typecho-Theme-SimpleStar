@@ -9,10 +9,20 @@
 | 目录 | 内容 |
 | --- | --- |
 | [SimpleStar](../SimpleStar/) | 主题入口、页面模板、交互、样式和静态资源 |
-| [plugins/SimpleStarPlugin](../plugins/SimpleStarPlugin/) | 可选的点赞插件 |
+| [plugins/SimpleStarPlugin](../plugins/SimpleStarPlugin/) | 主题必备的同版配套插件，提供点赞、评论邮件通知和测试发信 |
 | [preview](../preview/) | 静态预览页面与演示素材 |
 | [tests](../tests/) | Typecho 集成测试和 Playwright 浏览器用例 |
 | [emoji](../emoji/) | 表情原图和合成脚本 |
+
+启用插件时，`Plugin::installationError()` 检查主题文件和双方版本，此时允许站点仍在使用其他主题。新增插件接口或钩子时，执行前调用 `Plugin::isReady()` 确认配套主题和插件都在使用中。Typecho 切换主题后仍会保留已启用插件的注册信息。
+
+### 评论邮件通知
+
+- [MailSettings.php](../plugins/SimpleStarPlugin/MailSettings.php) 通过 Typecho 的插件配置表单处理保存和试发，沿用管理员权限和来源令牌校验。`plugin:SimpleStarPlugin` 中的 `mail` 保存 SMTP 配置与通知开关。试发使用当前表单值，收件地址仅在该次请求中使用。前台只接收 `replyMail` 开关。
+- [MailTransport.php](../plugins/SimpleStarPlugin/MailTransport.php) 使用 PHP OpenSSL 和 Typecho 站点密钥，以 AES-256-GCM 加密保存授权码。更换站点密钥后需要重新填写授权码。保管数据库备份时请注意，Typecho 的站点密钥也在数据库中。
+- [CommentMail.php](../plugins/SimpleStarPlugin/CommentMail.php) 在启用插件时创建 `表前缀 + simplestar_comment_mail`，以评论 ID 为主键。`subscription` 绑定评论 ID 和邮箱的签名，`enabled` 表示是否订阅。`owner_sent` 和 `reply_sent` 分别标记站长通知和读者通知，待审核与通过审核共用站长标记。旧版插件首次保存时补建表、注册钩子和提醒入口，不补发历史评论。
+- 前台留言和后台回复触发 `finishComment`，后台审核的 `mark` 则发生在数据库更新前。插件在请求结束时重读评论与文章状态，按收件人去重后发信。支持 `fastcgi_finish_request` 时先返回响应，其他环境可能需要等待 SMTP。投递失败记录评论 ID 和简短错误，不回滚评论。后台单条删除通过 `finishDelete` 清理订阅。
+- [Reminder.php](../plugins/SimpleStarPlugin/Reminder.php) 校验签名和评论当前邮箱。GET 只展示确认页，POST 修改单条订阅，避免邮件预取导致误退订。[MailTemplate.php](../plugins/SimpleStarPlugin/MailTemplate.php) 和 [letter.php](../plugins/SimpleStarPlugin/letter.php) 生成 HTML 与纯文本正文，插图和默认头像均为内嵌 SVG。
 
 ## 本地测试
 
@@ -63,6 +73,25 @@ python tests/feed.py
 
 移动端用例使用 Playwright 的 iPhone 设备参数，检查输入字号、焦点、布局和中文输入事件。系统键盘弹出时的 Safari 行为仍需在真机上确认。
 
+### 测试评论邮件
+
+复用上面的 `$mounts`。在第一个窗口启动独立的临时站点和模拟 SMTP 服务。测试证书只在容器内生效，SMTP 仅监听容器的回环地址，邮件写入容器的 `/tmp/inbox`，无需提供真实邮箱或密码。
+
+```powershell
+docker run --rm --name simplestar-mail-test -e PORT=18267 -p 127.0.0.1:18267:8000 @mounts php:8.3-cli sh /workspace/tests/test-mail.sh
+```
+
+看到 PHP 服务启动后，在第二个窗口执行以下命令。
+
+```powershell
+$env:MAIL_CONTAINER = 'simplestar-mail-test'
+$env:PORT = '18267'
+$env:BROWSER = 'chromium'
+python tests/mail.py -v
+```
+
+测试会检查 TLS、STARTTLS、拒绝明文认证、试发与保存、前台订阅、后台回复、审核去重、取消与恢复提醒。升级用例会重建临时数据库中的邮件表和插件配置。每轮结束后用 Ctrl+C 停止容器。测试 WebKit 时先重建容器，再将 `$env:BROWSER` 改为 `'webkit'`。回到普通浏览器测试前，执行 `Remove-Item Env:PORT` 恢复默认端口。
+
 ## 替换文章和评论表情
 
 [`emoji/`](../emoji/) 保存了 109 张独立的 PNG 原图。网站只加载 [合成图](../SimpleStar/media/emoji.png)，安装主题时无需上传原图或安装 Python。
@@ -87,7 +116,7 @@ python tests/feed.py
 python release.py
 ```
 
-输出文件为 `dist/SimpleStar-版本号.zip` 和 `dist/SimpleStarPlugin-版本号.zip`。两个包各自包含同名顶层目录，可分别解压到 Typecho 的主题和插件目录。截图、开发文档和测试文件留在仓库中。
+输出文件为 `dist/SimpleStar-版本号.zip` 和 `dist/SimpleStarPlugin-版本号.zip`。两个包必须配套安装，各自包含同名顶层目录。分别解压到 Typecho 的主题和插件目录后，先启用插件，再启用主题。截图、开发文档和测试文件留在仓库中。
 
 如果要发布新版本，运行 `python release.py 0.3.0`，将示例版本替换为目标版本。脚本会修改 [主题入口](../SimpleStar/index.php) 和 [插件入口](../plugins/SimpleStarPlugin/Plugin.php) 中的版本并重新打包。两个入口的版本变更一起提交，两个安装包一起发布。
 
@@ -96,3 +125,5 @@ python release.py
 ## 第三方资源
 
 图标使用 [Lucide](../SimpleStar/lucide-LICENSE.txt)，图片预览使用 [PhotoSwipe](../SimpleStar/vendor/photoswipe-LICENSE.txt)。各自的授权声明随主题分发。
+
+SMTP 发信使用 [PHPMailer 7.5.0](https://github.com/PHPMailer/PHPMailer/tree/1e4667f4341d9c084a5ab1f1cb8399f99f5a6741)。插件随包提供 `PHPMailer.php`、`SMTP.php`、`Exception.php` 和 [LGPL 2.1 许可证](../plugins/SimpleStarPlugin/vendor/phpmailer/LICENSE)。三个 PHP 文件的命名空间改为 `TypechoPlugin\SimpleStarPlugin\PHPMailer`，避免与其他插件加载的版本冲突。安装站点无需额外运行 Composer。

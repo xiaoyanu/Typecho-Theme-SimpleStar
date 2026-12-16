@@ -258,7 +258,9 @@ if(live){
  const releases='https://github.com/'+repo+'/releases';
  const link=$('releaseLink'),check=$('checkUpdate'),status=$('updateStatus');
  $('updates').hidden=false;
- $('versions').textContent='主题 '+version+(pluginVersion?' · 点赞插件 '+pluginVersion:'');
+ $('versions').textContent='主题 '+version+' · 配套插件 '+(pluginVersion||'未检测到');
+ const pluginError=nativeForm.querySelector('#simplestar-plugin-error');
+ if(pluginError)$('updates').append(pluginError);
  link.href=releases;
  const valid=value=>typeof value==='string'&&/^\d+\.\d+\.\d+$/.test(value)&&value.split('.').every(n=>Number.isSafeInteger(Number(n)));
  function compare(a,b){
@@ -288,12 +290,13 @@ if(live){
    if(draft||prerelease)return report('未找到正式版，请查看发布记录。');
    if(!valid(latest))return report('发布标签格式应为 x.y.z，无法比较版本。','error');
    link.href=releases+'/tag/'+latest;
-   const installed=pluginVersion?[version,pluginVersion]:[version];
+   if(pluginError)return report('最新正式版 '+latest+'。');
+   const installed=[version,pluginVersion];
    if(!installed.every(valid))return report('无法识别本地版本，请核对安装包。','error');
    const differences=installed.map(local=>compare(local,latest));
    if(differences.some(n=>n>0))return report('本地版本高于最新正式版 '+latest+'，请核对发布记录。');
    if(differences.some(n=>n<0)){
-    return report('发现新版本 '+latest+'，请从发布记录下载'+(pluginVersion?'同版主题和点赞插件':'主题')+'安装包。','new');
+    return report('发现新版本 '+latest+'，请从发布记录下载同版主题和配套插件。','new');
    }
    report('已是最新版本 '+latest+'。');
   }catch{

@@ -24,6 +24,14 @@ class ReleaseTest(unittest.TestCase):
                 package, = (work / "dist").glob("SimpleStar-*.zip")
                 with ZipFile(package) as archive:
                     stamps.append(int(archive.read("SimpleStar/build.txt")))
+                plugin, = (work / "dist").glob("SimpleStarPlugin-*.zip")
+                with ZipFile(plugin) as archive:
+                    for name in ("CommentMail.php", "MailSettings.php", "MailTemplate.php", "MailTransport.php",
+                                 "Reminder.php", "letter.php", "settings.php", "mail.css", "mail.js",
+                                 "vendor/phpmailer/PHPMailer.php", "vendor/phpmailer/SMTP.php",
+                                 "vendor/phpmailer/Exception.php", "vendor/phpmailer/LICENSE"):
+                        entry = "SimpleStarPlugin/" + name
+                        self.assertEqual(archive.read(entry), (work / "plugins" / entry).read_bytes())
                 self.assertEqual(source.read_bytes(), original)
             self.assertGreater(stamps[1], stamps[0])
 

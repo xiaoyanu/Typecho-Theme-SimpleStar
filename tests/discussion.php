@@ -33,6 +33,7 @@ function check(bool $ok, string $message): void
 if (isset($argv[1])) {
     [$url, $fields, $mode] = json_decode($argv[1], true);
     $options = Options::alloc();
+    if ($mode === 'no-plugin') Typecho\Plugin::deactivate('SimpleStarPlugin');
     if ($mode === 'custom') {
         $options->blogAvatar = '/head.png?a=1&b=2';
         $options->gravatarMirror = 'https://img.example.org';
@@ -134,6 +135,18 @@ function comment(string $url, array $fields, string $mode = ''): array
 }
 
 $db->query($db->update('table.contents')->rows(['created' => time() - 60]));
+$unavailable = request('http://localhost/', null, 'no-plugin');
+check(strpos($unavailable, '站点暂时无法访问') !== false && strpos($unavailable, 'discussion-data') === false,
+    'A disabled plugin blocks the theme');
+$plugin = 'usr/plugins/SimpleStarPlugin/Plugin.php';
+$source = file_get_contents($plugin);
+rename($plugin, $plugin . '.disabled');
+check(strpos(request(), '站点暂时无法访问') !== false, 'Missing files with an active plugin record');
+rename($plugin . '.disabled', $plugin);
+file_put_contents($plugin, preg_replace('/^ \* @version .*/m', ' * @version 999.0.0', $source));
+$reply = json_decode(request('http://localhost/?simplestar_search=test'), true, 512, JSON_THROW_ON_ERROR);
+check(isset($reply['error']), 'Mismatched versions block theme requests before search');
+file_put_contents($plugin, $source);
 $custom = request('http://localhost/', null, 'custom');
 check(substr_count($custom, 'src="/head.png?a=1&amp;b=2"') === 2, 'Custom avatar in both sidebar and feed');
 check(strpos($custom, '© ' . (new Typecho\Date())->year . ' <a href="http://localhost/"') !== false

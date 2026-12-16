@@ -75,6 +75,19 @@ $settings = array_replace($defaults, [
     'friends' => '[{"name":"小满","url":"https://example.org/","avatar":"/images/avatar.png","description":"随笔","email":"xiaoman@example.org"},{"name":"阿栀","url":"http://example.com"}]',
 ]);
 switch ($argv[1]) {
+    case 'prepare':
+        $db = Db::get();
+        $db->query($db->delete('table.options')->where('name = ?', 'theme:default'));
+        $db->query($db->insert('table.options')->rows([
+            'name' => 'theme:default', 'user' => 0, 'value' => '{"author":"原站长"}',
+        ]));
+        $db->query($db->update('table.options')->rows(['value' => 'file:home.php'])->where('name = ?', 'frontPage'));
+        break;
+    case 'rejected':
+        check(Options::alloc()->theme === 'default' && simpleStarReadOption($current) === null, 'Cannot switch without enabled plugin');
+        check(Options::alloc()->frontPage === 'file:home.php'
+            && simpleStarReadOption('theme:default') === ['author' => '原站长'], 'Rejected switch preserves previous settings and home');
+        break;
     case 'save':
         check(simpleStarReadOption($current) === $defaults, 'Activation defaults');
         check(($defaults['commentOrder'] ?? '') === 'asc' && ($defaults['commentLimit'] ?? '') === '5', 'Default comment order and batch size');
@@ -166,6 +179,7 @@ switch ($argv[1]) {
         check(Options::alloc()->friends === $settings['friends'], 'Restored ordered friends');
         check(simpleStarFriends() === json_decode($settings['friends'], true), 'Read restored friends with optional email');
         $form = Config::alloc()->config();
+        check($form->getAttribute('data-plugin-version') === $form->getAttribute('data-version'), 'Matching companion version');
         check($form->getInput('bio')->value === '', 'Cleared bio stays empty');
         check($form->getInput('footerRight')->value === '', 'Cleared footer stays empty');
         check($form->getInput('blogAvatar')->value === $settings['blogAvatar']
@@ -178,6 +192,13 @@ switch ($argv[1]) {
             && strpos($html, 'hyperdown.js') !== false && strpos($html, 'purify.js') !== false
             && strpos($html, 'gallery.js') !== false && strpos($html, 'gallery.js') < strpos($html, 'settings.js'),
             'Settings panel, Markdown preview and CDN defaults');
+        check(strpos($html, 'simplestar-plugin-error') === false, 'No warning for a working pair');
+        Typecho\Plugin::deactivate('SimpleStarPlugin');
+        ob_start();
+        Config::alloc()->config()->render();
+        $html = ob_get_clean();
+        check(strpos($html, 'simplestar-plugin-error') !== false && strpos($html, 'plugins.php') !== false
+            && strpos($html, '备份配置') !== false, 'Repair instructions and backup remain available without the plugin');
         $db = Db::get();
         $db->query($db->update('table.options')->rows(['value' => '{"settings":{"author":"坏数据"}}'])
             ->where('name = ?', $backup));

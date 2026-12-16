@@ -1,11 +1,11 @@
 <?php
 /**
- * 用朋友圈式时间线或紧凑列表展示文章，支持原地展开全文、图片和视频预览、文章搜索与评论回复。
+ * 用朋友圈式时间线或紧凑列表展示文章，支持原地展开全文、图片和视频预览、文章搜索与评论回复。启用前请先安装并启用同版配套插件 SimpleStarPlugin。
  * GitHub 开源地址 <a href="https://github.com/xiaoyanu/Typecho-Theme-SimpleStar" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">https://github.com/xiaoyanu/Typecho-Theme-SimpleStar</a>
  *
  * @package SimpleStar
  * @author 周星星
- * @version 0.2.5
+ * @version 0.2.6
  * @link https://github.com/xiaoyanu/Typecho-Theme-SimpleStar
  * @since 1.3.0
  */
@@ -66,15 +66,14 @@ if ($friendsPage) {
 } else {
     $withDiscussion = $single || $stream;
     $comments = $withDiscussion ? simpleStarComments($this, $commentLimit, $newestFirst) : [];
-    $likePlugin = isset($options->plugins['activated']['SimpleStarPlugin'])
-        && class_exists(\TypechoPlugin\SimpleStarPlugin\Plugin::class);
-    $likes = $withDiscussion && $likePlugin ? \TypechoPlugin\SimpleStarPlugin\Plugin::summaries($this->toArray('cid')) : [];
+    $likes = $withDiscussion ? \TypechoPlugin\SimpleStarPlugin\Plugin::summaries($this->toArray('cid')) : [];
     $discussion = [
         'visitor' => simpleStarVisitor($this),
         'threaded' => (bool) $options->commentsThreaded,
+        'replyMail' => $options->commentsThreaded && \TypechoPlugin\SimpleStarPlugin\CommentMail::repliesEnabled(),
         'newestFirst' => $newestFirst,
         'commentLimit' => $commentLimit,
-        'likeUrl' => $likePlugin ? \TypechoPlugin\SimpleStarPlugin\Plugin::actionUrl() : null,
+        'likeUrl' => \TypechoPlugin\SimpleStarPlugin\Plugin::actionUrl(),
         'token' => \Widget\Security::alloc()->getToken($this->request->getRequestUrl()),
         'posts' => [],
     ];

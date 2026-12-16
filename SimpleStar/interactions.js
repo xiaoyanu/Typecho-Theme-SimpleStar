@@ -213,6 +213,7 @@ function simpleStarInteractions(options, signal) {
         <button type="button" data-profile aria-label="访客资料" title="访客资料" aria-expanded="false">${icon('profile', 19)}</button>
         <button type="button" data-emoji aria-label="表情" title="表情" aria-expanded="false">${icon('smile', 18)}</button>
         <div class="emoji-list" hidden></div>
+        ${options.replyMail ? '<label class="reply-mail"><input type="checkbox" name="simplestar_notify" value="1">有回复时邮件通知我</label>' : ''}
         <button type="submit">发送</button>
       </div>`;
     const text = form.querySelector('.comment-text');
@@ -222,6 +223,8 @@ function simpleStarInteractions(options, signal) {
     const picker = form.querySelector('.emoji-list');
     const smile = form.querySelector('[data-emoji]');
     const target = form.querySelector('.reply-target');
+    const notify = form.elements.simplestar_notify;
+    if (notify) notify.checked = !!post.draftNotify;
     const status = area.querySelector('[role=status]');
     function showInfo(show) {
       if (show === info.hidden) simpleStarMotion.disclose(details, info, show);
@@ -262,6 +265,8 @@ function simpleStarInteractions(options, signal) {
       status.textContent = '';
       if (event.target === text) {
         updateDraft();
+      } else if (event.target === notify) {
+        post.draftNotify = notify.checked;
       } else {
         event.target.setCustomValidity('');
         profile[event.target.name] = event.target.value;
@@ -311,6 +316,7 @@ function simpleStarInteractions(options, signal) {
     };
     function close(restoreFocus = true) {
       post.draftParent = post.draft?.trim() ? parent : null;
+      if (!post.draft?.trim()) post.draftNotify = false;
       form.remove();
       editor = null;
       if (restoreFocus) area.querySelector('.ellipsis')?.focus({preventScroll:true});
@@ -350,6 +356,7 @@ function simpleStarInteractions(options, signal) {
         const result = await request(post.commentUrl, data);
         if (!visitor.loggedIn) for (const key of fields) visitor[key] = profile[key] = data.get(key);
         post.draft = '';
+        post.draftNotify = false;
         post.draftParent = null;
         if (form.isConnected) close();
         if (result.comment) threads.get(area).add(result.comment);

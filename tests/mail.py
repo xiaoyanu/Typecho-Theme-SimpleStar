@@ -1,0 +1,323 @@
+"""Run only against the disposable container created by test-mail.sh."""
+import html
+import json
+import os
+import re
+import subprocess
+import unittest
+from email import policy
+from email.parser import BytesParser
+from urllib.parse import parse_qs, urlsplit
+
+from feed import HOME, SiteTest, expect
+
+ADMIN = 'options-plugin.php?config=SimpleStarPlugin'
+PASSWORD = 'smtp-' + 'test-password'
+
+
+class Mail(SiteTest):
+    @classmethod
+    def setUpClass(cls):
+        # Only the disposable site is safe to reset in test_upgrade. Pin this container's ID.
+        site, = json.loads(subprocess.check_output(['docker', 'container', 'inspect', os.environ['MAIL_CONTAINER']]))
+        binding = [{'HostIp': '127.0.0.1', 'HostPort': str(urlsplit(HOME).port)}]
+        if (site['Config']['Cmd'] != ['sh', '/workspace/tests/test-mail.sh']
+                or site['NetworkSettings']['Ports'].get('8000/tcp') != binding
+                or any(m['Destination'].startswith('/tmp') for m in site['Mounts'])):
+            raise RuntimeError('Expected the loopback test-mail.sh container')
+        cls.container_id = site['Id']
+        if (cls.container('readlink', '/proc/1/cwd').strip() != b'/tmp/simplestar-test'
+                or cls.sql("SELECT value FROM demo_options WHERE name='siteUrl'").rstrip('/') != HOME.rstrip('/')):
+            raise RuntimeError('Expected the temporary Typecho database at /tmp/feed.db')
+        super().setUpClass()
+
+    @classmethod
+    def container(cls, *args):
+        return subprocess.check_output(['docker', 'exec', cls.container_id, *args])
+
+    @classmethod
+    def sql(cls, statement):
+        return cls.container('php', '-r', """if (!is_file('/tmp/feed.db')) exit(1);
+             $p = new PDO('sqlite:/tmp/feed.db');
+             echo $p->query($argv[1])->fetchColumn();""", statement).decode()
+
+    def inbox(self):
+        files = self.container('ls', '/tmp/inbox').decode().splitlines()
+        self.assertNotIn('unsafe', files)
+        return files
+
+    def receive(self, count, to, subject):
+        files = self.inbox()
+        self.assertEqual(len(files), count)
+        msg = BytesParser(policy=policy.default).parsebytes(self.container('cat', '/tmp/inbox/' + files[-1]))
+        self.assertEqual(msg['To'].addresses[0].addr_spec, to)
+        self.assertIn(subject, str(msg['Subject']))
+        self.assertIn(subject, msg.get_body('plain').get_content())
+        body = msg.get_body('html').get_content()
+        self.assertIn('<svg', body)
+        self.assertIn(subject, body)
+        self.assertNotRegex(body, r"""(?:src|background)=["']https?://""")
+        self.assertNotIn(PASSWORD, body)
+        return body
+
+    def field(self, key):
+        return self.find(f'[name="mail[{key}]"]')
+
+    def submit(self, selector):
+        # WebKit can deliver response headers before the complete JSON reaches the form.
+        with self.page.expect_request_finished(lambda req: req.method == 'POST' and 'plugins-edit?' in req.url,
+                                               timeout=20000):
+            self.find(selector).click()
+
+    def save(self):
+        self.submit('#simplestar-mail [type=submit]')
+        expect(self.find('#ss-save-status')).to_contain_text('已保存')
+
+    def setup_mail(self):
+        self.login(ADMIN)
+        self.assertEqual(self.find('#simplestar-mail').count(), 1, 'Plugin settings must be available')
+        self.assertEqual(self.find('#simplestar-mail select').count(), 0)
+        for key, value in dict(host='localhost', sender='test@example.org', name='山间笔记', password=PASSWORD).items():
+            self.field(key).fill(value)
+        self.find('#ss-rules summary').click()
+        for flag in ['reply', 'new', 'pending']:
+            self.field(flag).check()
+        self.field('owner').fill('owner@example.org')
+        self.find('#ss-rules summary').click()
+
+    def post(self, who, address, body, parent=0, subscribe=False):
+        data = self.guest.locator('#discussion-data').text_content()
+        post = json.loads(data)['posts']['3']
+        form = dict(author=who, mail=address, text=body, parent=str(parent))
+        if subscribe:
+            form['simplestar_notify'] = '1'
+        response = self.guest.request.post(post['commentUrl'], form=form, headers={'Referer': HOME})
+        self.assertTrue(response.ok, response.text()[:400])
+        result = response.json()
+        self.assertTrue(result['ok'], result)
+        self.assertNotIn(address, response.text())
+        return result
+
+    def moderate(self, action, coid, text=''):
+        token = parse_qs(urlsplit(self.find('#simplestar-mail').evaluate('f=>f.action')).query)['_'][0]
+        url = HOME + f'index.php/action/comments-edit?do={action}&coid={coid}&_={token}'
+        response = self.page.request.post(url, form={'text': text}, headers={'Referer': self.page.url}, max_redirects=0)
+        self.assertLess(response.status, 400, response.text()[:200])
+        if action == 'reply':
+            self.assertEqual(response.json()['success'], 1)
+
+    def test_delivery(self):
+        self.setup_mail()
+        to = self.find('#ss-test-to')
+        expect(to).to_have_value('owner@example.org')
+        to.fill('test-recipient@example.org')
+        status = self.find('#ss-test-status')
+        port = self.field('port')
+        expect(port).to_have_value('465')
+        port.fill('0')
+        self.submit('#ss-test')
+        expect(status).to_contain_text('端口')
+        port.fill('25')
+        self.submit('#ss-test')
+        expect(status).to_contain_text('TLS')
+        port.fill('587')
+        expect(self.find('#ss-encryption')).to_contain_text('STARTTLS')
+        self.field('password').fill('wrong')
+        self.submit('#ss-test')
+        expect(status).to_contain_text('登录')
+        self.field('password').fill(PASSWORD)
+        self.submit('#ss-test')
+        expect(status).to_contain_text('已提交')
+        body = self.receive(1, 'test-recipient@example.org', '测试邮件')
+        self.assertIn('山间笔记', body)
+        self.assertNotIn('test-recipient', self.sql("SELECT value FROM demo_options WHERE name='plugin:SimpleStarPlugin'"))
+        self.guest = self.browser.new_page()
+        self.guest.goto(HOME, wait_until='domcontentloaded')
+        self.assertFalse(json.loads(self.guest.locator('#discussion-data').text_content()).get('replyMail'))
+        port.fill('2465')
+        self.submit('#ss-test')
+        expect(status).to_contain_text('已提交')
+        self.receive(2, 'test-recipient@example.org', '测试邮件')
+        port.fill('465')
+        self.save()
+        self.page.reload(wait_until='domcontentloaded')
+        self.assertNotIn(PASSWORD, self.page.content())
+        self.assertNotIn(PASSWORD, self.sql("SELECT value FROM demo_options WHERE name='plugin:SimpleStarPlugin'"))
+        expect(self.field('password')).to_have_value('')
+        expect(to).to_have_value('owner@example.org')
+        self.field('host').fill('127.0.0.1')
+        self.submit('#ss-test')
+        expect(status).to_contain_text('重新填写')
+        self.field('host').fill('localhost')
+        self.guest.reload(wait_until='domcontentloaded')
+        data = self.guest.locator('#discussion-data').text_content()
+        for private in ['owner@example.org', PASSWORD, 'test@example.org']:
+            self.assertNotIn(private, data)
+        self.guest.locator('#post-3 .ellipsis').click()
+        self.guest.locator('#post-3').get_by_text('评论', exact=True).click()
+        form = self.guest.locator('.composer')
+        opt = form.locator('[name=simplestar_notify]')
+        expect(opt).not_to_be_checked()
+        opt.check()
+        form.locator('.comment-text').fill('订阅的评论[捂脸]')
+        form.locator('[data-profile]').click()
+        form.locator('[name=author]').fill('晴天')
+        form.locator('[name=mail]').fill('reader@example.org')
+        with self.guest.expect_response(lambda r: 'simplestar_comment=' in r.url) as sent:
+            form.locator('[type=submit]').click()
+        parent = sent.value.json()['comment']['coid']
+        owner = self.receive(3, 'owner@example.org', '你的文章有新评论')
+        self.assertIn(f'#comment-{parent}', owner)
+        self.assertNotIn('reader@example.org', owner)
+        self.moderate('reply', parent, '来自后台的回复')
+        reply = self.receive(4, 'reader@example.org', '你的评论有新回复')
+        self.assertIn('来自后台的回复', reply)
+        self.assertIn('订阅的评论', reply)
+        self.assertIn(HOME + 'index.php/archives/3/#comment-', reply)
+        self.assertNotIn('owner@example.org', reply)
+        self.assertIn('title="[捂脸]"', reply)
+        self.assertIn('>t<', reply)
+        link = html.unescape(re.search(r'href="([^"]+)"[^>]*>取消提醒', reply)[1])
+        self.assertTrue(link.startswith(HOME))
+        self.assertNotIn('reader', link)
+        self.assertFalse(self.guest.request.get(link + 'bad').ok)
+        self.assertTrue(self.guest.request.get(link).ok)  # Link scanners never unsubscribe.
+        self.sql("UPDATE demo_options SET value='1' WHERE name='commentsRequireModeration'")
+        waiting = self.post('海风', 'other@example.org', '<img src=x>待审核的留言', parent)
+        self.assertTrue(waiting['waiting'])
+        pending = self.receive(5, 'owner@example.org', '有一条评论待审核')
+        self.assertNotIn('<img src=x>', pending)
+        self.assertIn('manage-comments.php?status=waiting', pending)
+        child = self.sql('SELECT MAX(coid) FROM demo_comments')
+        self.moderate('approved', child)
+        self.receive(6, 'reader@example.org', '你的评论有新回复')
+        self.moderate('waiting', child)
+        self.moderate('approved', child)
+        self.assertEqual(len(self.inbox()), 6)
+        self.guest.goto(link)
+        self.guest.get_by_role('button', name='取消提醒').click()
+        expect(self.guest.locator('body')).to_contain_text('已取消')
+        self.moderate('reply', parent, '不应再通知')
+        self.assertEqual(len(self.inbox()), 6)
+        self.guest.get_by_role('button', name='恢复提醒').click()
+        expect(self.guest.locator('body')).to_contain_text('已开启')
+        self.moderate('reply', parent, '恢复提醒成功')
+        self.receive(7, 'reader@example.org', '你的评论有新回复')
+        self.guest.goto(HOME, wait_until='domcontentloaded')
+        self.sql("UPDATE demo_options SET value='0' WHERE name='commentsRequireModeration'")
+        other = self.post('晴天', 'reader@example.org', '回复自己', parent)
+        self.receive(8, 'owner@example.org', '你的文章有新评论')
+        self.moderate('reply', other['comment']['coid'], '未订阅的读者不应收到')
+        self.assertEqual(len(self.inbox()), 8)
+        # A site administrator can reply on a different author's post with a separate notification inbox.
+        self.sql("UPDATE demo_contents SET authorId=2 WHERE cid=3")
+        try:
+            self.moderate('reply', other['comment']['coid'], '站长在另一位作者的文章下回复')
+            self.assertEqual(len(self.inbox()), 8, 'Administrators should not receive their own replies')
+        finally:
+            self.sql("UPDATE demo_contents SET authorId=1 WHERE cid=3")
+        for w in (375, 320, 1280):
+            self.guest.set_viewport_size({'width': w, 'height': 813})
+            self.guest.locator('#post-3 .ellipsis').click()
+            self.guest.locator('#post-3').get_by_text('评论', exact=True).click()
+            expect(opt).not_to_be_checked()
+            expect(opt).to_be_visible()
+            self.assertTrue(form.evaluate('el => el.scrollWidth <= el.clientWidth'))
+            self.guest.keyboard.press('Escape')
+        self.moderate('approved', 12011)
+        self.assertEqual(len(self.inbox()), 8, 'Approval of pre-install comments does not create notices')
+        self.sql(f"UPDATE demo_comments SET mail='replacement@example.org' WHERE coid={parent}")
+        self.moderate('reply', parent, '换邮箱后不应继续提醒')
+        self.assertFalse(self.guest.request.get(link).ok)
+        self.assertEqual(len(self.inbox()), 8)
+        self.sql(f"UPDATE demo_comments SET mail='reader@example.org' WHERE coid={parent}")
+        self.find('#ss-rules summary').click()
+        self.field('pending').uncheck()
+        self.save()
+        self.sql("UPDATE demo_options SET value='1' WHERE name='commentsRequireModeration'")
+        self.post('小满', 'xiaoman@example.org', '仅在通过后发给站长')
+        self.assertEqual(len(self.inbox()), 8)
+        self.moderate('approved', self.sql('SELECT MAX(coid) FROM demo_comments'))
+        self.assertIn('好友', self.receive(9, 'owner@example.org', '你的文章有新评论'))
+        self.post('大雪', 'other@example.org', '这条会被标记为垃圾', parent)
+        self.moderate('spam', self.sql('SELECT MAX(coid) FROM demo_comments'))
+        self.assertEqual(len(self.inbox()), 9)
+        self.sql("UPDATE demo_options SET value='0' WHERE name='commentsRequireModeration'")
+        self.find('#ss-rules summary').click()
+        self.field('password').fill('wrong')
+        self.save()
+        self.assertTrue(self.post('林', 'wrong@example.org', '发信失败也能评论')['ok'])
+        self.assertEqual(len(self.inbox()), 9)
+        self.find('#ss-rules summary').click()
+        for flag in ['reply', 'new', 'pending']:
+            self.field(flag).uncheck()
+        self.save()
+        self.guest.reload(wait_until='domcontentloaded')
+        self.assertFalse(json.loads(self.guest.locator('#discussion-data').text_content())['replyMail'])
+        self.guest.close()
+
+    def test_negotiation(self):
+        self.setup_mail()
+        count = len(self.inbox())
+        self.field('port').fill('2525')
+        expect(self.find('#ss-encryption')).to_contain_text('自动协商加密')
+        self.submit('#ss-test')
+        expect(self.find('#ss-test-status')).to_contain_text('TLS')
+        self.assertEqual(len(self.inbox()), count)
+        self.field('port').fill('2587')
+        self.submit('#ss-test')
+        expect(self.find('#ss-test-status')).to_contain_text('已提交')
+        self.receive(count+1, 'owner@example.org', '测试邮件')
+
+    def test_rules(self):
+        self.setup_mail()
+        self.find('#ss-rules summary').click()
+        self.field('new').uncheck()
+        self.field('pending').uncheck()
+        expect(self.field('owner')).to_be_hidden()
+        self.save()
+        self.guest = self.browser.new_page()
+        self.guest.goto(HOME, wait_until='domcontentloaded')
+        count = len(self.inbox())
+        first = self.post('春分', 'spring@example.org', '只通知读者', subscribe=True)['comment']['coid']
+        self.assertEqual(len(self.inbox()), count)
+        second = self.post('夏至', 'summer@example.org', '直接回复', first)['comment']['coid']
+        reply = self.receive(count+1, 'spring@example.org', '你的评论有新回复')
+        self.assertIn(f'#comment-{second}', reply)
+        self.post('秋分', 'autumn@example.org', '更深一层的回复', second)
+        self.assertEqual(len(self.inbox()), count+1)
+        self.field('reply').uncheck()
+        self.save()
+        self.post('冬至', 'winter@example.org', '所有通知已关闭', first)
+        self.assertEqual(len(self.inbox()), count+1)
+        self.moderate('delete', first)
+        self.assertEqual(self.sql(f'SELECT COUNT(*) FROM demo_simplestar_comment_mail WHERE coid={first}'), '0')
+        self.guest.close()
+
+    def test_upgrade(self):
+        # Reproduce the old activation without mail configuration, hooks or tables.
+        self.sql("UPDATE demo_options SET value='0' WHERE name='commentsRequireModeration'")
+        self.sql("DELETE FROM demo_options WHERE name='plugin:SimpleStarPlugin'")
+        self.sql("UPDATE demo_options SET value=json_remove(value, '$.simplestar-reminder') WHERE name='actionTable'")
+        previous = json.dumps({'activated': {'SimpleStarPlugin': []}, 'handles': []})
+        self.sql(f"UPDATE demo_options SET value='{previous}' WHERE name='plugins'")
+        self.sql('DROP TABLE demo_simplestar_comment_mail')
+        self.setup_mail()
+        self.save()
+        self.page.reload(wait_until='domcontentloaded')
+        self.save()
+        self.guest = self.browser.new_page()
+        self.guest.goto(HOME, wait_until='domcontentloaded')
+        data = json.loads(self.guest.locator('#discussion-data').text_content())
+        like = self.guest.request.post(data['likeUrl'], form={'cid': '3', 'liked': '1'}, headers={'Referer': HOME})
+        self.assertTrue(like.json()['liked'])
+        count = len(self.inbox())
+        first = self.post('晴天', 'old@example.org', '从旧版升级', subscribe=True)
+        self.receive(count+1, 'owner@example.org', '你的文章有新评论')
+        self.moderate('reply', first['comment']['coid'], '无需切换主题')
+        self.receive(count+2, 'old@example.org', '你的评论有新回复')
+        self.guest.close()
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,6 +1,8 @@
 <?php
 
 use Typecho\Widget\Helper\Form;
+use TypechoPlugin\SimpleStarPlugin\Plugin as SimpleStarPlugin;
+use Widget\Options;
 
 if (!defined('__TYPECHO_ROOT_DIR__')) {
     exit;
@@ -20,10 +22,41 @@ function simpleStarAssetTime(): string
     return (string) max(array_map('filemtime', $files));
 }
 
-// 仅覆盖当前主题请求的访客资料规则，保留站点原有讨论设置。
+function simpleStarPluginError(): ?string
+{
+    if (basename(__DIR__) !== 'SimpleStar') {
+        return '请将主题目录命名为 SimpleStar。';
+    }
+    if (!is_readable(Options::alloc()->pluginDir . '/SimpleStarPlugin/Plugin.php')) {
+        return '缺少必备插件 SimpleStarPlugin，请上传同版插件到 usr/plugins/SimpleStarPlugin/ 并启用。';
+    }
+    if (!\Typecho\Plugin::exists('SimpleStarPlugin')) {
+        return '请先到「控制台 → 插件」启用 SimpleStar 配套插件（SimpleStarPlugin）。';
+    }
+    if (!is_callable([SimpleStarPlugin::class, 'installationError'])) {
+        return 'SimpleStarPlugin 无法加载，请重新上传同版配套插件。';
+    }
+    return SimpleStarPlugin::installationError();
+}
+
 function themeInit($archive)
 {
-    $options = \Widget\Options::alloc();
+    if ($error = simpleStarPluginError()) {
+        $response = $archive->response->setStatus(503)->setHeader('Cache-Control', 'no-store');
+        $message = '站点暂时无法访问，请稍后再试。';
+        if ($archive->request->getHeader('X-SimpleStar-Page') === '1'
+            || isset($_GET['simplestar_search']) || isset($_GET['simplestar_fragment'])
+            || isset($_GET['simplestar_comments']) || isset($_GET['simplestar_comment'])) {
+            $response->throwJson(['ok' => false, 'error' => $message, 'message' => $message]);
+        }
+        $hint = \Widget\User::alloc()->pass('administrator', true) ? $error : '';
+        $response->throwContent('<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
+            . '<meta name="viewport" content="width=device-width,initial-scale=1"><title>站点暂时无法访问</title>'
+            . '<main style="max-width:32rem;margin:18vh auto;padding:1rem;font:1rem/1.7 system-ui;overflow-wrap:anywhere">'
+            . '<p>' . $message . '</p>' . htmlspecialchars($hint, ENT_QUOTES, 'UTF-8') . '</main></html>');
+    }
+    // 仅覆盖当前主题请求的访客资料规则，保留站点原有讨论设置。
+    $options = Options::alloc();
     $options->commentsRequireMail = true;
     $options->commentsRequireUrl = false;
 }
@@ -177,6 +210,10 @@ function simpleStarValidItems($items): bool
 function themeConfig(Form $form)
 {
     require_once __DIR__ . '/settings.php';
+    if (!$form->getAttribute('action') && \Typecho\Request::getInstance()->is('change')
+        && ($error = simpleStarPluginError())) {
+        simpleStarCancelSwitch($error);
+    }
     simpleStarAddSettings($form);
     // 启用主题时 Typecho 只用空表单收集默认值。
     if ($form->getAttribute('action')) {

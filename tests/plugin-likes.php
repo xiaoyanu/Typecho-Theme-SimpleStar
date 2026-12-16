@@ -11,7 +11,7 @@ use Widget\Plugins\Edit;
 use Widget\Security;
 use Widget\User;
 
-if (PHP_SAPI !== 'cli' || getcwd() !== '/tmp/simplestar-likes') {
+if (PHP_SAPI !== 'cli' || getcwd() !== '/tmp/simplestar-test') {
     exit(1);
 }
 $_SERVER['HTTP_HOST'] = 'localhost';
@@ -21,7 +21,7 @@ $_SERVER['HTTP_REFERER'] = 'http://localhost/';
 define('__TYPECHO_ROOT_URL__', 'http://localhost');
 define('__TYPECHO_URL_PREFIX__', 'http://localhost');
 define('__TYPECHO_DEBUG__', true);
-require '/tmp/simplestar-likes/config.inc.php';
+require '/tmp/simplestar-test/config.inc.php';
 restore_exception_handler();
 Widget\Init::alloc();
 Response::getInstance()->beginSandbox();
@@ -67,7 +67,12 @@ check(Typecho\Plugin::exists('SimpleStarPlugin') && $action === Like::class, 'Re
 parse_str(parse_url(Plugin::actionUrl(), PHP_URL_QUERY), $_GET);
 check($_GET['_'] === Security::alloc()->getToken($_SERVER['HTTP_REFERER']), 'Action URL');
 
-if ($step === 'guest') {
+if ($step === 'blocked') {
+    $db->query($db->update('table.contents')->rows(['created' => time() - 60]));
+    check(Options::alloc()->theme !== 'SimpleStar' && !Plugin::isReady(), 'Plugin waits for its theme');
+    check(submitLike(2, '1')['count'] === 0 && Plugin::visitor() === '', 'Plugin cannot run on another theme');
+} elseif ($step === 'guest') {
+    check(Options::alloc()->theme === 'SimpleStar' && Plugin::isReady(), 'Active theme prevents plugin deactivation');
     $db->query($db->update('table.contents')->rows(['created' => time() - 60]));
     $empty = ['count' => 0, 'names' => [], 'liked' => false];
     check(Plugin::summaries([]) === [] && Plugin::summaries([1, 2]) === [1 => $empty, 2 => $empty], 'Initial state');

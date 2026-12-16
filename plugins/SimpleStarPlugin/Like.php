@@ -15,6 +15,10 @@ class Like extends Base implements ActionInterface
 {
     public function action()
     {
+        if (!is_callable([Plugin::class, 'isReady']) || !Plugin::isReady()) {
+            $this->response->setStatus(503)->setHeader('Cache-Control', 'no-store')
+                ->throwJson(['error' => 'SimpleStar 配套插件暂不可用。']);
+        }
         if (!$this->request->isPost()) {
             $this->response->setHeader('Allow', 'POST')->setStatus(405)->throwJson(['error' => '请使用 POST']);
         }

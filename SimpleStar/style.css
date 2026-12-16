@@ -152,6 +152,12 @@ section#page{--top:clamp(17px,2.8cqi,28px);padding:var(--top) var(--gap) 0;min-w
 .comment-text[data-empty]::before{content:"评论";position:absolute;top:0;left:2px;color:var(--hint);pointer-events:none;user-select:none}
 .composer input::placeholder{color:var(--hint);opacity:1}
 .respond{position:relative;margin:3px 0 0 -6px;gap:3px;color:var(--hint)}
+.reply-mail{display:inline-flex;align-items:center;gap:5px;min-height:34px;margin-left:7px;color:var(--muted);font-size:13px;cursor:pointer}
+.reply-mail input{margin:0;width:15px;height:15px;accent-color:var(--brand);cursor:pointer}
+@container composer (max-width:335px){
+ .respond:has(.reply-mail){flex-wrap:wrap}
+ .reply-mail{order:-1;width:100%;margin-left:6px}
+}
 .respond button{border-radius:6px;width:32px;height:32px}
 .respond button:hover,.respond button[aria-expanded=true]{background:var(--soft);color:var(--link)}
 .respond button[type=submit]{margin-left:auto;background:var(--brand);color:var(--surface);width:56px;height:28px;font-weight:500;font-size:13px}

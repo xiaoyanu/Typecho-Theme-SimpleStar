@@ -3,7 +3,7 @@
 <p align="center">为 Typecho 1.3 设计的时间线主题<br>发照片，写随笔，也写长文。</p>
 
 <p align="center">
-  <a href="https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases"><strong>下载主题</strong></a> ·
+  <a href="https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases"><strong>下载主题和插件</strong></a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="docs/guide.md">使用指南</a> ·
   <a href="docs/development.md">开发文档</a>
@@ -39,15 +39,13 @@ SimpleStar 直接使用 Typecho 的普通文章。启用主题后，已有文章
 
 ## 快速开始
 
-1. 从 [GitHub Releases](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases) 下载 `SimpleStar-版本号.zip`，解压到 `usr/themes/`。
-2. 在 **控制台 → 外观** 中启用 **SimpleStar**。
+**SimpleStar 主题和 SimpleStarPlugin 配套插件缺一不可，两个版本号必须一致。**
+
+1. 从 [GitHub Releases](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases) 的同一次发布中下载两个安装包。将 `SimpleStar-版本号.zip` 解压到 `usr/themes/`，将 `SimpleStarPlugin-版本号.zip` 解压到 `usr/plugins/`。
+2. 先在 **控制台 → 插件** 启用 **SimpleStar 配套插件**，再到 **控制台 → 外观** 启用 **SimpleStar**。
 3. 在 **设置 → 阅读** 中将首页设为显示最近文章。打开 **控制台 → 外观 → 设置外观**，修改博主资料和首页布局，保存后就可以开始写作。
 
-### 可选的点赞插件
-
-发布文章、搜索和评论只需安装主题。要显示点赞和点赞名单，再下载同版本的 `SimpleStarPlugin-版本号.zip`，解压到 `usr/plugins/`，在 **控制台 → 插件** 启用 **SimpleStar 点赞**。
-
-直接使用源码时，把 [SimpleStar](SimpleStar/) 和可选的 [SimpleStarPlugin](plugins/SimpleStarPlugin/) 分别复制到对应目录，保留文件夹名称和大小写。无需构建前端。
+直接使用源码时，把 [SimpleStar](SimpleStar/) 和 [SimpleStarPlugin](plugins/SimpleStarPlugin/) 分别复制到对应目录，保留文件夹名称和大小写。无需构建前端。已有站点请先阅读[更新说明](docs/guide.md#更新现有安装)。
 
 > [!TIP]
 > 想先试用？[下载源码](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/archive/refs/heads/main.zip)并解压，在浏览器中打开 [前台样例](preview/moments.html) 或 [设置样例](preview/admin.html)。样例使用演示数据，设置只保存在本地浏览器里。
@@ -56,6 +54,7 @@ SimpleStar 直接使用 Typecho 的普通文章。启用主题后，已有文章
 
 - [配置头像、封面和侧栏](docs/guide.md#站点与侧栏)，把「关于」指向自己的独立页面。
 - [管理友人帐和评论](docs/guide.md#友人帐与评论)，给常来留言的朋友加上「好友」标记。
+- [设置评论邮件通知](docs/guide.md#评论邮件通知)，先给自己发一封测试邮件，再开启读者回复、站长新评论或待审核提醒。
 - [备份设置与更新主题](docs/guide.md#备份与更新)。切换到其他主题前，记得先备份已保存的配置。
 
 ## 参与项目

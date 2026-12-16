@@ -1,27 +1,14 @@
 <?php
 // 仅向 test-feed.sh 创建的临时站点写入样本。
 use Typecho\Db;
-use Typecho\Response;
-use Typecho\Widget\Terminal;
-use Widget\Plugins\Edit;
-use Widget\Security;
-use Widget\User;
 
 if (PHP_SAPI !== 'cli' || getcwd() !== '/tmp/simplestar-test' || getenv('TYPECHO_DB_FILE') !== '/tmp/feed.db') exit(1);
 $_SERVER['HTTP_HOST'] = 'localhost';
 $_SERVER['REQUEST_METHOD'] = 'POST';
-$_SERVER['HTTP_REFERER'] = 'http://localhost/admin/plugins.php';
 define('__TYPECHO_ROOT_URL__', 'http://localhost');
 require 'config.inc.php';
 restore_exception_handler();
 Widget\Init::alloc();
-Response::getInstance()->beginSandbox();
-if (!User::alloc()->login('typecho', getenv('TYPECHO_USER_PASSWORD'), true)) exit(1);
-$_GET = ['activate' => 'SimpleStarPlugin', '_' => Security::alloc()->getToken($_SERVER['HTTP_REFERER'])];
-try {
-    Edit::alloc()->action();
-} catch (Terminal $redirect) {
-}
 
 $db = Db::get();
 $now = time();

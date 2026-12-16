@@ -25,9 +25,10 @@ h1{font-size:22px;line-height:1.5;letter-spacing:.02em}
 .updateActions a:hover{text-decoration:underline;text-underline-offset:3px}
 .updateActions svg{width:15px;height:15px}
 #checkUpdate{min-height:34px;padding:5px 11px}
-#updateStatus:not(:empty){margin-top:8px}
+#updateStatus:not(:empty),#simplestar-plugin-error{margin-top:8px;overflow-wrap:anywhere}
 #updateStatus[data-state=new]{color:#227059}
-#updateStatus[data-state=error]{color:#a33d32}
+#updateStatus[data-state=error],#simplestar-plugin-error{color:#a33d32}
+#simplestar-plugin-error a{color:#365a71;white-space:nowrap}
 @container editor (max-width:565px){
  #updates{padding:12px}
  .versions{gap:4px 10px}

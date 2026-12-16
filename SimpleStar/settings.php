@@ -21,9 +21,37 @@ if (!defined('__TYPECHO_ROOT_DIR__')) {
     exit;
 }
 
+function simpleStarCancelSwitch(string $error): void
+{
+    // Typecho 1.3 在调用 themeConfig 前已删除原配置、更新主题并重置自定义首页。
+    // 本次请求的 Options 仍保存着切换前的原值。
+    $edit = \Widget\Themes\Edit::alloc();
+    User::alloc()->pass('administrator');
+    Security::alloc()->protect();
+    $options = Options::alloc();
+    $previous = $options->missingTheme ?: $options->theme;
+    \Utils\Helper::setOption('theme', $previous);
+    if (strpos($options->frontPage, 'file:') === 0) {
+        \Utils\Helper::setOption('frontPage', $options->frontPage);
+    }
+    $key = 'theme:' . $previous;
+    if (isset($options->{$key})) {
+        $edit->insert(['name' => $key, 'user' => 0, 'value' => $options->{$key}]);
+    }
+    Notice::alloc()->set('未切换主题。' . $error, 'error');
+    $edit->response->goBack();
+}
+
 function simpleStarAddSettings(Form $form): void
 {
     $form->setAttribute('id', 'simplestar-settings');
+    if ($form->getAttribute('action') && ($error = simpleStarPluginError())) {
+        $url = htmlspecialchars(Common::url('plugins.php', Options::alloc()->adminUrl), ENT_QUOTES, 'UTF-8');
+        $notice = new Layout('p', ['id' => 'simplestar-plugin-error', 'role' => 'alert']);
+        $notice->html('前台暂不可用。' . htmlspecialchars($error, ENT_QUOTES, 'UTF-8')
+            . ' <a href="' . $url . '">管理插件</a>');
+        $form->addItem($notice);
+    }
     $defaults = simpleStarDefaults();
     $author = new Text('author', null, $defaults['author'], '博主名称');
     $form->addInput($author->addRule('required', '请填写博主名称。')
