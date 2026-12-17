@@ -435,7 +435,7 @@ function draw(){
  for(const post of discussions)post.comments.sort((a,b)=>settings.commentOrder==='desc'?b.coid-a.coid:a.coid-b.coid);
  controls();page.innerHTML=screenBody();
  const site='阿屿的小栈',bio=settings.bio.trim();
- document.title=state.page==='home'&&!state.category?site+(bio?' - '+bio:''):page.querySelector('h1').textContent+' · '+site;
+ document.title=state.page==='home'&&!state.category?site+(bio?' · '+bio:''):page.querySelector('h1').textContent+' · '+site;
  for(const post of page.querySelectorAll('.post')){
   const i=Number(post.dataset.post);
   if(!articles[i].folded)simpleStarWrapSummary(document.getElementById('body-'+i),articles[i].text);

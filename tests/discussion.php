@@ -151,7 +151,7 @@ $reply = json_decode(request('http://localhost/?simplestar_search=test'), true, 
 check(isset($reply['error']), 'Mismatched versions block theme requests before search');
 file_put_contents($plugin, $source);
 $custom = request('http://localhost/', null, 'custom');
-check(strpos($custom, '<title>山 &amp; 海 - 写作 &amp; &lt;摄影&gt;</title>') !== false, 'Home title escapes site and bio once');
+check(strpos($custom, '<title>山 &amp; 海 · 写作 &amp; &lt;摄影&gt;</title>') !== false, 'Home title separates site and bio with a middle dot and escapes both once');
 check(substr_count($custom, 'src="/head.png?a=1&amp;b=2"') === 2, 'Custom avatar in both sidebar and feed');
 check(strpos($custom, '© ' . (new Typecho\Date())->year . ' <a href="http://localhost/"') !== false
     && strpos($custom, '· 阿屿 / SimpleStar') !== false, 'Footer variables and home link');
@@ -164,6 +164,7 @@ check(strpos(request(), 'simplestar_friends') === false, 'Hide empty friends men
 $home = request('http://localhost/', null, 'friends');
 check(strpos($home, '?simplestar_friends=1') !== false && strpos($home, 'data-post=') !== false, 'Friends menu on home');
 $friends = request('http://localhost/?simplestar_friends=1', null, 'friends');
+check(strpos($friends, '<title>友人帐 · Hello World</title>') !== false, 'Friends title keeps the page heading before the site name');
 check(strpos($friends, '<h1>友人帐</h1>') !== false && substr_count($friends, 'aria-current="page"') === 1, 'Friends page');
 check(strpos($friends, 'data-post=') === false && strpos($friends, 'discussion-data') === false, 'No feed on friends page');
 check(strpos($friends, '小满 &amp; 林一') !== false && strpos($friends, '&lt;书房&gt;') !== false

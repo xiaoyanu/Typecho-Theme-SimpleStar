@@ -90,7 +90,7 @@ if ($friendsPage) {
         ?: ($stream ? '最近动态' : '最近更新'));
 }
 $bio = trim($settings['bio']);
-$pageTitle = $isHome ? $site . ($bio === '' ? '' : ' - ' . $bio) : $heading . ' · ' . $site;
+$pageTitle = $isHome ? $site . ($bio === '' ? '' : ' · ' . $bio) : $heading . ' · ' . $site;
 // 分栏导航直接请求目标网址，评论和密码表单的令牌与浏览器地址一致。
 $partial = $this->request->isGet() && $this->request->getHeader('X-SimpleStar-Page') === '1';
 $this->response->setHeader('Vary', 'X-SimpleStar-Page');

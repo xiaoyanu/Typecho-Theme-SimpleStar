@@ -685,7 +685,7 @@ class Feed(SiteTest):
     def test_sidebar_survives_category_navigation_and_history(self):
         self.page.set_viewport_size({"width": 820, "height": 390})
         self.page.emulate_media(reduced_motion="reduce")
-        expect(self.page).to_have_title("Hello World - 写代码，也写生活。")
+        expect(self.page).to_have_title("Hello World · 写代码，也写生活。")
         sidebar = self.find(".sidebar")
         sidebar.locator(".toggle-topics").click()
         category = sidebar.get_by_text("开发札记")
@@ -719,7 +719,7 @@ class Feed(SiteTest):
         check_sidebar("默认分类")
         self.find(".head .back").click()
         expect(self.find(".head h1")).to_have_text("最近动态")
-        expect(self.page).to_have_title("Hello World - 写代码，也写生活。")
+        expect(self.page).to_have_title("Hello World · 写代码，也写生活。")
         self.find("#page").evaluate("el => el.scrollTop = 320")
         back_top.click()
         expect(self.find("#page")).to_have_js_property("scrollTop", 0)
@@ -1296,7 +1296,7 @@ class Feed(SiteTest):
         try:
             layout("list")
             self.page.goto(HOME)
-            expect(self.page).to_have_title("Hello World - 写代码，也写生活。")
+            expect(self.page).to_have_title("Hello World · 写代码，也写生活。")
             expect(self.find(".row > .result")).to_have_count(3)
             expect(self.find("#post-3 .byline")).to_contain_text("开发札记")
             self.find("#post-4 > .result").click()
