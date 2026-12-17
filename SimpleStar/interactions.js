@@ -359,7 +359,10 @@ function simpleStarInteractions(options, signal) {
         delete post.draftNotify;
         post.draftParent = null;
         if (form.isConnected) close();
-        if (result.comment) threads.get(area).add(result.comment);
+        if (result.comment) {
+          threads.get(area).add(result.comment);
+          area.dispatchEvent(new CustomEvent('simplestar:replied', {bubbles:true}));
+        }
         else status.textContent = result.waiting ? '评论已提交，等待审核' : '评论已提交';
       } catch (error) {
         status.textContent = error.message;
@@ -637,8 +640,12 @@ function simpleStarInteractions(options, signal) {
         }
       }
       setupThread(area, post, status);
+      if (post.commentUrl) threads.get(area).compose = () => {
+        if (!post.sending) compose(area, post, null);
+      };
       renderLikes(area, post.likes);
     });
   }
-  return {mount, reveal: (area, coid, signal) => threads.get(area)?.reveal(coid, signal)};
+  return {mount, compose: area => threads.get(area)?.compose?.(),
+    reveal: (area, coid, signal) => threads.get(area)?.reveal(coid, signal)};
 }

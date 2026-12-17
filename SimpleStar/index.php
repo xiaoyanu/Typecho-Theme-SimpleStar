@@ -5,7 +5,7 @@
  *
  * @package SimpleStar
  * @author 周星星
- * @version 0.2.9
+ * @version 0.3.0
  * @link https://github.com/xiaoyanu/Typecho-Theme-SimpleStar
  * @since 1.3.0
  */
@@ -106,6 +106,7 @@ if ($partial) {
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title><?= simpleStarEscape($pageTitle) ?></title>
     <link rel="stylesheet" href="<?= $asset('style.css') ?>">
+    <link rel="stylesheet" href="<?= $asset('components.css') ?>">
     <link rel="stylesheet" href="<?= $asset('scrollbar.css') ?>">
     <link rel="stylesheet" href="<?= $asset('emoji.css') ?>">
     <?php $this->header(); ?>

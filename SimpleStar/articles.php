@@ -38,7 +38,8 @@ if (!$rows->have()): ?>
                 'hasMore' => $comments[$cid]['hasMore'] ?? false,
                 'likes' => $likes[$cid] ?? null,
             ];
-            $summary = $stream ? simpleStarSummary((string) $this->content, (int) $settings['characters'],
+            $content = SimpleStarShortcodes::render($this);
+            $summary = $stream ? simpleStarSummary($content, (int) $settings['characters'],
                 (int) $settings['images'], (int) $settings['lines']) : null;
             ?>
             <?php if ($stream): ?>
@@ -63,7 +64,7 @@ if (!$rows->have()): ?>
                 <a href="<?= $permalink ?>" class="expand" data-expand aria-controls="body-<?= $cid ?>" aria-expanded="false">全文<?php if ($summary['extra']): ?>
                     <small>还有 <?= $summary['extra'] ?> 张图</small><?php endif; ?></a>
             <?php else: ?>
-                <div class="post-content" id="body-<?= $cid ?>"><?php $this->content(false); ?></div>
+                <div class="post-content" id="body-<?= $cid ?>"><?= $content ?></div>
             <?php endif; ?>
             <div data-area="<?= $cid ?>">
                 <div class="line"><div class="details">

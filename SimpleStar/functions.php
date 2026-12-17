@@ -66,6 +66,18 @@ function themeInit($archive)
     $options = Options::alloc();
     $options->commentsRequireMail = true;
     $options->commentsRequireUrl = false;
+    require_once __DIR__ . '/helpers.php';
+    require_once __DIR__ . '/shortcodes.php';
+    // 单篇描述在 themeInit 前由 Typecho 从原文生成。不要将受限文字带到分享卡片或订阅中。
+    if ($archive->is('single') && SimpleStarShortcodes::restricted((string) $archive->text)) {
+        $archive->setArchiveDescription(html_entity_decode($archive->title));
+    }
+    if ($archive->is('feed')) {
+        \Widget\Base\Contents::pluginHandle()->contentEx = static function ($html, $post) {
+            return SimpleStarShortcodes::restricted((string) $post->text)
+                ? '<p><a href="' . simpleStarEscape($post->permalink) . '">到博客查看全文</a></p>' : $html;
+        };
+    }
 }
 
 function simpleStarDefaults(): array

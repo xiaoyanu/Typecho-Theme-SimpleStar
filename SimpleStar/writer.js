@@ -21,6 +21,38 @@ const simpleStarWriter = (() => {
     picker.style.setProperty('--emoji-image', image);
     trigger.setAttribute('aria-controls', picker.id);
 
+    const components = document.createElement('button');
+    components.id = 'simplestar-insert-component';
+    components.type = 'button';
+    components.textContent = '主题组件';
+    components.title = '插入主题组件';
+    components.setAttribute('aria-label', components.title);
+    const menu = document.createElement('div');
+    menu.id = 'simplestar-components';
+    menu.hidden = true;
+    menu.setAttribute('role', 'group');
+    menu.setAttribute('aria-label', '插入主题组件');
+    const templates = {
+      '按钮': '[button color="#405d73" icon="arrow-up-right" url="https://" target="_blank"]文字[/button]',
+      '视频': '[video url="https://" pic="https://"]',
+      '引用文章': '[post cid="文章ID"]',
+      '相册': '[album]\n![图片描述](https://图片地址.jpg)\n[/album]',
+      '回复可见': '[hide]选中的内容[/hide]',
+      '登录可见': '[login]选中的内容[/login]',
+      '收缩框': '[collapse title="标题" status="false"]选中的文字[/collapse]',
+      '计划表': '[goal title="目标"]\n[item check="false"]待办事项[/item]\n[/goal]',
+      '时间线': '[timeline title="时间线"]\n[item date="2026-01-01"]事件[/item]\n[/timeline]',
+      '提示框': '[scode type="yellow"]提示内容[/scode]',
+      '标签卡': '[tabs]\n[tab name="标签页 1" active="true"]内容 1[/tab]\n[tab name="标签页 2"]内容 2[/tab]\n[/tabs]'
+    };
+    for (const [label, template] of Object.entries(templates)) {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.textContent = label;
+      item.dataset.template = template;
+      menu.append(item);
+    }
+
     if (editor) {
       const preview = document.getElementById('wmd-preview');
       preview.style.setProperty('--emoji-image', image);
@@ -30,12 +62,41 @@ const simpleStarWriter = (() => {
         item.className = 'wmd-button';
         item.append(trigger);
         document.getElementById('wmd-image-button').after(item);
+        const componentItem = document.createElement('li');
+        componentItem.className = 'wmd-button';
+        componentItem.append(components);
+        item.after(componentItem);
         return buttons;
       });
     } else {
-      text.parentElement.before(trigger);
+      const toolbar = document.createElement('div');
+      toolbar.className = 'simplestar-writer-tools';
+      toolbar.append(trigger, components);
+      text.parentElement.before(toolbar);
     }
-    document.body.append(picker);
+    document.body.append(picker, menu);
+    components.addEventListener('click', () => {
+      menu.hidden = !menu.hidden;
+      components.setAttribute('aria-expanded', String(!menu.hidden));
+      if (!menu.hidden) {
+        const rect = components.getBoundingClientRect();
+        menu.style.left = Math.max(8, Math.min(rect.left, innerWidth - menu.offsetWidth - 8)) + 'px';
+        menu.style.top = Math.max(8, Math.min(rect.bottom + 6, innerHeight - menu.offsetHeight - 8)) + 'px';
+        menu.querySelector('button').focus({preventScroll:true});
+      }
+    });
+    menu.addEventListener('click', event => {
+      const item = event.target.closest('[data-template]');
+      if (!item) return;
+      const template = item.dataset.template;
+      const selected = text.value.slice(text.selectionStart, text.selectionEnd);
+      const value = template.replaceAll('选中的文字', selected || '文字').replaceAll('选中的内容', selected || '内容');
+      menu.hidden = true;
+      text.focus();
+      const insert = () => text.setRangeText(value, text.selectionStart, text.selectionEnd, 'end');
+      if (editor?.textOperation) editor.textOperation(insert); else insert();
+      text.dispatchEvent(new Event('input', {bubbles:true}));
+    });
 
     function position() {
       const rect = trigger.getBoundingClientRect();

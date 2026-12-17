@@ -184,8 +184,11 @@ function simpleStarSearch(string $query, Archive $home): array
     }
     $results = [];
     while ($rows->next()) {
-        $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $rows->content))));
+        $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(SimpleStarShortcodes::render($rows, true)))));
         $match = mb_stripos($text, $query);
+        if ($match === false && SimpleStarShortcodes::restricted($rows->text)
+            && mb_stripos(html_entity_decode($rows->title), $query) === false
+            && mb_stripos(implode(' ', array_column($categories[$rows->cid] ?? [], 'name')), $query) === false) continue;
         $start = max(0, (int) $match - 15);
         $results[] = [
             'cid' => (int) $rows->cid,

@@ -226,6 +226,14 @@ function simpleStarHandleComment(Archive $archive): void
         };
         $feedback = new Feedback($input, $output, ['checkReferer' => 'false']);
         $feedback->action();
+        if (!User::alloc()->hasLogin() && stripos($archive->text, '[hide]') !== false) {
+            // Feedback::action() doesn't expose the inserted comment id. Resolve it from the
+            // submitted text and only issue a cookie after Typecho has stored an approved row.
+            $reply = Db::get()->fetchRow(simpleStarApprovedComments('coid')
+                ->where('cid = ? AND text = ? AND authorId = 0', (int) $archive->cid, $text)
+                ->order('coid', Db::SORT_DESC)->limit(1));
+            if ($reply) SimpleStarShortcodes::rememberReply((int) $archive->cid, (int) $reply['coid']);
+        }
         $waiting = $feedback->status === 'waiting';
         $comment = $feedback->status !== 'approved' ? null : simpleStarPublicComment(
             $feedback->toColumn(['coid', 'author', 'authorId', 'ownerId', 'created', 'mail', 'url', 'text', 'parent']), $replyTo

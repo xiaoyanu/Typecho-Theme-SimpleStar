@@ -31,6 +31,47 @@ $posts = [
     9 => ['私密标题', '保密内容', $now - 30, ['status' => 'private']],
     10 => ['未来标题', '保密内容', $now + 86400],
 ];
+$posts[4][1] .= <<<'MD'
+
+
+```php
+function greet() {
+    return '[button]示例[/button]';
+}
+```
+
+[collapse title="默认收起" status="false"]折叠内容[/collapse]
+[collapse title="默认展开"]展开内容[/collapse]
+[button color="#315d72" icon="download" url="https://example.org/?a=1&b=2" target="_blank"]访问链接[/button]
+[video url="/usr/uploads/test/desk.webm" pic="/usr/uploads/test/desk.webp"]
+[post cid="3"]
+[post cid="10"]
+
+[album]
+![第一张](/usr/uploads/test/cat.webp)
+![第二张][2]
+<img src="/usr/uploads/test/desk.webp" alt="第三张" />
+[/album]
+
+  [2]: /usr/uploads/test/workspace.webp
+
+[goal title="今年的小目标"]
+
+[item check="true"]早睡[/item]
+[item check="false"]早起[/item]
+[item progress="50%"]读书[/item]
+[item start="2021-01-02" end="2021-10-1"]锻炼[/item]
+[/goal]
+[timeline type="small" title="大事记" start="开始" end="结束"]
+[item date="2020-03-20"]远程办公[/item]
+[item]出去旅行[/item]
+[/timeline]
+[tabs]
+[tab name="一" active="false"]标签内容一[/tab]
+[tab name="二" active="true"][scode type="green"]标签内容二[/scode][/tab]
+[/tabs]
+MD;
+$posts[4][1] .= "\n\n[hide]回复限定内容 ![隐藏](/secret-image.jpg)[/hide]\n[login]会员限定内容[/login]";
 foreach ($posts as $cid => $row) {
     [$title, $text, $created] = $row;
     $db->query($db->insert('table.contents')->rows(($row[3] ?? []) + [

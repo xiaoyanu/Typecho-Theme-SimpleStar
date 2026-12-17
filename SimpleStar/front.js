@@ -1,6 +1,8 @@
 (() => {
   'use strict';
   const root = document.documentElement;
+  const scriptUrl = new URL(document.currentScript.src);
+  let highlighter;
   const frame = document.getElementById('frame');
   const sidebar = frame.querySelector('.sidebar');
   const toggle = sidebar.querySelector('button[data-appearance]');
@@ -124,11 +126,61 @@
       }
     }
   }
+  function prepareContent(body) {
+    simpleStarEmoji.render(body);
+    const blocks = body.querySelectorAll('pre > code:not([data-highlighted])');
+    if (!blocks.length) return;
+    // 仅在读到代码块时加载本地语言包，加载失败仍保留原始代码。
+    highlighter ||= new Promise(resolve => {
+      const script = document.createElement('script');
+      script.src = new URL('vendor/highlight.min.js' + scriptUrl.search, scriptUrl);
+      script.onload = () => resolve(window.hljs);
+      script.onerror = () => resolve(null);
+      document.head.append(script);
+    });
+    highlighter.then(hljs => {
+      if (!hljs) return;
+      for (const code of blocks) {
+        if (!code.childElementCount && !code.dataset.highlighted) hljs.highlightElement(code);
+      }
+    });
+  }
+
+  function selectTab(tab) {
+    const group = tab.closest('.ss-tabs');
+    for (const button of tab.parentElement.children) {
+      const active = button === tab;
+      button.setAttribute('aria-selected', String(active));
+      button.tabIndex = active ? 0 : -1;
+      const panel = group.querySelector(':scope > [id="' + button.getAttribute('aria-controls') + '"]');
+      panel.hidden = !active;
+      if (!active) panel.querySelectorAll('video').forEach(video => video.pause());
+    }
+  }
+  frame.addEventListener('click', event => {
+    const tab = event.target.closest('.ss-tabs [role=tab]');
+    if (tab) selectTab(tab);
+    const reply = event.target.closest('.ss-gate [data-reply]');
+    if (reply) interactions.compose(reply.closest('article').querySelector('[data-area]'));
+  });
+  frame.addEventListener('keydown', event => {
+    const tab = event.target.closest('.ss-tabs [role=tab]');
+    if (!tab) return;
+    const tabs = [...tab.parentElement.children];
+    const index = tabs.indexOf(tab);
+    const next = {Home: 0, End: tabs.length - 1, ArrowLeft: index - 1, ArrowRight: index + 1}[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    const target = tabs[(next + tabs.length) % tabs.length];
+    selectTab(target);
+    target.focus();
+  });
+
   function prepareFeed(container) {
     const shortPosts = [...container.querySelectorAll('.post .post-content:not([hidden])')];
     const texts = shortPosts.map(body => body.innerText.trim());
     arrangeMedia(container);
-    container.querySelectorAll('.post-summary,.post-content').forEach(simpleStarEmoji.render);
+    container.querySelectorAll('.post-summary,.post-content').forEach(prepareContent);
     shortPosts.forEach((body, i) => simpleStarWrapSummary(body, texts[i]));
   }
   function mountPage() {
@@ -142,7 +194,7 @@
     if (!interactions) return;
     interactions.mount(page);
     const detail = page.querySelector('.detail .post-content');
-    if (detail) simpleStarEmoji.render(detail);
+    if (detail) prepareContent(detail);
     else prepareFeed(page);
   }
   mountPage();
@@ -229,7 +281,7 @@
       const detail = content.querySelector('article.detail');
       if (!detail || detail.dataset.post !== article.dataset.post) throw new Error();
       const text = detail.querySelector('.post-content');
-      simpleStarEmoji.render(text);
+      prepareContent(text);
       if (summary) {
         body.append(...text.childNodes);
       } else {
@@ -242,6 +294,23 @@
       show(true);
     });
   }
+
+  // 评论审核通过后重新请求原文，只有服务端确认可见才替换正文。
+  frame.addEventListener('simplestar:replied', async event => {
+    const article = event.target.closest('article');
+    const body = article.querySelector('.post-content');
+    if (!body?.querySelector('[data-locked]')) return;
+    try {
+      const {content} = await fragment(article.querySelector('.details a').href);
+      const detail = content.querySelector('article.detail');
+      if (!body.isConnected || detail?.dataset.post !== article.dataset.post) return;
+      body.replaceChildren(...detail.querySelector('.post-content').childNodes);
+      if (!article.matches('.detail')) arrangeMedia(article);
+      prepareContent(body);
+    } catch {
+      if (body.isConnected) article.querySelector('.interaction-status').textContent = '评论已发布，刷新后查看隐藏内容。';
+    }
+  });
 
   function more(link) {
     return load(link, ({content, posts}) => {
@@ -298,7 +367,7 @@
   }
   frame.addEventListener('click', event => {
     const area = event.target.closest('.post-summary,.post-content');
-    if (!lightbox || !area || event.target.closest('a') || event.ctrlKey || event.metaKey) return;
+    if (!lightbox || !area || event.target.closest('a,.ss-video') || event.ctrlKey || event.metaKey) return;
     const button = '.images > button';
     const clicked = event.target.closest(button) || event.target.closest(mediaSelector);
     if (!clicked) return;
