@@ -193,6 +193,31 @@ class Touch(SiteTest):
         expect(row.locator(".says")).to_have_text("没有个人网站也能留言。")
         expect(row.locator("a")).to_have_count(0)
 
+    def test_search_input_stays_in_place_from_first_tap(self):
+        self.page.set_viewport_size({"width": 440, "height": 756})
+        self.page.emulate_media(reduced_motion="no-preference")
+        trigger = self.find("[data-search]")
+        trigger.evaluate("""button => {
+            button.addEventListener('click', () => {
+                const input = document.querySelector('#search input');
+                if (document.activeElement === input) {
+                    const {x, y} = input.getBoundingClientRect();
+                    window.searchAtTap = [x, y];
+                }
+            }, {once: true});
+        }""")
+        trigger.tap()
+        field = self.find("#search input")
+        start, end = field.evaluate("""async input => {
+            await Promise.allSettled(input.closest('dialog').getAnimations().map(a => a.finished));
+            const {x, y} = input.getBoundingClientRect();
+            return [window.searchAtTap, [x, y]];
+        }""")
+        self.assertEqual(start, end)
+        expect(field).to_be_focused()
+        self.page.keyboard.insert_text("开发")
+        expect(field).to_have_value("开发")
+
     def test_search_waits_for_ime_confirmation(self):
         self.find("[data-search]").tap()
         field = self.find("#search input")

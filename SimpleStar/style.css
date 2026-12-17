@@ -297,6 +297,11 @@ article[data-post][tabindex="-1"]:focus,.comment-row[tabindex="-1"]:focus{outlin
  #search[open]::backdrop{animation:veil .24s ease-out}
  #search.closing{animation:search-out .16s ease-in both}
  #search.closing::backdrop{animation:veil-out .16s ease-in both}
+ /* 触屏上只淡入淡出，避免位移结束时弹窗阴影被重新裁剪，导致 iOS 光标错位。 */
+ @media(any-pointer:coarse){
+  #search[open]{animation-name:veil}
+  #search.closing{animation-name:veil-out}
+ }
  #hits{transition:opacity var(--quick)}
  @supports(transition-behavior:allow-discrete){
   .action[hidden],.emoji-list[hidden]{
