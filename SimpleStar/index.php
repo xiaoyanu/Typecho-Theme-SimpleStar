@@ -5,7 +5,7 @@
  *
  * @package SimpleStar
  * @author 周星星
- * @version 0.2.8
+ * @version 0.2.9
  * @link https://github.com/xiaoyanu/Typecho-Theme-SimpleStar
  * @since 1.3.0
  */
@@ -109,6 +109,10 @@ if ($partial) {
     <link rel="stylesheet" href="<?= $asset('scrollbar.css') ?>">
     <link rel="stylesheet" href="<?= $asset('emoji.css') ?>">
     <?php $this->header(); ?>
+    <?php if (trim($settings['customCss']) !== ''): ?>
+    <style><?= str_ireplace('</style', '<\/style', $settings['customCss']) ?></style>
+    <?php endif; ?>
+    <?= simpleStarScript($settings['headerCode']) ?>
 </head>
 <body>
 <main id="sandbox">
@@ -229,5 +233,6 @@ if ($settings['assetSource'] === 'cdn') {
 ?>
 <script src="<?= $asset('front.js') ?>" data-source="<?= simpleStarEscape($settings['assetSource']) ?>"<?php if ($cdnSettings): ?> data-cdn="<?= simpleStarEscape(json_encode($cdnSettings, JSON_UNESCAPED_SLASHES)) ?>"<?php endif; ?>></script>
 <?php $this->footer(); ?>
+<?= simpleStarScript($settings['footerCode']) ?>
 </body>
 </html>

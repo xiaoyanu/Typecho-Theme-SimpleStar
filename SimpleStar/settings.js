@@ -4,6 +4,7 @@ const ThemePreview=(()=>{
  const defaults={
   author:'阿屿',bio:'写代码，也写生活。',blogAvatar:'',gravatarMirror:'',
   footerLeft:'© {year} {site}',footerRight:'Powered by {typecho}',
+  customCss:'',headerCode:'',footerCode:'',
   sidebar:[{label:'关于',icon:'user-round',cid:2},{label:'内容分类',icon:'tags',categories:true}],
   friends:[
    {name:'小满的阳台',url:'https://example.org/xiaoman',email:'xiaoman@example.org',avatar:'https://example.org/avatars/plant.svg',description:'种花，记录四季。'},
@@ -103,7 +104,7 @@ const ThemePreview=(()=>{
    if(!validUrl(saved.cover))saved.cover='';
    if(!validUrl(saved.blogAvatar))saved.blogAvatar='';
    if(!validMirror(saved.gravatarMirror))saved.gravatarMirror='';
-   for(const key of ['footerLeft','footerRight'])if(typeof saved[key]!=='string')saved[key]=defaults[key];
+   for(const key of ['footerLeft','footerRight','customCss','headerCode','footerCode'])if(typeof saved[key]!=='string')saved[key]=defaults[key];
    if(!Number.isSafeInteger(saved.pageSize)||saved.pageSize<1)saved.pageSize=defaults.pageSize;
    try{validateSidebar(saved.sidebar)}catch{saved.sidebar=defaults.sidebar}
    try{validateFriends(saved.friends)}catch{saved.friends=[]}

@@ -45,6 +45,7 @@ template.innerHTML=`
  <button type="button" aria-controls="comments" aria-pressed="false">评论设置</button>
  <button type="button" aria-controls="friends" aria-pressed="false">友人帐</button>
  <button type="button" aria-controls="assets" aria-pressed="false">加速服务</button>
+ <button type="button" aria-controls="code" aria-pressed="false">自定义代码</button>
  <button type="button" aria-controls="backup" aria-pressed="false">主题备份</button>
 </div>
 <button type="button" id="togglePreview" aria-controls="livePreview" aria-expanded="false" aria-label="实时预览">
@@ -208,6 +209,24 @@ template.innerHTML=`
  </div>
  </section>
 </div>
+<div id="code" hidden>
+ <section>
+  <h2><label for="customCss">自定义 CSS</label></h2>
+  <p id="customCssHelp">直接填写 CSS 规则，加载在主题样式之后。</p>
+  <textarea name="customCss" id="customCss" rows="6" spellcheck="false" autocapitalize="off" aria-describedby="customCssHelp" placeholder=".bio strong { font-size: 18px; }"></textarea>
+ </section>
+ <section>
+  <h2><label for="headerCode">页头代码（Header）</label></h2>
+  <p id="headerCodeHelp">在 <code>&lt;/head&gt;</code> 前插入，适合提前加载统计脚本。</p>
+  <textarea name="headerCode" id="headerCode" rows="5" spellcheck="false" autocapitalize="off" aria-describedby="headerCodeHelp" placeholder="填写 JavaScript 或粘贴带 &lt;script&gt; 标签的完整代码"></textarea>
+ </section>
+ <section>
+  <h2><label for="footerCode">页脚代码（Footer）</label></h2>
+  <p id="footerCodeHelp">在 <code>&lt;/body&gt;</code> 前插入，适合读取页面内容。</p>
+  <textarea name="footerCode" id="footerCode" rows="5" spellcheck="false" autocapitalize="off" aria-describedby="footerCodeHelp" placeholder="填写 JavaScript 或粘贴带 &lt;script&gt; 标签的完整代码"></textarea>
+  <p>只粘贴可信来源的代码。保存后请到博客前台查看效果。</p>
+ </section>
+</div>
 <div id="backup" hidden>
  <h2>主题配置</h2>
  <p id="backupTime" role="status">暂无备份</p>
@@ -239,6 +258,7 @@ container.append(template.content);
 const form=container.querySelector('#editor'),fields=form.elements;
 const summaryKeys=['characters','lines','images'];
 const cdnKeys=Object.keys(simpleStarGallery.defaults);
+const codeKeys=['customCss','headerCode','footerCode'];
 for(const key of cdnKeys){
  const url=simpleStarGallery.defaults[key],split=url.lastIndexOf('/')+1;
  fields[key].previousElementSibling.append(url.slice(0,split),document.createElement('wbr'),url.slice(split));
@@ -313,7 +333,7 @@ try{saved=live?fromTypecho():ThemePreview.read()}
 catch{mount?.remove();return}
 let menu=saved.sidebar;
 const system=matchMedia('(prefers-color-scheme: dark)');
-const tabs=form.querySelectorAll('.tabs button');
+const tabs=[...form.querySelectorAll('.tabs button')];
 let footerInput=fields.footerLeft;
 for(const input of [fields.footerLeft,fields.footerRight])input.onfocus=()=>{footerInput=input};
 $('footerVars').onclick=event=>{
@@ -342,10 +362,17 @@ form.querySelectorAll('.rail nav>div').forEach((node,i)=>{
  node.insertAdjacentHTML('afterbegin',ThemePreview.menuIcon({icon:['house','archive','search','users-round'][i]}));
 });
 function switchPanel(id){
+ const selected=tabs.find(tab=>tab.getAttribute('aria-controls')===id)||tabs[0];
  for(const tab of tabs){
-  const active=tab.getAttribute('aria-controls')===id;
+  const active=tab===selected;
   $(tab.getAttribute('aria-controls')).hidden=!active;
   tab.setAttribute('aria-pressed',String(active));
+ }
+ if(live){
+  // Typecho 保存后重定向到设置页，浏览器会把提交地址的片段带回去。
+  const hash=selected===tabs[0]?'':'#'+id;
+  nativeForm.action=nativeForm.action.split('#')[0]+hash;
+  if(location.hash!==hash)history.replaceState(history.state,'',location.href.split('#')[0]+hash);
  }
  render();
 }
@@ -611,13 +638,14 @@ function render(){
  }
 }
 function restore(){
- for(const name of ['mode','assetSource',...cdnKeys,'layout','author','bio','blogAvatar','gravatarMirror','footerLeft','footerRight','friendsIntro',...summaryKeys,'pageSize','cover','commentOrder','commentLimit'])fields[name].value=saved[name]??'';
+ for(const name of ['mode','assetSource',...cdnKeys,'layout','author','bio','blogAvatar','gravatarMirror','footerLeft','footerRight','friendsIntro',...codeKeys,...summaryKeys,'pageSize','cover','commentOrder','commentLimit'])fields[name].value=saved[name]??'';
  fields.showCover.checked=saved.showCover;
  fields.sidebar.value=live?nativeForm.elements.sidebar.value:JSON.stringify(saved.sidebar,null,2);
  friendList.replaceChildren();
  for(const friend of saved.friends||[])addFriend(friend);
  updateMenu();
- render();
+ if(live)switchPanel(location.hash.slice(1));
+ else render();
 }
 form.addEventListener('input',e=>{
  if(e.target===fields.sidebar)updateMenu();
@@ -654,6 +682,7 @@ form.onsubmit=e=>{
   commentOrder:fields.commentOrder.value,commentLimit:fields.commentLimit.valueAsNumber,
   cover:fields.cover.value.trim(),pageSize:fields.pageSize.valueAsNumber
  };
+ for(const key of codeKeys)next[key]=fields[key].value;
  for(const key of cdnKeys){
   const field=fields[key];
   if(field.disabled&&!field.validity.valid)field.value=saved[key]||'';
@@ -715,13 +744,13 @@ function confirmOperation(action){
   }
   try{
    if(restoring){
-    const {lines,commentOrder,commentLimit}=ThemePreview.defaults;
-    const next={lines,commentOrder,commentLimit,...snapshot.settings};
+    const {lines,commentOrder,commentLimit,customCss,headerCode,footerCode}=ThemePreview.defaults;
+    const next={lines,commentOrder,commentLimit,customCss,headerCode,footerCode,...snapshot.settings};
     if(!['asc','desc'].includes(next.commentOrder)||!Number.isInteger(next.commentLimit)||next.commentLimit<1||next.commentLimit>100)throw new Error();
     ThemePreview.validateSidebar(next.sidebar);
     ThemePreview.validateFriends(next.friends);
     if(!['local','cdn'].includes(next.assetSource)||typeof next.friendsIntro!=='string'||
-       typeof next.footerLeft!=='string'||typeof next.footerRight!=='string'||
+       typeof next.footerLeft!=='string'||typeof next.footerRight!=='string'||codeKeys.some(key=>typeof next[key]!=='string')||
        (next.blogAvatar&&!ThemePreview.validUrl(next.blogAvatar))||(next.gravatarMirror&&!ThemePreview.validMirror(next.gravatarMirror))||
        cdnKeys.some(key=>next[key]&&!ThemePreview.validHttpUrl(next[key])))throw new Error();
     if(storage)ThemePreview.save(next);

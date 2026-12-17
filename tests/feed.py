@@ -152,6 +152,8 @@ class Touch(SiteTest):
         self.check_inputs('#assets [name="gravatarMirror"]', 1)
         self.find('#editor [name="assetSource"][value="cdn"]').check()
         self.check_inputs("#cdnUrls input", 4)
+        self.find('#editor [aria-controls="code"]').tap()
+        self.check_inputs("#code textarea", 3)
         self.find('#editor [aria-controls="friends"]').tap()
         self.check_inputs("#friendsIntro", 1)
         self.find("#addFriend").tap()
@@ -888,6 +890,55 @@ class Feed(SiteTest):
         expect(rows.last.locator("p")).to_have_text("回复 阿屿：给新同事留点空间。")
         self.assertEqual(self.page.url, HOME)
 
+    def test_theme_settings_keep_selected_panel_after_save(self):
+        self.login("options-theme.php")
+        editor = self.find("#editor")
+        expect(editor.locator("#site")).to_be_visible()
+        for panel in ("friends", "comments", "site"):
+            editor.locator(f'[aria-controls="{panel}"]').click()
+            with self.page.expect_navigation():
+                editor.locator('[type="submit"]').click()
+            expect(editor.locator('.tabs [aria-pressed="true"]')).to_have_attribute("aria-controls", panel)
+            expect(editor.locator("#" + panel)).to_be_visible()
+
+    def test_custom_code_in_full_pages_only(self):
+        self.login("options-theme.php")
+        editor = self.find("#editor")
+        tab = editor.get_by_role("button", name="自定义代码")
+        expect(tab).to_be_visible()
+        tab.click()
+        code = {
+            "customCss": ".bio > strong { letter-spacing: 3px; }",
+            "headerCode": '<!-- 统计 -->\n<script>window.tracking = [document.currentScript.parentNode.tagName]</script>'
+                          '<script>tracking.push("A&B")</script>',
+            "footerCode": 'tracking.push(document.currentScript.parentNode.tagName, "</textarea>")',
+        }
+
+        def save(values):
+            for name, value in values.items():
+                editor.locator(f'[name="{name}"]').fill(value)
+            with self.page.expect_navigation():
+                editor.locator('[type="submit"]').click()
+            expect(tab).to_have_attribute("aria-pressed", "true")
+            for name, value in values.items():
+                expect(editor.locator(f'[name="{name}"]')).to_have_value(value)
+            self.assertTrue(self.page.evaluate("window.tracking === undefined"))
+
+        try:
+            save(code)
+            self.page.goto(HOME, wait_until="domcontentloaded")
+            expect(self.find(".bio > strong")).to_have_css("letter-spacing", "3px")
+            self.assertEqual(self.page.evaluate("window.tracking"), ["HEAD", "A&B", "BODY", "</textarea>"])
+            partial = self.page.request.get(HOME + "?simplestar_friends=1", headers={"X-SimpleStar-Page": "1"})
+            self.assertNotIn("tracking", partial.json()["html"])
+        finally:
+            self.page.goto(HOME + "admin/options-theme.php")
+            tab.click()
+            save(dict.fromkeys(code, ""))
+        self.page.goto(HOME, wait_until="domcontentloaded")
+        self.assertTrue(self.page.evaluate("window.tracking === undefined"))
+        expect(self.find(".bio > strong")).not_to_have_css("letter-spacing", "3px")
+
     def test_friend_avatars_in_settings_and_preview(self):
         self.login("options-theme.php")
         self.find('#editor [aria-controls="friends"]').click()
@@ -992,7 +1043,8 @@ class Feed(SiteTest):
         expect(plugin.locator("td").nth(1)).to_contain_text("评论过滤")
         expect(plugin.locator('a[href*="config=SimpleStarPlugin"]')).to_be_visible()
         expect(plugin.locator("td").nth(2)).to_have_text(VERSION)
-        expect(plugin.locator("td").nth(3)).to_have_text("周星星")
+        author = plugin.locator("td").nth(3).get_by_role("link", name="周星星")
+        expect(author).to_have_attribute("href", "https://github.com/xiaoyanu/Typecho-Theme-SimpleStar")
         expect(plugin.locator('a[href*="deactivate=SimpleStarPlugin"]')).to_be_visible()
 
     def test_single_category_dot(self):

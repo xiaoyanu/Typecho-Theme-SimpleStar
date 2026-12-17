@@ -16,6 +16,16 @@ function simpleStarEscape(?string $text): string
     return htmlspecialchars($text ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+// 只在前台整页输出管理员保存的代码。保留统计服务提供的标签、属性和注释。
+function simpleStarScript(string $code): string
+{
+    $code = trim($code);
+    if ($code === '' || $code[0] === '<') {
+        return $code;
+    }
+    return "<script>\n" . str_ireplace('</script', '<\/script', $code) . "\n</script>";
+}
+
 function simpleStarFooterText(string $template, array $variables): string
 {
     // 先分离链接，再替换变量，避免把站名中的标点当作链接语法。

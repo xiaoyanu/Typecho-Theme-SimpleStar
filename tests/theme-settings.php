@@ -67,6 +67,9 @@ $settings = array_replace($defaults, [
     'cdnVideo' => 'https://fast.example.org/video.esm.js',
     'cdnCss' => 'https://fast.example.org/photoswipe.css',
     'friendsIntro' => "## 申请友链\n\n请先阅读[友链要求](https://example.org/rules)。",
+    'customCss' => '.bio > strong { color: #124; }',
+    'headerCode' => '<script async src="https://example.org/stats.js?a=1&b=2"></script>',
+    'footerCode' => 'window.visits = (window.visits || 0) + 1;',
     'pageSize' => '17',
     'lines' => '3',
     'commentOrder' => 'desc',
@@ -95,6 +98,9 @@ switch ($argv[1]) {
         check(($defaults['footerLeft'] ?? null) === '© {year} {site}' && $defaults['footerRight'] === 'Powered by {typecho}', 'Default footer');
         check($defaults['friends'] === '[]' && simpleStarValidFriends('[]'), 'Friends default to empty');
         check($defaults['friendsIntro'] === '' && $defaults['cdnCore'] === '', 'Friends notice and CDN overrides default to empty');
+        foreach (['customCss', 'headerCode', 'footerCode'] as $name) {
+            check(($defaults[$name] ?? null) === '', "No custom code by default: $name");
+        }
         foreach (['https://cdn.example.org/a.js', 'http://cdn.example.org/a.css', '', null] as $url) {
             check(simpleStarValidHttpUrl($url), 'Valid optional CDN URL');
         }
@@ -182,6 +188,9 @@ switch ($argv[1]) {
         check($form->getAttribute('data-plugin-version') === $form->getAttribute('data-version'), 'Matching companion version');
         check($form->getInput('bio')->value === '', 'Cleared bio stays empty');
         check($form->getInput('footerRight')->value === '', 'Cleared footer stays empty');
+        foreach (['customCss', 'headerCode', 'footerCode'] as $name) {
+            check($form->getInput($name)->value === $settings[$name], "Restored code field: $name");
+        }
         check($form->getInput('blogAvatar')->value === $settings['blogAvatar']
             && $form->getInput('gravatarMirror')->value === $settings['gravatarMirror'], 'Restore avatar options');
         ob_start();
@@ -212,10 +221,11 @@ switch ($argv[1]) {
         check(simpleStarReadOption($current) === $settings, 'Incomplete snapshot must not clear saved friends');
         $legacy = $settings;
         unset($legacy['lines'], $legacy['commentOrder'], $legacy['commentLimit']);
+        unset($legacy['customCss'], $legacy['headerCode'], $legacy['footerCode']);
         $db->query($db->update('table.options')->rows(['value' => json_encode(['settings' => $legacy, 'time' => time()])])
             ->where('name = ?', $backup));
         submitSettings(['simplestar_action' => 'restore']);
-        check(simpleStarReadOption($current) == array_replace($defaults, $legacy), 'Older backups use default lines');
+        check(simpleStarReadOption($current) == array_replace($defaults, $legacy), 'Older backups use defaults for new fields');
         $db->query($db->update('table.options')->rows(['value' => json_encode($legacy)])->where('name = ?', $current));
         submitSettings(['simplestar_action' => 'backup']);
         check(simpleStarReadOption($backup)['settings'] == array_replace($defaults, $legacy), 'Back up pre-upgrade settings');

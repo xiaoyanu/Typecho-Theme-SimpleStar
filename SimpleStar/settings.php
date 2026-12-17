@@ -86,6 +86,16 @@ function simpleStarAddSettings(Form $form): void
     $form->addInput($intro);
 
     foreach ([
+        'customCss' => ['自定义 CSS', '直接填写 CSS 规则，加载在主题样式之后。'],
+        'headerCode' => ['页头代码（Header）', '在 &lt;/head&gt; 前插入 JavaScript 或带标签的统计代码。'],
+        'footerCode' => ['页脚代码（Footer）', '在 &lt;/body&gt; 前插入 JavaScript 或带标签的统计代码。'],
+    ] as $name => [$label, $help]) {
+        $item = new Textarea($name, null, $defaults[$name], $label, $help);
+        $item->input->setAttribute('rows', 6)->setAttribute('spellcheck', 'false');
+        $form->addInput($item);
+    }
+
+    foreach ([
         'mode' => ['默认外观', ['light' => '日间', 'dark' => '夜间', 'auto' => '跟随系统']],
         'assetSource' => ['加速服务', ['local' => '本地', 'cdn' => 'CDN 加速 / 自定义']],
         'layout' => ['首页布局', ['stream' => '朋友圈式', 'list' => '紧凑列表']],
@@ -160,7 +170,8 @@ function simpleStarCopySettings(Form $form, bool $restore): void
     $fields = $form->getInputs();
     // 只补齐旧版没有的字段，避免把损坏或不完整的备份当成有效配置。
     if (is_array($values)) {
-        $values += array_intersect_key(simpleStarDefaults(), array_flip(['lines', 'commentOrder', 'commentLimit']));
+        $newFields = ['lines', 'commentOrder', 'commentLimit', 'customCss', 'headerCode', 'footerCode'];
+        $values += array_intersect_key(simpleStarDefaults(), array_flip($newFields));
     }
     if (($restore && !is_int($data['time'] ?? null)) || !is_array($values)
         || array_diff_key($values, $fields) || array_diff_key($fields, $values)) {
