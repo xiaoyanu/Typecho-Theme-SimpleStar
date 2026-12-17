@@ -70,20 +70,21 @@ class Mail(SiteTest):
             self.find(selector).click()
 
     def save(self):
-        self.submit('#simplestar-mail [type=submit]')
+        self.submit('#simplestar-settings [type=submit]')
         expect(self.find('#ss-save-status')).to_contain_text('已保存')
 
     def setup_mail(self):
         self.login(ADMIN)
-        self.assertEqual(self.find('#simplestar-mail').count(), 1, 'Plugin settings must be available')
-        self.assertEqual(self.find('#simplestar-mail select').count(), 0)
+        self.assertEqual(self.find('#simplestar-settings').count(), 1, 'Plugin settings must be available')
+        self.assertEqual(self.find('#simplestar-settings select').count(), 0)
+        self.find('#ss-tab-smtp').click()
         for key, value in dict(host='localhost', sender='test@example.org', name='山间笔记', password=PASSWORD).items():
             self.field(key).fill(value)
-        self.find('#ss-rules summary').click()
+        self.find('#ss-tab-notify').click()
         for flag in ['reply', 'new', 'pending']:
             self.field(flag).check()
         self.field('owner').fill('owner@example.org')
-        self.find('#ss-rules summary').click()
+        self.find('#ss-tab-smtp').click()
 
     def post(self, who, address, body, parent=0, subscribe=False):
         data = self.guest.locator('#discussion-data').text_content()
@@ -99,7 +100,7 @@ class Mail(SiteTest):
         return result
 
     def moderate(self, action, coid, text=''):
-        token = parse_qs(urlsplit(self.find('#simplestar-mail').evaluate('f=>f.action')).query)['_'][0]
+        token = parse_qs(urlsplit(self.find('#simplestar-settings').evaluate('f=>f.action')).query)['_'][0]
         url = HOME + f'index.php/action/comments-edit?do={action}&coid={coid}&_={token}'
         response = self.page.request.post(url, form={'text': text}, headers={'Referer': self.page.url}, max_redirects=0)
         self.assertLess(response.status, 400, response.text()[:200])
@@ -141,6 +142,7 @@ class Mail(SiteTest):
         port.fill('465')
         self.save()
         self.page.reload(wait_until='domcontentloaded')
+        self.find('#ss-tab-smtp').click()
         self.assertNotIn(PASSWORD, self.page.content())
         self.assertNotIn(PASSWORD, self.sql("SELECT value FROM demo_options WHERE name='plugin:SimpleStarPlugin'"))
         expect(self.field('password')).to_have_value('')
@@ -237,7 +239,7 @@ class Mail(SiteTest):
         self.assertFalse(self.guest.request.get(link).ok)
         self.assertEqual(len(self.inbox()), 8)
         self.sql(f"UPDATE demo_comments SET mail='reader@example.org' WHERE coid={parent}")
-        self.find('#ss-rules summary').click()
+        self.find('#ss-tab-notify').click()
         self.field('pending').uncheck()
         self.save()
         self.sql("UPDATE demo_options SET value='1' WHERE name='commentsRequireModeration'")
@@ -249,18 +251,34 @@ class Mail(SiteTest):
         self.moderate('spam', self.sql('SELECT MAX(coid) FROM demo_comments'))
         self.assertEqual(len(self.inbox()), 9)
         self.sql("UPDATE demo_options SET value='0' WHERE name='commentsRequireModeration'")
-        self.find('#ss-rules summary').click()
+        self.find('#ss-tab-smtp').click()
         self.field('password').fill('wrong')
         self.save()
         self.assertTrue(self.post('林', 'wrong@example.org', '发信失败也能评论')['ok'])
         self.assertEqual(len(self.inbox()), 9)
-        self.find('#ss-rules summary').click()
+        self.find('#ss-tab-notify').click()
         for flag in ['reply', 'new', 'pending']:
             self.field(flag).uncheck()
         self.save()
         self.guest.reload(wait_until='domcontentloaded')
         self.assertFalse(json.loads(self.guest.locator('#discussion-data').text_content())['replyMail'])
         self.guest.close()
+
+    def test_filter_validation(self):
+        self.login(ADMIN)
+        settings = "SELECT value FROM demo_options WHERE name='plugin:SimpleStarPlugin'"
+        before = self.sql(settings)
+        for invalid in (dict(ipAction='reject', ip='192.168.*.256'), dict(ipAction='approved'),
+                        dict(nicklimitAction='waiting', nickMin='12', nickMax='8'),
+                        dict(msglenAction='spam', bodyMax='-1'), dict(bodyMin='1.5', msglenAction='spam')):
+            result = self.find('#simplestar-settings').evaluate("""async (form, invalid) => {
+                const data = new FormData(form);
+                data.set('simplestar_ajax', '1');
+                for (const [key, value] of Object.entries(invalid)) data.set('filter[' + key + ']', value);
+                return (await fetch(form.action, {method: 'POST', body: data})).json();
+            }""", invalid)
+            self.assertFalse(result['ok'], invalid)
+            self.assertEqual(self.sql(settings), before)
 
     def test_negotiation(self):
         self.setup_mail()
@@ -277,7 +295,7 @@ class Mail(SiteTest):
 
     def test_rules(self):
         self.setup_mail()
-        self.find('#ss-rules summary').click()
+        self.find('#ss-tab-notify').click()
         self.field('new').uncheck()
         self.field('pending').uncheck()
         expect(self.field('owner')).to_be_hidden()
@@ -333,6 +351,61 @@ class Mail(SiteTest):
         self.receive(count+1, 'owner@example.org', '你的文章有新评论')
         self.moderate('reply', first['comment']['coid'], '无需切换主题')
         self.receive(count+2, 'old@example.org', '你的评论有新回复')
+        self.guest.close()
+
+    def test_upgrade_with_mail(self):
+        self.setup_mail()
+        self.save()
+        settings = "SELECT value FROM demo_options WHERE name='plugin:SimpleStarPlugin'"
+        plugins = "SELECT value FROM demo_options WHERE name='plugins'"
+        saved = json.loads(self.sql(settings))
+        saved.pop('filter')
+        saved['sitemap'] = []
+        old = json.loads(self.sql(plugins))
+        own = old['activated']['SimpleStarPlugin']['handles']
+        key, = [k for k in own if k.endswith(':comment')]
+        own.pop(key)
+        old['handles'].pop(key)
+        old['activated']['Other'] = {'handles': {'Other:hook': ['trim']}}
+        old['handles']['Other:hook'] = ['trim']
+        for name, value in [('plugins', old), ('plugin:SimpleStarPlugin', saved)]:
+            self.sql(f"UPDATE demo_options SET value='{json.dumps(value)}' WHERE name='{name}'")
+        self.page.reload(wait_until='domcontentloaded')
+        expect(self.find('#ss-count')).to_have_text('已启用 0 / 13')
+        expect(self.find('#ss-sitemap input')).not_to_be_checked()
+        self.assertNotIn(saved['mail']['password'], self.page.content())
+        self.find('#ss-tab-words').click()
+        self.find('[name="filter[deniedAction]"][value=spam]').check()
+        self.find('[name="filter[sensitiveAction]"][value=waiting]').check()
+        self.save()
+        self.page.reload(wait_until='domcontentloaded')
+        self.save()
+        current = json.loads(self.sql(settings))
+        self.assertEqual(current['mail'], saved['mail'])
+        self.assertEqual(current['sitemap'], [])
+        self.assertEqual(current['filter']['deniedAction'], 'spam')
+        self.assertEqual(current['filter']['sensitiveAction'], 'waiting')
+        registered = json.loads(self.sql(plugins))
+        self.assertEqual(registered['handles']['Other:hook'], ['trim'])
+        hooked = registered['activated']['SimpleStarPlugin']['handles']
+        self.assertEqual(set(hooked), set(own) | {key})
+        for hook, callbacks in hooked.items():
+            self.assertEqual(len(callbacks), 1)
+            self.assertEqual(registered['handles'][hook], callbacks)
+        self.guest = self.browser.new_page()
+        self.guest.goto(HOME, wait_until='domcontentloaded')
+        count = len(self.inbox())
+        result = self.post('访客', 'visitor@example.org', '链接[URL]', subscribe=True)
+        self.assertIsNone(result['comment'])
+        self.assertEqual(self.sql('SELECT status FROM demo_comments ORDER BY coid DESC LIMIT 1'), 'spam')
+        self.assertEqual(len(self.inbox()), count)
+        self.post('访客', 'visitor@example.org', '正常留言')
+        self.receive(count+1, 'owner@example.org', '你的文章有新评论')
+        waiting = self.post('访客', 'visitor@example.org', '审核链接 http://example.org')
+        self.assertTrue(waiting['waiting'])
+        self.receive(count+2, 'owner@example.org', '有一条评论待审核')
+        self.moderate('approved', self.sql('SELECT MAX(coid) FROM demo_comments'))
+        self.assertEqual(len(self.inbox()), count+2, 'Approval must not notify the owner twice')
         self.guest.close()
 
 

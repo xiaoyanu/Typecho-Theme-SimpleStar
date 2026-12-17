@@ -30,20 +30,15 @@ final class CommentMail
             reply_sent SMALLINT NOT NULL DEFAULT 0
         )", Db::WRITE);
         Helper::addAction(self::ACTION, Reminder::class);
+    }
+
+    public static function registerHooks(): void
+    {
         Plugins::factory(Feedback::class)->finishComment = [self::class, 'created'];
         $editor = Plugins::factory(Edit::class);
         $editor->finishComment = [self::class, 'created'];
         $editor->mark = [self::class, 'mark'];
         $editor->finishDelete = [self::class, 'deleted'];
-    }
-
-    // 0.2.5 已激活的插件没有邮件钩子。首次保存配置时补注册，无须停用主题。
-    public static function upgrade(): void
-    {
-        if (isset(Options::alloc()->actionTable[self::ACTION])) return;
-        self::install();
-        Plugins::activate('SimpleStarPlugin');
-        Helper::setOption('plugins', Plugins::export());
     }
 
     public static function repliesEnabled(): bool

@@ -1,0 +1,169 @@
+(() => {
+  const form = document.getElementById('simplestar-settings');
+  const field = key => form.elements.namedItem('mail[' + key + ']');
+  const test = form.querySelector('#ss-test');
+  const recipient = form.querySelector('#ss-test-to');
+  const testStatus = form.querySelector('#ss-test-status');
+  const saveStatus = form.querySelector('#ss-save-status');
+  const undo = form.querySelector('#ss-undo');
+  const ip = form.elements.namedItem('filter[ip]');
+  const inputs = [...form.querySelectorAll('input[name], textarea[name]')];
+  const read = () => inputs.map(el => el.matches('[type=radio],[type=checkbox]') ? el.checked : el.value);
+  const initialHint = testStatus.textContent;
+  let saved = read();
+  let customRecipient = false;
+  let busy = false;
+
+  function select(tab, focus = false) {
+    for (const item of tab.parentElement.children) {
+      const active = item === tab;
+      item.setAttribute('aria-selected', String(active));
+      item.tabIndex = active ? 0 : -1;
+      document.getElementById(item.getAttribute('aria-controls')).hidden = !active;
+    }
+    if (focus) tab.focus();
+  }
+  for (const bar of form.querySelectorAll('[role=tablist]')) {
+    const tabs = [...bar.children];
+    tabs.forEach((tab, index) => {
+      tab.onclick = () => select(tab);
+      tab.onkeydown = event => {
+        const next = {ArrowLeft:index - 1, ArrowRight:index + 1, Home:0, End:tabs.length - 1}[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        select(tabs[(next + tabs.length) % tabs.length], true);
+      };
+    });
+  }
+  form.querySelector('#ss-go-smtp').onclick = () => select(form.querySelector('#ss-tab-smtp'), true);
+
+  function showField(input) {
+    for (let panel = input.closest('[role=tabpanel]'); panel; panel = panel.parentElement.closest('[role=tabpanel]')) {
+      select(document.getElementById(panel.getAttribute('aria-labelledby')));
+    }
+    input.focus();
+  }
+
+  function ipError(message = '') {
+    ip.setAttribute('aria-invalid', String(!!message));
+    form.querySelector('#ss-error-ip').textContent = message;
+  }
+
+  function validateLengths() {
+    let invalid;
+    for (const limits of form.querySelectorAll('.ss-limits')) {
+      const rule = limits.closest('.ss-rule');
+      const [low, high] = limits.querySelectorAll('input');
+      const enabled = rule.querySelector('input:checked').value !== 'none';
+      const missing = [low, high].find(input => !/^\d+$/.test(input.value));
+      const message = !enabled ? '' : missing ? '请填写非负整数。'
+        : Number(low.value) > Number(high.value) ? '最短字符数不能超过最长字符数。' : '';
+      rule.querySelector('.ss-error').textContent = message;
+      for (const input of [low, high]) input.setAttribute('aria-invalid', String(!!message));
+      if (!invalid && message) invalid = missing || low;
+    }
+    return invalid;
+  }
+
+  function update() {
+    const port = Number(field('port').value);
+    const mode = port === 465 ? '自动加密 · TLS' : [25, 587].includes(port) ? '自动加密 · STARTTLS' : '自动协商加密';
+    const hint = form.querySelector('#ss-encryption');
+    hint.hidden = !Number.isInteger(port) || port < 1 || port > 65535;
+    hint.querySelector('span').textContent = mode;
+    form.querySelector('#ss-owner').hidden = !field('new').checked && !field('pending').checked;
+    form.querySelector('#ss-map-link').hidden = !form.querySelector('#ss-sitemap input').checked;
+    const count = form.querySelectorAll('.ss-choice input:checked:not([value=none])').length;
+    form.querySelector('#ss-count b').textContent = count;
+    form.querySelector('#ss-count').classList.toggle('on', count > 0);
+    undo.disabled = !read().some((value, index) => value !== saved[index]);
+    validateLengths();
+  }
+  update();
+  form.addEventListener('input', event => {
+    if (event.target === recipient) customRecipient = !!recipient.value;
+    else {
+      if (event.target === ip || event.target.name === 'filter[ipAction]') ipError();
+      if (event.target === field('owner') && !customRecipient) recipient.value = field('owner').value;
+      update();
+      saveStatus.textContent = undo.disabled ? '' : '有未保存的修改';
+      delete saveStatus.dataset.ok;
+    }
+    testStatus.textContent = initialHint;
+    delete testStatus.dataset.ok;
+  });
+  undo.onclick = () => {
+    inputs.forEach((el, index) => {
+      if (typeof saved[index] === 'boolean') el.checked = saved[index];
+      else el.value = saved[index];
+    });
+    customRecipient = false;
+    ipError();
+    recipient.value = field('owner').value;
+    testStatus.textContent = initialHint;
+    delete testStatus.dataset.ok;
+    saveStatus.textContent = '已撤销本次修改';
+    saveStatus.dataset.ok = 'true';
+    update();
+  };
+
+  async function submit(isTest) {
+    if (busy) return;
+    if (!isTest) {
+      const invalid = validateLengths();
+      if (invalid) {
+        saveStatus.dataset.ok = 'false';
+        saveStatus.textContent = '请检查字符数设置';
+        showField(invalid);
+        return;
+      }
+    }
+    const status = isTest ? testStatus : saveStatus;
+    const data = new FormData(form);
+    data.set('simplestar_ajax', '1');
+    if (isTest) {
+      data.set('simplestar_test', '1');
+      data.set('testTo', recipient.value.trim());
+    }
+    const controls = form.querySelectorAll('input, textarea, button');
+    busy = true;
+    controls.forEach(input => input.disabled = true);
+    delete status.dataset.ok;
+    status.textContent = isTest ? '正在发送测试邮件…' : '正在保存…';
+    let errorField;
+    try {
+      const res = await fetch(form.action, {method:'POST', body:data, credentials:'same-origin'});
+      if (!res.ok || !res.headers.get('content-type')?.includes('application/json')) throw new Error();
+      const result = await res.json();
+      status.dataset.ok = String(result.ok);
+      status.textContent = result.message;
+      if (!result.ok) {
+        if (result.invalid) errorField = form.elements.namedItem(result.invalid);
+        if (errorField === ip) ipError(result.message);
+      } else if (!isTest) {
+        for (const [key, value] of Object.entries(result.ranges)) form.elements.namedItem('filter[' + key + ']').value = value;
+        field('password').value = '';
+        field('password').placeholder = field('host').value.trim() ? '已设置，留空保留原值' : '按服务商要求填写';
+        saved = read();
+      }
+    } catch {
+      status.dataset.ok = 'false';
+      status.textContent = '请求失败，请检查网络和登录状态，刷新后重试。';
+    } finally {
+      busy = false;
+      controls.forEach(input => input.disabled = false);
+      update();
+      if (errorField) showField(errorField);
+    }
+  }
+  // 处理本表单的异步保存，避免 Typecho 的全局提交锁阻止再次保存。
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    submit(false);
+  }, true);
+  test.onclick = () => submit(true);
+  recipient.onkeydown = event => {
+    if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); submit(true); }
+  };
+})();

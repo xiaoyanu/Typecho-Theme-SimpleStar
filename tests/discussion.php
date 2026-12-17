@@ -32,8 +32,15 @@ function check(bool $ok, string $message): void
 // Separate PHP invocations give every request its own real Typecho router and widget pool.
 if (isset($argv[1])) {
     [$url, $fields, $mode] = json_decode($argv[1], true);
+    if ($mode === 'ipv6') $_SERVER['REMOTE_ADDR'] = '2001:db8::1';
     $options = Options::alloc();
     if ($mode === 'no-plugin') Typecho\Plugin::deactivate('SimpleStarPlugin');
+    if ($mode === 'spam') {
+        Typecho\Plugin::factory(Widget\Feedback::class)->comment_1 = static function ($row) {
+            $row['status'] = 'spam';
+            return $row;
+        };
+    }
     if ($mode === 'custom') {
         $options->title = '山 &amp; 海';
         $options->bio = '写作 & <摄影>';
@@ -237,6 +244,7 @@ $native = 'http://localhost/index.php/archives/1/comment';
 check(strpos(request($native, ['mail' => ''] + $fields, 'native'), '邮箱') !== false, 'Native route requires mail');
 check(request($native, $fields, 'native') === '', 'Native route accepts missing URL');
 check(count(feed()['posts'][1]['comments']) === 5, 'Native comment was published');
+require __DIR__ . '/filters.php';
 $db->query($db->update('table.contents')->rows(['allowComment' => 0])->where('cid = ?', 1));
 check(!comment($url, $fields)['ok'] && feed()['posts'][1]['commentUrl'] === null, 'Closed post');
 $db->query($db->update('table.contents')->rows(['password' => 'private'])->where('cid = ?', 1));

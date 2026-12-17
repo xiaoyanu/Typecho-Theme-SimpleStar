@@ -9,16 +9,24 @@
 | 目录 | 内容 |
 | --- | --- |
 | [SimpleStar](../SimpleStar/) | 主题入口、页面模板、交互、样式和静态资源 |
-| [plugins/SimpleStarPlugin](../plugins/SimpleStarPlugin/) | 主题必备的同版配套插件，提供站点地图、点赞、评论邮件通知和测试发信 |
+| [plugins/SimpleStarPlugin](../plugins/SimpleStarPlugin/) | 主题必备的同版配套插件，提供站点地图、点赞、评论过滤、评论邮件通知和测试发信 |
 | [preview](../preview/) | 静态预览页面与演示素材 |
 | [tests](../tests/) | Typecho 集成测试和 Playwright 浏览器用例 |
 | [emoji](../emoji/) | 表情原图和合成脚本 |
 
 启用插件时，`Plugin::installationError()` 检查主题文件和双方版本，此时允许站点仍在使用其他主题。新增插件接口或钩子时，执行前调用 `Plugin::isReady()` 确认配套主题和插件都在使用中。Typecho 切换主题后仍会保留已启用插件的注册信息。
 
+### 插件设置和评论过滤
+
+[PluginSettings.php](../plugins/SimpleStarPlugin/PluginSettings.php) 在 Typecho 插件表单中注册 `filter`、`mail` 和 `sitemap` 三项，统一渲染到 [settings.php](../plugins/SimpleStarPlugin/settings.php)。保存与试发沿用 Typecho 的管理员权限和来源令牌校验。保存前校验过滤规则和 SMTP 配置，试发只读取邮件相关字段。配置存放在 `plugin:SimpleStarPlugin`，前台不接收过滤词表和发信账号。
+
+[CommentFilter.php](../plugins/SimpleStarPlugin/CommentFilter.php) 通过 `Widget\Feedback::comment` 在原生校验之后、写入之前处理首页、文章页和原生表单的评论。待审核和垃圾评论沿用 Typecho 状态。拒绝时抛出 `Typecho\Widget\Exception`，异步表单保留草稿。后台手动回复和已有评论不经过此钩子。旧站首次保存时，`Plugin::upgradeComments()` 重新注册本插件的全套评论钩子，保留其他插件的回调。过滤功能无需新建表。
+
+[filters.php](../tests/filters.php) 随 `test-discussion.sh` 运行，覆盖 13 条规则、原生路由、四种动作和冲突处理。浏览器用例 `Feed.test_filter_settings` 检查选项卡、窄屏布局、撤销、跨页校验、保存回填和拒绝后的草稿。
+
 ### 评论邮件通知
 
-- [MailSettings.php](../plugins/SimpleStarPlugin/MailSettings.php) 通过 Typecho 的插件配置表单处理保存和试发，沿用管理员权限和来源令牌校验。`plugin:SimpleStarPlugin` 中的 `mail` 保存 SMTP 配置与通知开关。试发使用当前表单值，收件地址仅在该次请求中使用。前台只接收 `replyMail` 开关。
+- `mail` 保存 SMTP 配置与通知开关。试发使用当前表单值，收件地址仅在该次请求中使用。前台只接收 `replyMail` 开关。
 - [MailTransport.php](../plugins/SimpleStarPlugin/MailTransport.php) 使用 PHP OpenSSL 和 Typecho 站点密钥，以 AES-256-GCM 加密保存授权码。更换站点密钥后需要重新填写授权码。保管数据库备份时请注意，Typecho 的站点密钥也在数据库中。
 - [CommentMail.php](../plugins/SimpleStarPlugin/CommentMail.php) 在启用插件时创建 `表前缀 + simplestar_comment_mail`，以评论 ID 为主键。`subscription` 绑定评论 ID 和邮箱的签名，`enabled` 表示是否订阅。`owner_sent` 和 `reply_sent` 分别标记站长通知和读者通知，待审核与通过审核共用站长标记。旧版插件首次保存时补建表、注册钩子和提醒入口，不补发历史评论。
 - 前台留言和后台回复触发 `finishComment`，后台审核的 `mark` 则发生在数据库更新前。插件在请求结束时重读评论与文章状态，按收件人去重后发信。支持 `fastcgi_finish_request` 时先返回响应，其他环境可能需要等待 SMTP。投递失败记录评论 ID 和简短错误，不回滚评论。后台单条删除通过 `finishDelete` 清理订阅。
@@ -90,7 +98,7 @@ $env:BROWSER = 'chromium'
 python tests/mail.py -v
 ```
 
-测试会检查 TLS、STARTTLS、拒绝明文认证、试发与保存、前台订阅、后台回复、审核去重、取消与恢复提醒。升级用例会重建临时数据库中的邮件表和插件配置。每轮结束后用 Ctrl+C 停止容器。测试 WebKit 时先重建容器，再将 `$env:BROWSER` 改为 `'webkit'`。回到普通浏览器测试前，执行 `Remove-Item Env:PORT` 恢复默认端口。
+测试会检查 TLS、STARTTLS、拒绝明文认证、试发与保存、前台订阅、后台回复、审核去重、取消与恢复提醒、过滤配置校验和垃圾评论不发信。升级用例会重建临时数据库中的邮件表和插件配置，分别验证未安装邮件功能和已有 SMTP 配置的旧站。每轮结束后用 Ctrl+C 停止容器。测试 WebKit 时先重建容器，再将 `$env:BROWSER` 改为 `'webkit'`。回到普通浏览器测试前，执行 `Remove-Item Env:PORT` 恢复默认端口。
 
 ## 替换文章和评论表情
 

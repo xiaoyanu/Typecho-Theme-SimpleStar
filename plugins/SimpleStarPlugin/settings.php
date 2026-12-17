@@ -19,16 +19,116 @@ $icon = static function (string $name) use ($icons) {
     echo '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">',
         $icons[$name], '</svg>';
 };
+$tabs = [
+    'filter' => ['评论过滤', 'shield-check'], 'notify' => ['邮件通知', 'bell'],
+    'smtp' => ['发信设置', 'mail'], 'map' => ['站点地图', 'network'],
+];
+$groups = ['visitor' => '访客信息', 'nickname' => '昵称', 'comment' => '评论内容', 'words' => '词汇'];
 $rules = [
+    'ip' => ['屏蔽 IP', 'globe', '每行一个 IP。用 * 匹配网段，例如 192.168.*.*。', '屏蔽 IP', '例如 192.168.*.*'],
+    'email' => ['屏蔽邮箱', 'at-sign', '可填写完整邮箱或部分关键词，每行一条。', '邮箱关键词', '邮箱关键词，例如 @example.com'],
+    'url' => ['屏蔽网址', 'link-2', '完整网址或部分关键词，每行一条。网址为空时跳过。', '网址关键词', '网址关键词，例如 example.com'],
+    'nick' => ['屏蔽昵称关键词', 'user-2', '昵称包含任一关键词时触发，每行一条。', '屏蔽昵称关键词', '输入昵称关键词'],
+    'nicklimit' => ['昵称字符长度', 'a-large-small', '昵称长度超出范围时触发。「无动作」忽略此限制。'],
+    'nickjp' => ['昵称含日文', 'languages', '昵称中包含日文假名时执行所选动作。'],
+    'nickurl' => ['昵称是网址', 'link-2', '评论者直接使用网址作为昵称时执行所选动作。'],
+    'title' => ['内容含有文章标题', 'text-quote', '评论中包含当前文章的完整标题时执行所选动作。'],
+    'jp' => ['日文评论', 'languages', '评论中包含日文假名时执行所选动作。'],
+    'cn' => ['非中文评论', 'message-square-text', '整条评论中没有汉字时执行所选动作。'],
+    'msglen' => ['评论字符长度', 'align-left', '评论长度超出范围时触发。「无动作」忽略此限制。'],
+    'denied' => ['禁止词汇', 'ban', '评论中包含任一禁止词汇时触发，每行一条。', '禁止词汇', '输入禁止词汇', 4],
+    'sensitive' => ['敏感词汇', 'alert-triangle', '评论中包含任一敏感词汇时触发，每行一条。', '敏感词汇', '输入敏感词汇', 3],
+];
+$notifications = [
     'reply' => ['回复通知', '读者勾选提醒后，直接回复公开时发信。自己回复自己不发信。'],
     'new' => ['新评论通知', '评论公开时通知站长，跳过站长自己的留言。'],
     'pending' => ['待审核提醒', '评论进入待审核列表时通知站长，通过后不重复提醒。'],
 ];
+$sitemapUrl = $escape(\Typecho\Common::url(Sitemap::PATH, $options->index));
+$tab = static function (string $key, string $label, string $symbol = '') use ($icon) {
+    $active = $key === 'filter' || $key === 'visitor';
+    ?>
+    <button type="button" role="tab" id="ss-tab-<?= $key ?>" aria-controls="ss-<?= $key ?>"
+            aria-selected="<?= $active ? 'true' : 'false' ?>" tabindex="<?= $active ? 0 : -1 ?>">
+        <?php $icon($symbol) ?><?= $label ?>
+        <?php if (isset(CommentFilter::GROUPS[$key])): ?>
+            <span aria-hidden="true"><?= count(CommentFilter::GROUPS[$key]) ?></span>
+        <?php endif ?>
+    </button>
+    <?php
+};
 ?>
-<link rel="stylesheet" href="<?= $url ?>mail.css?t=<?= filemtime(__DIR__ . '/mail.css') ?>">
-<header><h2>评论邮件通知</h2></header>
-<details open id="ss-smtp">
-    <summary><?php $icon('mail') ?>发信设置<span id="ss-encryption"><?php $icon('lock-keyhole') ?><span>自动加密</span></span><?php $icon('chevron-down') ?></summary>
+<link rel="stylesheet" href="<?= $url ?>settings.css?t=<?= filemtime(__DIR__ . '/settings.css') ?>">
+<div class="ss-top">
+    <div role="tablist" aria-label="插件设置">
+        <?php foreach ($tabs as $key => [$label, $symbol]) $tab($key, $label, $symbol) ?>
+    </div>
+    <b>SimpleStar</b>
+</div>
+<section id="ss-filter" role="tabpanel" aria-labelledby="ss-tab-filter">
+    <div class="ss-categories">
+        <div role="tablist" aria-label="过滤规则分类">
+            <?php foreach ($groups as $key => $label) $tab($key, $label) ?>
+        </div>
+        <span id="ss-count" aria-live="polite">已启用 <b>0</b> / <?= count($rules) ?></span>
+    </div>
+    <?php foreach (CommentFilter::GROUPS as $group => $keys): ?>
+    <section id="ss-<?= $group ?>" role="tabpanel" aria-labelledby="ss-tab-<?= $group ?>" <?= $group === 'visitor' ? '' : 'hidden' ?>>
+        <?php foreach ($keys as $key):
+            [$label, $symbol, $detail] = $rules[$key];
+            $action = $key . 'Action';
+        ?>
+        <div class="ss-rule">
+            <div class="ss-line">
+                <h3 id="ss-label-<?= $key ?>"><?php $icon($symbol) ?><?= $label ?></h3>
+                <div class="ss-choice" role="radiogroup" aria-labelledby="ss-label-<?= $key ?>" aria-describedby="ss-help-<?= $key ?>">
+                    <?php foreach (CommentFilter::ACTIONS as $value => $title): ?>
+                    <label><input type="radio" name="filter[<?= $action ?>]" value="<?= $value ?>"
+                        <?= $filter[$action] === $value ? 'checked' : '' ?>><span><?= $title ?></span></label>
+                    <?php endforeach ?>
+                </div>
+            </div>
+            <small id="ss-help-<?= $key ?>"><?= $detail ?></small>
+            <?php if (isset($rules[$key][3])): ?>
+            <textarea name="filter[<?= $key ?>]" aria-label="<?= $rules[$key][3] ?>" aria-describedby="ss-help-<?= $key ?><?= $key === 'ip' ? ' ss-error-ip' : '' ?>"
+                placeholder="<?= $rules[$key][4] ?>" rows="<?= $rules[$key][5] ?? 2 ?>" spellcheck="false"
+                autocapitalize="off" autocomplete="off"><?= $escape($filter[$key]) ?></textarea>
+            <?php if ($key === 'ip'): ?><small class="ss-error" id="ss-error-ip" role="alert"></small><?php endif ?>
+            <?php elseif (isset(CommentFilter::LIMITS[$key])):
+                $prefix = CommentFilter::LIMITS[$key];
+            ?>
+            <div class="ss-limits">
+                <?php foreach (['Min' => '最短', 'Max' => '最长'] as $suffix => $caption): ?>
+                <label><?= $prefix === 'nick' ? '昵称' : '评论' ?><?= $caption ?>字符数
+                    <input type="number" inputmode="numeric" min="0" name="filter[<?= $prefix . $suffix ?>]"
+                        value="<?= $escape($filter[$prefix . $suffix]) ?>" aria-describedby="ss-error-<?= $key ?>">
+                </label>
+                <?php endforeach ?>
+            </div>
+            <small class="ss-error" id="ss-error-<?= $key ?>" role="alert"></small>
+            <?php endif ?>
+        </div>
+        <?php endforeach ?>
+        <?php if ($group === 'words'): ?>
+        <div class="ss-note"><?php $icon('alert-circle') ?>同一个词出现在两份列表中时，以「禁止词汇」的操作为准。</div>
+        <?php endif ?>
+    </section>
+    <?php endforeach ?>
+</section>
+<section id="ss-notify" role="tabpanel" aria-labelledby="ss-tab-notify" hidden>
+    <?php foreach ($notifications as $key => [$title, $detail]): ?>
+        <label class="ss-switch"><span><strong><?= $title ?></strong><small><?= $detail ?></small></span>
+            <input type="checkbox" role="switch" name="mail[<?= $key ?>]" aria-label="<?= $title ?>" value="1" <?= $values[$key] ? 'checked' : '' ?>>
+        </label>
+    <?php endforeach ?>
+    <label id="ss-owner">站长收件邮箱<input type="email" name="mail[owner]" value="<?= $escape($values['owner']) ?>" placeholder="接收新评论和待审核提醒"></label>
+    <button type="button" id="ss-go-smtp"><?php $icon('mail') ?>前往发信设置</button>
+</section>
+<section id="ss-smtp" role="tabpanel" aria-labelledby="ss-tab-smtp" hidden>
+    <div class="ss-heading">
+        <h3><?php $icon('mail') ?>SMTP 发信</h3>
+        <span id="ss-encryption"><?php $icon('lock-keyhole') ?><span>自动加密</span></span>
+    </div>
     <div class="ss-fields">
         <label>SMTP 服务器<input name="mail[host]" value="<?= $escape($values['host']) ?>" maxlength="253" autocomplete="off" placeholder="smtp.qq.com"></label>
         <label>端口<input name="mail[port]" value="<?= $escape($values['port']) ?>" inputmode="numeric" autocomplete="off" aria-describedby="ss-encryption" placeholder="465"></label>
@@ -39,18 +139,20 @@ $rules = [
     </div>
     <div class="ss-test">
         <label>测试收件邮箱<input type="email" id="ss-test-to" value="<?= $escape($values['owner']) ?>" autocomplete="off" placeholder="填写接收测试邮件的邮箱"></label>
-        <button id="ss-test" type="button"><?php $icon('send') ?><span>发送测试邮件</span></button>
+        <button id="ss-test" type="button"><?php $icon('send') ?>发送测试邮件</button>
     </div>
     <small role="status" id="ss-test-status">用当前配置测试，无需先保存。</small>
-</details>
-<details id="ss-rules">
-    <summary><?php $icon('bell') ?>通知规则<span id="ss-rule-count"></span><?php $icon('chevron-down') ?></summary>
-    <?php foreach ($rules as $key => [$title, $detail]): ?>
-        <label class="ss-rule"><span><?= $title ?><small><?= $detail ?></small></span>
-            <input type="checkbox" role="switch" name="mail[<?= $key ?>]" value="1" <?= $values[$key] ? 'checked' : '' ?>>
-        </label>
-    <?php endforeach ?>
-    <label id="ss-owner">站长收件邮箱<input type="email" name="mail[owner]" value="<?= $escape($values['owner']) ?>" placeholder="接收新评论和待审核提醒"></label>
-</details>
+</section>
+<section id="ss-map" role="tabpanel" aria-labelledby="ss-tab-map" hidden>
+    <label class="ss-switch" id="ss-sitemap">
+        <span><strong>站点地图（Sitemap）</strong><small>生成 XML 站点地图，方便搜索引擎发现已公开的内容。</small></span>
+        <input type="checkbox" role="switch" name="sitemap[]" value="enabled" <?= $sitemap ? 'checked' : '' ?>>
+    </label>
+    <div id="ss-map-link">
+        站点地图地址
+        <a href="<?= $sitemapUrl ?>" target="_blank" rel="noopener"><?= $sitemapUrl ?></a>
+    </div>
+</section>
 <small id="ss-save-status" role="status"></small>
-<script defer src="<?= $url ?>mail.js?t=<?= filemtime(__DIR__ . '/mail.js') ?>"></script>
+<button type="button" id="ss-undo" disabled>撤销修改</button>
+<script defer src="<?= $url ?>settings.js?t=<?= filemtime(__DIR__ . '/settings.js') ?>"></script>

@@ -360,7 +360,7 @@ function simpleStarInteractions(options, signal) {
         post.draftParent = null;
         if (form.isConnected) close();
         if (result.comment) threads.get(area).add(result.comment);
-        if (result.waiting) status.textContent = '评论已提交，等待审核';
+        else status.textContent = result.waiting ? '评论已提交，等待审核' : '评论已提交';
       } catch (error) {
         status.textContent = error.message;
       } finally {

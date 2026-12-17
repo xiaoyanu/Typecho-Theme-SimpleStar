@@ -1,0 +1,147 @@
+#simplestar-settings {
+    --ink:#202a31; --dim:#586772; --line:#dfe5ea; --edge:#cbd4db; --soft:#f1f3f5; --paper:#fff;
+    --primary:#243946; --contrast:#fff; --link:#355e79; --ok:#24745c; --error:#ae3944; --focus:#4b778d;
+    box-sizing:border-box; display:flex; align-items:center; flex-wrap:wrap; gap:0 9px;
+    max-width:880px; margin:0 auto 2em; padding:4px clamp(14px,2.5vw,28px) 18px;
+    border:1px solid var(--line); border-radius:14px; color:var(--ink); background:var(--paper);
+    box-shadow:0 4px 20px #233b4e0d; font:14px/1.6 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    container:ss-settings / inline-size; overflow-wrap:anywhere;
+}
+#simplestar-settings * {box-sizing:border-box}
+#simplestar-settings [hidden], #simplestar-settings .ss-error:empty {display:none!important}
+#simplestar-settings svg {flex:none; width:17px; height:17px; display:block}
+#simplestar-settings h3, #simplestar-settings strong {margin:0; font:inherit; font-size:15px; font-weight:650; color:inherit}
+#simplestar-settings h3 {display:flex; gap:8px; align-items:center}
+#simplestar-settings h3 svg, #simplestar-settings a, #simplestar-settings #ss-go-smtp {color:var(--link)}
+#simplestar-settings small {display:block; font-size:13px; color:var(--dim); font-weight:400; margin-top:5px; line-height:1.65}
+#simplestar-settings #ss-encryption, #simplestar-settings [data-ok=true], #ss-count.on b {color:var(--ok)}
+#simplestar-settings [data-ok=false], #simplestar-settings .ss-error {color:var(--error)}
+#simplestar-settings label {min-width:0; display:block; margin:0; font-size:13px; font-weight:550}
+#simplestar-settings button {
+    display:inline-flex; align-items:center; justify-content:center; gap:7px; cursor:pointer;
+    border:0; color:inherit; background:transparent; font:inherit; font-weight:500; white-space:nowrap;
+    margin:0; padding:0; transition:background-color .14s,color .14s,border-color .14s;
+}
+#simplestar-settings button:disabled {opacity:.48; cursor:default}
+#simplestar-settings :focus-visible, #simplestar-settings .ss-choice input:focus-visible + span {outline:2px solid var(--focus); outline-offset:2px}
+#simplestar-settings .ss-top, #simplestar-settings > [role=tabpanel] {flex:0 0 100%; min-width:0; border-bottom:1px solid var(--line)}
+#simplestar-settings > [role=tabpanel] {margin-bottom:16px}
+#simplestar-settings :is(.ss-top,.ss-categories,.ss-line,.ss-switch,.ss-heading) {display:flex; align-items:center; justify-content:space-between; gap:12px}
+#simplestar-settings [role=tablist] {display:flex; min-width:0}
+#simplestar-settings .ss-top b {font:700 18px/1 Georgia,serif; letter-spacing:-.5px}
+#simplestar-settings .ss-top [role=tablist] {gap:clamp(15px,4cqi,36px)}
+#simplestar-settings .ss-top button {min-height:53px; color:var(--dim); position:relative}
+#simplestar-settings .ss-top [aria-selected=true] {color:var(--ink); font-weight:650}
+#simplestar-settings .ss-top [aria-selected=true]::after {content:""; position:absolute; inset:auto 0 -1px; height:2px; background:currentColor}
+#simplestar-settings .ss-categories {padding:21px 0 3px; gap:8px}
+#simplestar-settings .ss-categories [role=tablist], #simplestar-settings .ss-choice {background:var(--soft); border-radius:10px; padding:4px; gap:3px}
+#simplestar-settings .ss-categories button, #simplestar-settings .ss-choice span {
+    border-radius:8px; color:var(--dim); display:flex; align-items:center; justify-content:center;
+    font-size:13px; line-height:1.3; white-space:nowrap; min-height:33px;
+}
+#simplestar-settings .ss-categories button {padding:0 clamp(9px,1.9cqi,17px); gap:6px}
+#simplestar-settings .ss-categories button span {font-weight:500; font-size:11px; color:var(--dim)}
+#ss-count {white-space:nowrap; color:var(--dim); font-size:12.5px; font-variant-numeric:tabular-nums}
+#ss-count b {color:var(--ink); font-size:14px}
+#simplestar-settings .ss-categories [aria-selected=true], #simplestar-settings .ss-choice input:checked + span {
+    background:var(--paper); color:var(--ink); box-shadow:0 1px 4px #1629351f; font-weight:600;
+}
+#simplestar-settings .ss-rule {padding:20px 0}
+#simplestar-settings .ss-rule + .ss-rule, #simplestar-settings .ss-switch + .ss-switch {border-top:1px solid var(--line)}
+#simplestar-settings .ss-choice {
+    flex:none; display:grid; grid-template-columns:.88fr 1.46fr 1.26fr 1.08fr;
+    width:clamp(360px,53cqi,422px); gap:2px; padding:3px;
+}
+#simplestar-settings .ss-choice label {position:relative; cursor:pointer; font-weight:400}
+#simplestar-settings .ss-choice input {position:absolute; margin:0; inset:0; width:100%; height:100%; opacity:0; cursor:pointer}
+#simplestar-settings .ss-choice span {min-height:32px; transition:background-color .14s,color .14s}
+#simplestar-settings .ss-choice input:checked:not([value=none]) + span {background:var(--primary); color:var(--contrast)}
+#simplestar-settings input:not([type=radio],[type=checkbox]), #simplestar-settings textarea, #ss-map-link a {
+    display:block; margin:6px 0 0; width:100%; min-width:0; min-height:39px; padding:8px 11px;
+    background:var(--paper); color:var(--ink); border:1px solid var(--edge); border-radius:8px;
+    font:inherit; font-size:14px; font-weight:400; line-height:1.55; box-shadow:none;
+}
+#simplestar-settings textarea {resize:vertical; min-height:62px; margin-top:10px; line-height:1.6}
+#simplestar-settings :is(textarea,input)::placeholder {opacity:1; color:var(--dim)}
+#simplestar-settings :is(textarea,input):focus {border-color:var(--focus)}
+#simplestar-settings :is(input[type=number],textarea)[aria-invalid=true] {border-color:var(--error)}
+#simplestar-settings :is(.ss-limits,.ss-fields,.ss-test) {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px 18px}
+#simplestar-settings .ss-limits {margin-top:12px}
+#simplestar-settings .ss-note {display:flex; gap:8px; color:var(--dim); padding:12px 14px; border-radius:8px; background:var(--soft); font-size:13px; margin-bottom:20px}
+#simplestar-settings .ss-note svg {margin-top:2px}
+#simplestar-settings .ss-switch {cursor:pointer; padding:21px 0; gap:18px}
+#simplestar-settings [role=switch] {
+    flex:none; appearance:none; display:flex; align-items:center; width:42px; height:24px; margin:0;
+    border:0; border-radius:16px; background:#97a4ae; padding:3px; cursor:pointer;
+}
+#simplestar-settings [role=switch]::before {content:""; width:18px; height:18px; border-radius:50%; background:white; box-shadow:0 1px 3px #17222b20; transition:transform .15s}
+#simplestar-settings [role=switch]:checked {background:var(--ok)}
+#simplestar-settings [role=switch]:checked::before {transform:translateX(18px)}
+#simplestar-settings #ss-owner, #ss-map-link, #simplestar-settings .ss-test {padding:19px 0; border-top:1px solid var(--line)}
+#simplestar-settings #ss-owner {padding-bottom:10px}
+#simplestar-settings #ss-go-smtp {min-height:38px; margin-bottom:16px; font-size:13px}
+#ss-map-link {font-size:13px; font-weight:550}
+#simplestar-settings .ss-heading {padding:22px 0 16px}
+#ss-encryption {display:flex; align-items:center; gap:5px; font-size:13px}
+#simplestar-settings .ss-fields {padding-bottom:22px}
+#simplestar-settings .ss-test {grid-template-columns:minmax(0,1fr) auto; align-items:end; padding-bottom:4px}
+#simplestar-settings #ss-test-status {padding-bottom:21px}
+#simplestar-settings #ss-save-status {flex:1; margin:0}
+#simplestar-settings .typecho-option-submit, #simplestar-settings .typecho-option-submit li {margin:0; padding:0; list-style:none}
+#simplestar-settings :is(#ss-undo,#ss-test,[type=submit]) {font-size:13.5px; height:auto; min-height:40px; padding:8px 16px; border:1px solid var(--line); border-radius:8px}
+#simplestar-settings [type=submit].btn {background:var(--primary); border-color:var(--primary); color:var(--contrast)}
+@media (hover:hover) {
+    #simplestar-settings [role=tab]:hover, #simplestar-settings .ss-choice label:hover span {color:var(--ink)}
+    #simplestar-settings :is(#ss-test,#ss-undo):not(:disabled):hover {background:var(--soft); border-color:var(--dim)}
+    #simplestar-settings [type=submit]:hover {filter:brightness(1.12)}
+    #simplestar-settings #ss-go-smtp:hover {text-decoration:underline; text-underline-offset:4px}
+}
+@container ss-settings (max-width:595px) {
+    #simplestar-settings .ss-top b {display:none}
+    #simplestar-settings .ss-top [role=tablist] {width:100%; justify-content:space-between; gap:4px}
+    #simplestar-settings .ss-categories [role=tablist] {flex:1; max-width:390px}
+    #simplestar-settings .ss-categories button {flex:1; padding-inline:7px}
+    #simplestar-settings .ss-line {align-items:flex-start; gap:9px; flex-direction:column}
+    #simplestar-settings .ss-choice {width:100%; grid-template-columns:.86fr 1.52fr 1.29fr 1.08fr}
+    #simplestar-settings .ss-choice span {min-height:36px}
+    #simplestar-settings .ss-rule {padding:18px 0}
+    #simplestar-settings small {margin-top:8px}
+    #simplestar-settings input:not([type=radio],[type=checkbox]), #simplestar-settings textarea {font-size:16px}
+    #simplestar-settings :is(.ss-limits,.ss-fields,.ss-test) {gap:10px}
+    #simplestar-settings .ss-fields {grid-template-columns:minmax(0,1fr) minmax(79px,26%)}
+    #simplestar-settings .ss-fields label:nth-child(n+3) {grid-column:1/-1}
+    #simplestar-settings .ss-test {grid-template-columns:1fr}
+    #simplestar-settings :is(#ss-test,#ss-undo,[type=submit]) {min-height:42px; padding-inline:12px}
+}
+@container ss-settings (max-width:470px) {
+    #simplestar-settings .ss-top button {font-size:13.5px; min-height:46px; gap:4px}
+    #simplestar-settings .ss-top svg {width:15px; height:15px}
+    #simplestar-settings .ss-categories {padding:15px 0 0; gap:6px}
+    #simplestar-settings .ss-categories [role=tablist] {padding:3px; gap:1px}
+    #simplestar-settings .ss-categories button {padding-inline:5px; font-size:12.5px; min-height:34px}
+    #simplestar-settings .ss-categories button span {display:none}
+    #ss-count {font-size:11.5px}
+    #ss-count b {font-size:12px}
+    #simplestar-settings #ss-save-status {flex-basis:100%; font-size:12px}
+    #simplestar-settings #ss-save-status:not(:empty) {margin-bottom:12px}
+    #simplestar-settings #ss-undo {flex:1}
+    #simplestar-settings .typecho-option-submit {flex:1.2}
+    #simplestar-settings [type=submit] {width:100%}
+}
+@container ss-settings (max-width:374px) {
+    #simplestar-settings .ss-top svg {display:none}
+    #simplestar-settings .ss-choice span {font-size:12.5px}
+    #simplestar-settings .ss-categories button {padding-inline:4px; font-size:12px}
+}
+@container ss-settings (max-width:315px) {
+    #simplestar-settings .ss-categories {flex-wrap:wrap}
+    #simplestar-settings .ss-categories [role=tablist] {flex-basis:100%}
+    #ss-count {margin-left:auto}
+    #simplestar-settings .ss-choice {grid-template-columns:repeat(2,minmax(0,1fr))}
+    #simplestar-settings .ss-top button {font-size:12px}
+    #simplestar-settings .ss-limits {grid-template-columns:1fr}
+    #simplestar-settings :is(.ss-heading,.ss-switch) {gap:6px}
+}
+@media (prefers-reduced-motion:reduce) {
+    #simplestar-settings *, #simplestar-settings *::before {transition:none!important}
+}

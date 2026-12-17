@@ -226,8 +226,8 @@ function simpleStarHandleComment(Archive $archive): void
         };
         $feedback = new Feedback($input, $output, ['checkReferer' => 'false']);
         $feedback->action();
-        $waiting = $feedback->status !== 'approved';
-        $comment = $waiting ? null : simpleStarPublicComment(
+        $waiting = $feedback->status === 'waiting';
+        $comment = $feedback->status !== 'approved' ? null : simpleStarPublicComment(
             $feedback->toColumn(['coid', 'author', 'authorId', 'ownerId', 'created', 'mail', 'url', 'text', 'parent']), $replyTo
         );
         $result = ['ok' => true, 'waiting' => $waiting, 'comment' => $comment];

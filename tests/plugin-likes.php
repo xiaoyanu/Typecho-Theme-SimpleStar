@@ -64,6 +64,8 @@ $sitemap = Typecho\Router::get('simplestar-sitemap');
 if ($step === 'inactive') {
     check(!Typecho\Plugin::exists('SimpleStarPlugin') && !$action, 'Deactivation unregisters action');
     check(!$sitemap, 'Deactivation unregisters sitemap');
+    check(strpos(json_encode(Typecho\Plugin::export()['handles']), 'SimpleStarPlugin') === false,
+        'Deactivation unregisters both comment filtering and mail callbacks');
     return;
 }
 check(Typecho\Plugin::exists('SimpleStarPlugin') && $action === Like::class, 'Registered action');

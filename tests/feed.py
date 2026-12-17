@@ -52,10 +52,13 @@ class SiteTest(unittest.TestCase):
         self.find("#name").fill("typecho")
         self.find("#password").fill("test.local")
         welcome = HOME + "admin/welcome.php"
-        with self.page.expect_navigation(url=lambda url: url in (target, welcome), wait_until="domcontentloaded"):
-            self.find("form[name=login] button").click()
+        # 首次登录只需要欢迎页的响应，避免在 WebKit 等待即将离开的页面加载脚本。
+        with self.page.expect_navigation(url=lambda url: url in (target, welcome), wait_until="commit"):
+            self.find("form[name=login] button").click(no_wait_after=True)
         if self.page.url == welcome:
             self.page.goto(target, wait_until="domcontentloaded")
+        else:
+            self.page.wait_for_load_state("domcontentloaded")
 
 
 class Touch(SiteTest):
@@ -153,6 +156,24 @@ class Touch(SiteTest):
         self.check_inputs("#friendsIntro", 1)
         self.find("#addFriend").tap()
         self.check_inputs("#friendForm input", 5)
+
+    def test_filter_inputs(self):
+        self.login("options-plugin.php?config=SimpleStarPlugin")
+        self.page.set_viewport_size({"width": 320, "height": 660})
+        self.check_inputs('#ss-visitor textarea', 3)
+        self.find('#ss-tab-nickname').tap()
+        self.check_inputs('#ss-nickname textarea, #ss-nickname input[type=number]', 3)
+        self.find('#ss-tab-words').tap()
+        self.find('#ss-words [value=spam]').first.tap()
+        expect(self.find('#ss-count')).to_have_text('已启用 1 / 13')
+        self.check_inputs('#ss-words textarea', 2)
+        self.find('#ss-tab-notify').tap()
+        self.check_inputs('#ss-owner input', 1)
+        self.find('#ss-go-smtp').tap()
+        self.check_inputs('#ss-smtp input', 7)
+        self.find('#ss-undo').tap()
+        self.find('#ss-tab-filter').tap()
+        expect(self.find('#ss-count')).to_have_text('已启用 0 / 13')
 
     def test_comment_row_tap(self):
         self.page.set_viewport_size({"width": 320, "height": 568})
@@ -968,6 +989,7 @@ class Feed(SiteTest):
         expect(plugin.locator("td").nth(1)).to_contain_text("必备")
         expect(plugin.locator("td").nth(1)).to_contain_text("文章和独立页面")
         expect(plugin.locator("td").nth(1)).to_contain_text("评论邮件通知")
+        expect(plugin.locator("td").nth(1)).to_contain_text("评论过滤")
         expect(plugin.locator('a[href*="config=SimpleStarPlugin"]')).to_be_visible()
         expect(plugin.locator("td").nth(2)).to_have_text(VERSION)
         expect(plugin.locator("td").nth(3)).to_have_text("周星星")
@@ -1272,6 +1294,93 @@ class Feed(SiteTest):
             self.assertIn("opacity", properties)
         expect(panel).to_be_hidden()
 
+    def test_filter_settings(self):
+        self.login("options-plugin.php?config=SimpleStarPlugin")
+        form = self.find("#simplestar-settings")
+        tab = lambda key: self.find("#ss-tab-" + key)
+        field = lambda key: self.find(f'[name="filter[{key}]"]')
+        action = lambda key, value: self.find(f'[name="filter[{key}Action]"][value={value}]')
+        expect(tab("filter")).to_have_attribute("aria-selected", "true")
+        expect(form.locator('[role=radiogroup]')).to_have_count(13)
+        expect(form.locator('input[type=radio]')).to_have_count(52)
+        expect(form.locator('input[value=none]:checked')).to_have_count(13)
+        expect(self.find('#ss-count')).to_have_text('已启用 0 / 13')
+        for name, value in dict(ip='0.0.0.0', nickMin='1', nickMax='15', bodyMin='5', bodyMax='200',
+                                denied='fuck\n操你妈\n[url\n[/url]', sensitive='http://').items():
+            expect(field(name)).to_have_value(value)
+        for width in (320, 360, 390, 480, 620, 768, 1024, 1280):
+            self.page.set_viewport_size({"width": width, "height": 890})
+            for group in ('filter', 'visitor', 'nickname', 'comment', 'words', 'notify', 'smtp', 'map'):
+                tab(group).click()
+                self.assertTrue(form.evaluate("""f => [f, ...f.querySelectorAll('button, [role=tablist], .ss-choice span, .ss-choice')]
+                    .every(el => el.scrollWidth <= el.clientWidth + 1) && f.getBoundingClientRect().right <= innerWidth"""),
+                                (width, group))
+        tab('filter').click()
+        tab('visitor').click()
+        field('ip').fill('192.168.*.*\n::1')
+        action('ip', 'waiting').check()
+        tab('nickname').click()
+        action('nicklimit', 'spam').check()
+        field('nickMin').fill('17')
+        tab('smtp').click()
+        save = form.locator('[type=submit]')
+        save.click()
+        expect(field('nickMin')).to_be_focused()
+        expect(field('nickMin')).to_have_attribute('aria-invalid', 'true')
+        field('nickMin').fill('2')
+        tab('visitor').click()
+        expect(field('ip')).to_have_value('192.168.*.*\n::1')
+        expect(self.find('#ss-count')).to_have_text('已启用 2 / 13')
+        self.find('#ss-undo').click()
+        expect(field('ip')).to_have_value('0.0.0.0')
+        expect(field('nickMin')).to_have_value('1')
+        expect(self.find('#ss-count')).to_have_text('已启用 0 / 13')
+        field('ip').fill('192.168.2*.1')
+        action('ip', 'spam').check()
+        tab('notify').click()
+        save.click()
+        expect(field('ip')).to_be_focused()
+        expect(self.find('#ss-error-ip')).to_contain_text('有效 IP')
+        field('ip').fill('192.168.*.*\n2001:db8::1')
+        expect(self.find('#ss-error-ip')).to_be_empty()
+        self.find('#ss-undo').click()
+        tab('visitor').press('ArrowRight')
+        expect(tab('nickname')).to_be_focused()
+        field('nickMin').fill('17')  # Invalid disabled range must not block another setting.
+        tab('visitor').click()
+        action('email', 'reject').check()
+        keywords = 'blocked.invalid\n</textarea><b>0</b>'
+        field('email').fill(keywords)
+        save.click()
+        expect(self.find('#ss-save-status')).to_contain_text('已保存')
+        expect(field('nickMin')).to_have_value('1')
+        field('email').fill('change')
+        self.find('#ss-undo').click()
+        expect(field('email')).to_have_value(keywords)
+        self.page.reload(wait_until="domcontentloaded")
+        expect(action('email', 'reject')).to_be_checked()
+        expect(field('email')).to_have_value(keywords)
+        # A rejected guest submission leaves the editor and the draft intact.
+        guest = self.browser.new_page()
+        try:
+            guest.goto(HOME, wait_until="domcontentloaded")
+            guest.locator('#post-3 .ellipsis').click()
+            guest.locator('#post-3').get_by_text('评论', exact=True).click()
+            composer = guest.locator('.composer')
+            composer.locator('.comment-text').fill('保留这条草稿')
+            composer.locator('[data-profile]').click()
+            composer.locator('[name=author]').fill('访客')
+            composer.locator('[name=mail]').fill('reader@blocked.invalid')
+            composer.locator('[type=submit]').click()
+            expect(guest.locator('#post-3')).to_contain_text('评论未通过')
+            expect(composer.locator('.comment-text')).to_have_text('保留这条草稿')
+        finally:
+            guest.close()
+        field('email').fill('')
+        action('email', 'none').check()
+        save.click()
+        expect(self.find('#ss-save-status')).to_contain_text('已保存')
+
     def test_sitemap_switch_without_smtp(self):
         url = HOME + "index.php/sitemap.xml"
         response = self.page.request.get(url)
@@ -1284,14 +1393,16 @@ class Feed(SiteTest):
         self.assertCountEqual(links, [HOME, HOME + "index.php/start-page.html"] + [
             HOME + f"index.php/archives/{cid}/" for cid in (1, 3, 4, 5, 6)])
         self.login("options-plugin.php?config=SimpleStarPlugin")
+        self.find("#ss-tab-map").click()
         switch = self.page.get_by_role("switch", name=re.compile("站点地图|网站地图"))
-        expect(self.find('#simplestar-mail a[href$="sitemap.xml"]')).to_have_attribute("href", url)
+        expect(self.find('#simplestar-settings a[href$="sitemap.xml"]')).to_have_attribute("href", url)
         expect(switch).to_be_checked()
         for enabled in (False, True):
             switch.set_checked(enabled)
-            self.find("#simplestar-mail [type=submit]").click()
+            self.find("#simplestar-settings [type=submit]").click()
             expect(self.find("#ss-save-status")).to_contain_text("已保存")
             self.page.reload(wait_until="domcontentloaded")
+            self.find("#ss-tab-map").click()
             self.assertEqual(switch.is_checked(), enabled)
             self.assertEqual(self.page.request.get(url).status, 200 if enabled else 404)
 
