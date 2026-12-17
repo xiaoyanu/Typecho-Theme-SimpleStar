@@ -5,7 +5,7 @@
  *
  * @package SimpleStar
  * @author 周星星
- * @version 0.2.6
+ * @version 0.2.7
  * @link https://github.com/xiaoyanu/Typecho-Theme-SimpleStar
  * @since 1.3.0
  */
