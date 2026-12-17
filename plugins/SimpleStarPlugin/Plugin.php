@@ -25,7 +25,7 @@ if (!defined('__TYPECHO_ROOT_DIR__')) {
  *
  * @package SimpleStar 配套插件
  * @author 周星星
- * @version 0.2.7
+ * @version 0.2.8
  * @since 1.3.0
  */
 class Plugin implements PluginInterface
