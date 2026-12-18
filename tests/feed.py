@@ -1130,6 +1130,18 @@ class Feed(SiteTest):
         self.page.wait_for_function("document.querySelector('#page').scrollTop > 0", timeout=2000)
         self.assertEqual(self.page.evaluate("scrollY"), 0)
 
+    def test_typing_after_content_click_only_outlines_controls(self):
+        content = self.find("#page")
+        content.click(position={"x": 8, "y": 8})
+        self.page.keyboard.press("a")
+        expect(content).to_be_focused()
+        self.assertEqual(content.evaluate("el => getComputedStyle(el).outlineStyle"), "none")
+
+        self.page.keyboard.press("Tab")
+        control = content.locator(":is(a, button):focus-visible")
+        expect(control).to_be_focused()
+        expect(control).not_to_have_css("outline-style", "none")
+
     def test_sidebar_link_targets_saved_and_opened(self):
         self.login("options-theme.php")
         editor = self.find("#editor")
