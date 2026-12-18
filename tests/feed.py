@@ -539,6 +539,35 @@ class Feed(SiteTest):
         post.locator('.details a').first.click()
         expect(self.find('.detail pre .hljs-keyword').first).to_be_visible()
 
+    def test_goal_bars_line_up_with_different_percentages(self):
+        self.page.goto(HOME + 'index.php/archives/4/', wait_until='domcontentloaded')
+        goal = self.find('.ss-goal')
+        expect(goal.locator('label')).to_have_text(['50%', '100%', '0%'])
+        for width in (1280, 360):
+            self.page.set_viewport_size({'width': width, 'height': 800})
+            bars = goal.locator('progress').evaluate_all("""items => items.map(el => {
+                const {left, right} = el.getBoundingClientRect();
+                return [left, right];
+            })""")
+            self.assertEqual(len(bars), 3)
+            for left, right in bars:
+                self.assertAlmostEqual(left, bars[0][0], delta=0.5)
+                self.assertAlmostEqual(right, bars[0][1], delta=0.5)
+            self.assertTrue(goal.evaluate('el => el.scrollWidth <= el.clientWidth'))
+
+    def test_article_button_motion(self):
+        self.page.emulate_media(reduced_motion='no-preference')
+        self.page.goto(HOME + 'index.php/archives/4/', wait_until='domcontentloaded')
+        button = self.find('.post-content a.ss-button')
+        button.hover()
+        transitions = button.evaluate('el => el.getAnimations().map(a => a.transitionProperty)')
+        self.assertIn('transform', transitions)
+        self.page.mouse.move(0, 0)
+        self.page.emulate_media(reduced_motion='reduce')
+        button.hover()
+        self.assertEqual(button.evaluate('el => el.getAnimations().length'), 0)
+        expect(button).to_have_css('transform', 'none')
+
     def test_highlight_source_and_fallback(self):
         self.login('options-theme.php')
         form = self.find('#editor')
@@ -602,6 +631,104 @@ class Feed(SiteTest):
         self.page.goto(url)
         expect(self.find('.post-content')).to_contain_text('会员限定内容')
 
+    def test_writer_pickers_share_toolbar_and_panel_layout(self):
+        self.login('write-post.php')
+        emoji = self.find('#simplestar-insert-emoji')
+        components = self.find('#simplestar-insert-component')
+        faces = self.find('#simplestar-emojis')
+        menu = self.find('#simplestar-components')
+        for width in (1280, 320):
+            self.page.set_viewport_size({'width': width, 'height': 720})
+            emoji.click()
+            panel_width = faces.bounding_box()['width']
+            self.assertEqual(components.bounding_box()['width'], emoji.bounding_box()['width'])
+            expect(components.locator('svg')).to_be_visible()
+            self.assertAlmostEqual(self.find('#wmd-fullscreen-button').bounding_box()['y'],
+                                   self.find('#wmd-olist-button').bounding_box()['y'], delta=1)
+            components.click()
+            expect(faces).to_be_hidden()
+            expect(menu).to_be_in_viewport(ratio=0.99)
+            self.assertEqual(menu.bounding_box()['width'], panel_width)
+            bar = self.find('#wmd-button-bar').bounding_box()
+            self.assertGreaterEqual(menu.bounding_box()['y'], bar['y'] + bar['height'])
+            expect(menu.get_by_role('button')).to_have_count(11)
+            expect(menu.locator('button svg')).to_have_count(11)
+            self.page.keyboard.press('Escape')
+            expect(menu).to_be_hidden()
+            expect(components).to_be_focused()
+
+    def test_button_icon_picker_and_preview(self):
+        self.login('write-post.php')
+        self.page.get_by_role('button', name='插入主题组件').click()
+        self.find('#simplestar-components').get_by_role('button', name='按钮', exact=True).click()
+        dialog = self.find('#simplestar-component-dialog')
+        self.assertEqual(dialog.locator('input[list]').count(), 0)
+        dialog.get_by_label('按钮文字').fill('获取文件')
+        dialog.get_by_label('链接地址').fill('/file')
+        preview = dialog.locator('output')
+        expect(preview).to_have_text('获取文件')
+        download = dialog.get_by_role('button', name='下载', exact=True)
+        expect(download.locator('svg')).to_be_visible()
+        download.click()
+        expect(download).to_have_attribute('aria-pressed', 'true')
+        expect(preview.locator('svg')).to_be_visible()
+        dialog.get_by_role('button', name='无图标').click()
+        expect(preview.locator('svg')).to_have_count(0)
+        dialog.get_by_role('button', name='自定义图标').click()
+        dialog.get_by_label('图标名称').fill('book-open')
+        expect(preview.locator('svg')).to_be_visible()
+        dialog.get_by_role('button', name='插入', exact=True).click()
+        expect(self.find('#text')).to_have_value('[button color="#405d73" icon="book-open" url="/file" target="_blank"]获取文件[/button]')
+
+    def test_button_color_choices_and_custom_color(self):
+        self.login('write-post.php')
+        self.page.set_viewport_size({'width': 320, 'height': 640})
+        field = self.find('#text')
+        dialog = self.find('#simplestar-component-dialog')
+        for custom in (False, True):
+            field.fill('阅读')
+            field.select_text()
+            self.page.get_by_role('button', name='插入主题组件').click()
+            self.find('#simplestar-components').get_by_role('button', name='按钮', exact=True).click()
+            dialog.get_by_label('链接地址').fill('/book')
+            colors = dialog.get_by_role('group', name='按钮颜色')
+            self.assertGreaterEqual(colors.get_by_role('button').count(), 4)
+            expect(colors.locator('[aria-pressed=true]')).to_have_count(1)
+            blue = colors.get_by_role('button', name='蓝色', exact=True)
+            blue.click()
+            expect(blue).to_have_attribute('aria-pressed', 'true')
+            expect(dialog.locator('output')).to_have_css('background-color', 'rgb(37, 99, 235)')
+            if custom:
+                colors.get_by_label('自定义颜色').fill('#123456')
+                expect(colors.locator('[aria-pressed=true]')).to_have_count(0)
+                expect(dialog.locator('output')).to_have_css('background-color', 'rgb(18, 52, 86)')
+            self.assertTrue(dialog.locator('.ss-fields').evaluate('el => el.scrollWidth <= el.clientWidth'))
+            dialog.get_by_role('button', name='插入', exact=True).click()
+            color = '#123456' if custom else '#2563eb'
+            expect(field).to_have_value(f'[button color="{color}" url="/book" target="_blank"]阅读[/button]')
+
+    def test_recent_article_choices_stay_in_the_dialog(self):
+        self.login('write-post.php')
+        self.page.set_viewport_size({'width': 320, 'height': 640})
+        self.page.get_by_role('button', name='插入主题组件').click()
+        self.find('#simplestar-components').get_by_role('button', name='引用文章').click()
+        dialog = self.find('#simplestar-component-dialog')
+        self.assertEqual(dialog.locator('input[list]').count(), 0)
+        first = dialog.get_by_role('button', name=re.compile('窗边的新工位'))
+        expect(first).to_be_in_viewport()
+        expect(dialog).not_to_contain_text('私密标题')
+        cid = dialog.locator('[name=cid]')
+        position = cid.bounding_box()['y']
+        cid.fill('没有这篇文章')
+        expect(dialog.get_by_text('没有匹配的文章', exact=False)).to_be_visible()
+        cid.fill('全文搜索')
+        expect(first).to_be_hidden()
+        self.assertAlmostEqual(cid.bounding_box()['y'], position, delta=1)
+        dialog.get_by_role('button', name=re.compile('给博客加上全文搜索之后')).click()
+        expect(cid).to_have_value('4')
+        dialog.get_by_role('button', name='插入', exact=True).click()
+        expect(self.find('#text')).to_have_value('[post cid="4"]')
+
     def test_article_toolbar(self):
         self.login('write-post.php')
         field = self.find('#text')
@@ -629,6 +756,7 @@ class Feed(SiteTest):
         field.fill('每天锻炼30分钟')
         field.select_text()
         choose('计划表')
+        expect(dialog.get_by_label('标题')).to_have_value('计划表')
         expect(dialog).to_be_in_viewport(ratio=0.99)
         self.assertLessEqual(dialog.bounding_box()['width'], 360)
         dialog.get_by_label('开始日期').fill('2021-01-02')
@@ -647,7 +775,7 @@ class Feed(SiteTest):
         field.select_text()
         choose('按钮')
         dialog.get_by_label('链接地址').fill('https://example.org/docs')
-        dialog.get_by_label('图标').fill('link')
+        dialog.get_by_role('button', name='链接', exact=True).click()
         submit.click()
         expect(field).to_have_value('[button color="#405d73" icon="link" url="https://example.org/docs" target="_blank"]按钮文字[/button]')
 
@@ -792,7 +920,7 @@ class Feed(SiteTest):
         self.find('#simplestar-insert-emoji').click()
         expect(self.find('#simplestar-emojis')).to_be_visible()
         self.page.wait_for_function("performance.getEntriesByType('resource').some(e => e.name.includes('media/emoji.png'))")
-        self.assertEqual({assets[key] for key in ('scrollbar.css', 'emoji.css', 'emoji.js', 'writer.css', 'writer.js', 'emoji.png')}, {stamp})
+        self.assertEqual({assets[key] for key in ('scrollbar.css', 'emoji.css', 'emoji.js', 'icons.js', 'writer.css', 'writer.js', 'emoji.png')}, {stamp})
 
     def test_short_lines_fold_on_next_page(self):
         self.find(".older .next").click()

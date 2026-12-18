@@ -3,6 +3,11 @@ const simpleStarWriter = (() => {
   const source = new URL(document.currentScript.src);
   const image = 'url("' + new URL('media/emoji.png' + source.search, source) + '")';
 
+  function svg(shapes, size = 18) {
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + shapes + '</svg>';
+  }
+
   function escapeAttribute(value) {
     return value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')
       .replaceAll('>', '&gt;').replaceAll('[', '&#91;').replaceAll(']', '&#93;');
@@ -24,14 +29,16 @@ const simpleStarWriter = (() => {
   const title = '<label>标题<input name="title" required></label>';
   const url = '<input name="url" inputmode="url" placeholder="https:// 或 / 开头的地址" required>';
   const fields = {
-    button: '<label>按钮文字<input name="body" required></label><label>链接地址' + url + '</label>' +
-      '<div class="ss-pair"><label>图标<input name="icon" list="ss-icon-list" placeholder="无图标"></label>' +
-      '<datalist id="ss-icon-list"><option value="arrow-up-right">跳转</option><option value="download">下载</option>' +
-      '<option value="link">链接</option><option value="code-xml">代码</option><option value="mail">邮件</option></datalist>' +
-      '<label>按钮颜色<input type="color" name="color" value="#405d73"></label></div>' +
+    button: '<div class="ss-preview"><output aria-label="按钮预览"></output></div>' +
+      '<label>按钮文字<input name="body" required></label><label>链接地址' + url + '</label>' +
+      '<div class="ss-appearance"><div>图标<div class="ss-icons" role="group" aria-label="图标"></div>' +
+      '<input name="icon" aria-label="图标名称" placeholder="Lucide 图标名或表情" spellcheck="false" hidden></div>' +
+      '<div><span>按钮颜色<small></small></span><div class="ss-colors" role="group" aria-label="按钮颜色">' +
+      '<label title="自定义颜色">' + svg(simpleStarIcons.palette) +
+      '<input type="color" name="color" aria-label="自定义颜色" value="#405d73"></label></div></div></div>' +
       '<label class="ss-check"><input name="blank" type="checkbox" checked>在新窗口打开</label>',
     video: '<label>视频地址' + url + '</label><label>封面地址<input name="pic" inputmode="url" placeholder="选填"></label>',
-    post: '<label>引用文章<input name="cid" list="simplestar-posts" placeholder="选择最近文章或输入文章 ID" pattern="[1-9][0-9]*" required></label>',
+    post: '<label>引用文章<input name="cid" placeholder="搜索最近文章或输入文章 ID" pattern="[1-9][0-9]*" required></label>',
     hide: content,
     login: content,
     collapse: title + content + '<label class="ss-check"><input type="checkbox" name="status">默认展开</label>',
@@ -56,6 +63,101 @@ const simpleStarWriter = (() => {
     tabs: {label: '标签页', fields: '<label>标签名称<input name="name" required></label>' + content +
       '<label class="ss-check"><input type="radio" name="active">默认显示此页</label>'}
   };
+
+  function buttonFields(group) {
+    const body = group.querySelector('[name=body]');
+    const color = group.querySelector('[name=color]');
+    const icon = group.querySelector('[name=icon]');
+    const picker = group.querySelector('.ss-icons');
+    const colors = group.querySelector('.ss-colors');
+    const preview = group.querySelector('output');
+    const choices = [
+      ['', '无图标'], ['arrow-up-right', '跳转'], ['download', '下载'], ['link', '链接'],
+      ['code-xml', '代码'], ['mail', '邮件'], ['custom', '自定义图标']
+    ];
+    const presets = [
+      ['#405d73', '蓝灰色'], ['#2563eb', '蓝色'], ['#15805a', '绿色'],
+      ['#b45309', '橙色'], ['#c73e4b', '红色'], ['#7648bd', '紫色']
+    ];
+    function refresh() {
+      const name = icon.value.trim();
+      preview.style.backgroundColor = color.value;
+      group.querySelector('small').textContent = color.value;
+      for (const item of colors.querySelectorAll('button')) item.setAttribute('aria-pressed', String(item.value === color.value));
+      preview.textContent = body.value.trim() || '按钮文字';
+      if (Object.hasOwn(simpleStarIcons, name)) {
+        preview.insertAdjacentHTML('afterbegin', svg(simpleStarIcons[name], 16));
+      } else if (name) {
+        preview.prepend(name);
+      }
+    }
+    for (const [name, label] of choices) {
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.title = label;
+      option.setAttribute('aria-label', label);
+      option.setAttribute('aria-pressed', String(!name));
+      option.innerHTML = svg(simpleStarIcons[name === 'custom' ? 'pen-line' : name || 'circle-slash']);
+      option.onclick = () => {
+        for (const item of picker.children) item.setAttribute('aria-pressed', String(item === option));
+        icon.hidden = name !== 'custom';
+        if (icon.hidden) icon.value = name;
+        else icon.select();
+        refresh();
+      };
+      picker.append(option);
+    }
+    for (const [value, label] of presets) {
+      const swatch = document.createElement('button');
+      swatch.type = 'button';
+      swatch.title = label;
+      swatch.setAttribute('aria-label', label);
+      swatch.value = value;
+      swatch.style.setProperty('--swatch', value);
+      swatch.innerHTML = svg(simpleStarIcons.check, 15);
+      swatch.onclick = () => {
+        color.value = value;
+        refresh();
+      };
+      colors.insertBefore(swatch, color.parentElement);
+    }
+    body.oninput = icon.oninput = color.oninput = refresh;
+    refresh();
+  }
+
+  function postFields(group, selection) {
+    const cid = group.querySelector('[name=cid]');
+    if (/^\d+$/.test(selection)) cid.value = selection;
+    const recent = document.getElementById('simplestar-posts');
+    if (!recent?.content.childElementCount) return;
+    const list = document.createElement('div');
+    list.className = 'ss-posts';
+    list.setAttribute('role', 'group');
+    list.setAttribute('aria-label', '最近文章');
+    list.append(recent.content.cloneNode(true));
+    const empty = document.createElement('p');
+    empty.textContent = '没有匹配的文章，可直接输入文章 ID';
+    list.append(empty);
+    group.append(list);
+    const entries = list.querySelectorAll('button');
+    function filter(search) {
+      const query = cid.value.trim().toLowerCase();
+      for (const item of entries) {
+        item.hidden = search && !item.value.startsWith(query) && !item.firstElementChild.textContent.toLowerCase().includes(query);
+        item.setAttribute('aria-pressed', String(item.value === query));
+      }
+      empty.hidden = !!list.querySelector('button:not([hidden])');
+    }
+    cid.oninput = () => filter(true);
+    list.onclick = event => {
+      const item = event.target.closest('button');
+      if (!item) return;
+      cid.value = item.value;
+      filter(false);
+      item.scrollIntoView({block:'nearest'});
+    };
+    filter(false);
+  }
 
   function values(group) {
     const result = {};
@@ -111,9 +213,10 @@ const simpleStarWriter = (() => {
     form.querySelector('h2').textContent = '插入' + label;
     const body = general.querySelector('[name=body]');
     if (body) body.value = selection;
+    if (name === 'button') buttonFields(general);
     if (name === 'goal' || name === 'timeline') general.querySelector('[name=title]').value = label;
     if (name === 'video') form.elements.url.value = selection.trim();
-    if (name === 'post' && /^\d+$/.test(selection.trim())) form.elements.cid.value = selection.trim();
+    if (name === 'post') postFields(general, selection.trim());
 
     function updateRows() {
       [...rows.children].forEach((row, i) => {
@@ -196,69 +299,113 @@ const simpleStarWriter = (() => {
   return function (editor) {
     const text = document.getElementById('text');
     if (!text || typeof simpleStarEmoji === 'undefined') return;
-    const trigger = document.createElement('button');
-    trigger.id = 'simplestar-insert-emoji';
-    trigger.type = 'button';
-    trigger.title = '插入表情';
-    trigger.setAttribute('aria-label', trigger.title);
-    trigger.setAttribute('aria-expanded', 'false');
-    trigger.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true">' + simpleStarEmoji.smile + '</svg>';
-    const picker = document.createElement('div');
-    picker.id = 'simplestar-emojis';
-    picker.hidden = true;
-    picker.setAttribute('role', 'group');
-    picker.setAttribute('aria-label', '选择表情');
-    picker.style.setProperty('--emoji-image', image);
-    trigger.setAttribute('aria-controls', picker.id);
-
-    const components = document.createElement('button');
-    components.id = 'simplestar-insert-component';
-    components.type = 'button';
-    components.textContent = '主题组件';
-    components.title = '插入主题组件';
-    components.setAttribute('aria-label', components.title);
-    const menu = document.createElement('div');
-    menu.id = 'simplestar-components';
-    menu.hidden = true;
-    menu.setAttribute('role', 'group');
-    menu.setAttribute('aria-label', '插入主题组件');
-    components.setAttribute('aria-controls', menu.id);
-    components.setAttribute('aria-expanded', 'false');
-    const labels = {
-      button: '按钮', video: '视频', post: '引用文章', album: '相册', hide: '回复可见', login: '登录可见',
-      collapse: '收缩框', goal: '计划表', timeline: '时间线', scode: '提示框', tabs: '标签卡'
-    };
-    for (const [name, label] of Object.entries(labels)) {
-      const item = document.createElement('button');
-      item.type = 'button';
-      item.textContent = label;
-      item.dataset.component = name;
-      item.setAttribute('aria-haspopup', 'dialog');
-      menu.append(item);
+    let active;
+    function position() {
+      const {trigger, panel} = active;
+      const rect = trigger.getBoundingClientRect();
+      const bar = trigger.closest('#wmd-button-bar')?.getBoundingClientRect() || rect;
+      if (rect.bottom < 0 || rect.top > innerHeight) return close();
+      const below = innerHeight - bar.bottom;
+      const above = below < 255 && bar.top > below;
+      panel.style.maxHeight = Math.min(248, (above ? bar.top : below) - 16) + 'px';
+      panel.style.left = Math.max(8, Math.min(rect.left - 10, innerWidth - panel.offsetWidth - 8)) + 'px';
+      panel.style.top = (above ? bar.top - panel.offsetHeight - 6 : bar.bottom + 6) + 'px';
     }
+    function close() {
+      if (!active) return;
+      active.panel.hidden = true;
+      active.trigger.setAttribute('aria-expanded', 'false');
+      active = null;
+      window.removeEventListener('resize', position);
+      window.removeEventListener('scroll', position);
+    }
+    function picker(name, label, shapes, fill, choose) {
+      const trigger = document.createElement('button');
+      trigger.id = 'simplestar-insert-' + name;
+      trigger.type = 'button';
+      trigger.title = '插入' + label;
+      trigger.setAttribute('aria-label', trigger.title);
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.innerHTML = svg(shapes);
+      const panel = document.createElement('div');
+      panel.id = 'simplestar-' + name + 's';
+      panel.hidden = true;
+      panel.setAttribute('role', 'group');
+      panel.setAttribute('aria-label', '选择' + label);
+      trigger.setAttribute('aria-controls', panel.id);
+      document.body.append(panel);
+      trigger.onclick = () => {
+        if (!panel.hidden) return close();
+        close();
+        if (!panel.childElementCount) fill(panel);
+        active = {trigger, panel};
+        trigger.setAttribute('aria-expanded', 'true');
+        panel.hidden = false;
+        window.addEventListener('resize', position);
+        window.addEventListener('scroll', position);
+        position();
+        panel.firstElementChild.focus({preventScroll:true});
+        panel.scrollTop = 0;
+      };
+      panel.onclick = event => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        close();
+        choose(button);
+      };
+      return trigger;
+    }
+
+    const emoji = picker('emoji', '表情', simpleStarEmoji.smile, panel => {
+      panel.style.setProperty('--emoji-image', image);
+      simpleStarEmoji.fill(panel);
+    }, button => {
+      const token = button.firstElementChild.dataset.emojiText;
+      // 连写的 [微笑][捂脸] 会被 HyperDown 当作引用链接。
+      insert(editor ? token.replace(/[\[\]]/g, '\\$&') : token);
+    });
+    const components = picker('component', '主题组件', simpleStarIcons.blocks, panel => {
+      const items = {
+        button: ['按钮', 'mouse-pointer-click'], video: ['视频', 'video'], post: ['引用文章', 'file-text'],
+        album: ['相册', 'images'], hide: ['回复可见', 'message-circle-reply'], login: ['登录可见', 'lock-keyhole'],
+        collapse: ['收缩框', 'chevrons-down-up'], goal: ['计划表', 'list-checks'], timeline: ['时间线', 'calendar-clock'],
+        scode: ['提示框', 'info'], tabs: ['标签卡', 'panels-top-left']
+      };
+      for (const [name, [label, icon]] of Object.entries(items)) {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.innerHTML = svg(simpleStarIcons[icon], 22);
+        item.append(label);
+        item.dataset.component = name;
+        item.setAttribute('aria-haspopup', 'dialog');
+        panel.append(item);
+      }
+    }, item => {
+      const start = text.selectionStart, end = text.selectionEnd;
+      components.focus({preventScroll:true});
+      componentDialog(item.dataset.component, item.textContent.trim(), text.value.slice(start, end), value => insert(value, start, end));
+    });
 
     if (editor) {
       const preview = document.getElementById('wmd-preview');
       preview.style.setProperty('--emoji-image', image);
       editor.hooks.chain('onPreviewRefresh', () => simpleStarEmoji.render(preview));
       editor.hooks.chain('makeButton', buttons => {
-        const item = document.createElement('li');
-        item.className = 'wmd-button';
-        item.append(trigger);
-        document.getElementById('wmd-image-button').after(item);
-        const componentItem = document.createElement('li');
-        componentItem.className = 'wmd-button';
-        componentItem.append(components);
-        item.after(componentItem);
+        const imageButton = document.getElementById('wmd-image-button');
+        imageButton.after(...[emoji, components].map(trigger => {
+          const item = document.createElement('li');
+          item.className = 'wmd-button';
+          item.append(trigger);
+          return item;
+        }));
         return buttons;
       });
     } else {
       const toolbar = document.createElement('div');
       toolbar.className = 'simplestar-writer-tools';
-      toolbar.append(trigger, components);
+      toolbar.append(emoji, components);
       text.parentElement.before(toolbar);
     }
-    document.body.append(picker, menu);
     function insert(value, start = text.selectionStart, end = text.selectionEnd) {
       text.focus({preventScroll:true});
       text.setSelectionRange(start, end);
@@ -267,81 +414,16 @@ const simpleStarWriter = (() => {
       else replace();
       text.dispatchEvent(new Event('input', {bubbles:true}));
     }
-    function closeMenu() {
-      menu.hidden = true;
-      components.setAttribute('aria-expanded', 'false');
-    }
-    components.addEventListener('click', () => {
-      menu.hidden = !menu.hidden;
-      components.setAttribute('aria-expanded', String(!menu.hidden));
-      if (!menu.hidden) {
-        const rect = components.getBoundingClientRect();
-        menu.style.left = Math.max(8, Math.min(rect.left, innerWidth - menu.offsetWidth - 8)) + 'px';
-        menu.style.top = Math.max(8, Math.min(rect.bottom + 6, innerHeight - menu.offsetHeight - 8)) + 'px';
-        menu.querySelector('button').focus({preventScroll:true});
-      }
-    });
-    menu.addEventListener('click', event => {
-      const item = event.target.closest('[data-component]');
-      if (!item) return;
-      const start = text.selectionStart, end = text.selectionEnd;
-      closeMenu();
-      components.focus({preventScroll:true});
-      componentDialog(item.dataset.component, item.textContent, text.value.slice(start, end), value => insert(value, start, end));
-    });
-
-    function position() {
-      const rect = trigger.getBoundingClientRect();
-      const bar = trigger.closest('#wmd-button-bar')?.getBoundingClientRect() || rect;
-      if (rect.bottom < 0 || rect.top > innerHeight) return close();
-      const below = innerHeight - bar.bottom;
-      const above = below < 255 && bar.top > below;
-      picker.style.maxHeight = Math.min(248, (above ? bar.top : below) - 16) + 'px';
-      picker.style.left = Math.max(8, Math.min(rect.left - 10, innerWidth - picker.offsetWidth - 8)) + 'px';
-      picker.style.top = (above ? bar.top - picker.offsetHeight - 6 : bar.bottom + 6) + 'px';
-    }
-    function close() {
-      if (picker.hidden) return;
-      picker.hidden = true;
-      trigger.setAttribute('aria-expanded', 'false');
-      window.removeEventListener('resize', position);
-      window.removeEventListener('scroll', position);
-    }
-    trigger.onclick = () => {
-      if (!picker.hidden) return close();
-      simpleStarEmoji.fill(picker);
-      trigger.setAttribute('aria-expanded', 'true');
-      picker.hidden = false;
-      position();
-      window.addEventListener('resize', position);
-      window.addEventListener('scroll', position);
-      picker.firstElementChild.focus({preventScroll:true});
-      picker.scrollTop = 0;
-    };
-    picker.onclick = event => {
-      const button = event.target.closest('button');
-      if (!button) return;
-      const token = button.firstElementChild.dataset.emojiText;
-      // 连写的 [微笑][捂脸] 会被 HyperDown 当作引用链接。
-      const value = editor ? token.replace(/[\[\]]/g, '\\$&') : token;
-      close();
-      insert(value);
-    };
     function outside(event) {
-      if (!trigger.contains(event.target) && !picker.contains(event.target)) close();
-      if (!components.contains(event.target) && !menu.contains(event.target)) closeMenu();
+      if (active && !active.trigger.contains(event.target) && !active.panel.contains(event.target)) close();
     }
     document.addEventListener('pointerdown', outside);
     document.addEventListener('focusin', outside);
     document.addEventListener('keydown', event => {
-      if ((picker.hidden && menu.hidden) || event.key !== 'Escape' || event.isComposing) return;
+      if (!active || event.key !== 'Escape' || event.isComposing) return;
       event.preventDefault();
       event.stopPropagation();
-      if (!menu.hidden) {
-        closeMenu();
-        components.focus({preventScroll:true});
-        return;
-      }
+      const {trigger} = active;
       close();
       trigger.focus({preventScroll:true});
     }, true);

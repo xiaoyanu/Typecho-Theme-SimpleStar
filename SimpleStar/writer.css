@@ -16,6 +16,8 @@
 #simplestar-component-dialog * { box-sizing: border-box; min-width: 0; }
 #simplestar-component-dialog [data-mode][hidden],
 #simplestar-component-dialog [data-remove][hidden],
+#simplestar-component-dialog input[hidden],
+#simplestar-component-dialog .ss-posts button[hidden],
 #simplestar-component-dialog :is(.ss-general,.ss-rows):empty { display: none; }
 #simplestar-component-dialog form {
   display: grid;
@@ -31,13 +33,14 @@
   font-size: 17px;
   font-weight: 600;
 }
-#simplestar-component-dialog :where(.ss-fields,.ss-general,.ss-rows,section,label) {
+#simplestar-component-dialog :where(.ss-fields,.ss-general,.ss-rows,section,label,.ss-appearance > div) {
   display: grid;
   align-content: start;
   gap: 12px;
 }
 #simplestar-component-dialog .ss-fields { overflow: auto; overscroll-behavior: contain; padding: 16px 20px; }
-#simplestar-component-dialog label { gap: 5px; font-size: 13px; font-weight: 500; }
+#simplestar-component-dialog label,
+#simplestar-component-dialog .ss-appearance > div { gap: 5px; font-size: 13px; font-weight: 500; }
 #simplestar-component-dialog :is(input,textarea,select) {
   width: 100%;
   min-height: 39px;
@@ -51,6 +54,9 @@
 }
 #simplestar-component-dialog textarea { resize: vertical; min-height: 70px; }
 #simplestar-component-dialog :focus-visible { outline: 2px solid #467b96; outline-offset: 1px; }
+#simplestar-component-dialog :is(input:not([type=checkbox],[type=radio],[type=color]),textarea,select):focus-visible {
+  outline: none; border-color: #467b96; box-shadow: 0 0 0 3px #467b961c;
+}
 #simplestar-component-dialog .ss-check { display: flex; align-items: center; gap: 8px; min-height: 30px; cursor: pointer; }
 #simplestar-component-dialog .ss-check input { width: 17px; height: 17px; min-height: 0; padding: 0; accent-color: #467b96; }
 #simplestar-component-dialog .ss-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -72,6 +78,103 @@
 #simplestar-component-dialog .ss-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid #e3e7ea; }
 #simplestar-component-dialog button[type=submit] { border-color: #426b84; background: #426b84; color: #fff; font-weight: 600; }
 #simplestar-component-dialog button[type=submit]:hover { background: #34566b; }
+#simplestar-component-dialog .ss-posts {
+  height: min(210px, 35vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #e3e7ea;
+  border-radius: 7px;
+  padding: 4px;
+}
+#simplestar-component-dialog .ss-posts button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 7px 10px;
+  text-align: left;
+  border: 0;
+}
+#simplestar-component-dialog .ss-posts span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#simplestar-component-dialog .ss-posts small { flex: none; color: #637480; }
+#simplestar-component-dialog .ss-posts p { margin: 10px; color: #637480; font-size: 13px; }
+#simplestar-component-dialog .ss-posts [aria-pressed=true] { background: #deebf2; color: #265978; }
+#simplestar-component-dialog .ss-preview {
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  border-radius: 8px;
+  background: #f4f6f8;
+}
+#simplestar-component-dialog output {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 15px;
+  border-radius: 8px;
+  color: white;
+  font-weight: 650;
+  box-shadow: 0 2px 6px #0002;
+  overflow-wrap: anywhere;
+}
+#simplestar-component-dialog svg { flex: none; }
+#simplestar-component-dialog .ss-appearance { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+#simplestar-component-dialog .ss-appearance small { float: right; color: #637480; font: 13px/1.5 Consolas, monospace; }
+#simplestar-component-dialog :is(.ss-icons,.ss-colors) {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid #cbd3d9;
+  border-radius: 6px;
+}
+#simplestar-component-dialog .ss-appearance :is(button,label) {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  position: relative;
+  padding: 0;
+  min-height: 31px;
+  border: 0;
+  border-radius: 4px;
+  color: #53626d;
+  cursor: pointer;
+}
+#simplestar-component-dialog .ss-icons button[aria-pressed=true],
+#simplestar-component-dialog .ss-colors:not(:has([aria-pressed=true])) label { background: #deebf2; color: #265978; }
+#simplestar-component-dialog .ss-colors button::before {
+  content: "";
+  grid-area: 1 / 1;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--swatch);
+}
+#simplestar-component-dialog .ss-colors button svg { grid-area: 1 / 1; color: white; stroke-width: 2.6; opacity: 0; }
+#simplestar-component-dialog .ss-colors button[aria-pressed=true] svg { opacity: 1; }
+#simplestar-component-dialog .ss-colors label:hover { background: #eef3f6; }
+#simplestar-component-dialog .ss-colors label:focus-within { outline: 2px solid #467b96; }
+#simplestar-component-dialog .ss-colors input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #simplestar-component-dialog :is(button,input,textarea,select,output) {
+    transition: color .14s, background-color .14s, border-color .14s, box-shadow .14s;
+  }
+  #simplestar-component-dialog .ss-icons svg { transition: transform .14s ease-out; }
+  #simplestar-component-dialog .ss-icons button:is(:hover,:focus-visible) svg { transform: scale(1.13); }
+}
+@media (max-width: 540px) {
+  #simplestar-component-dialog .ss-appearance { grid-template-columns: 1fr; gap: 12px; }
+}
 @media (max-width: 480px) {
   #simplestar-component-dialog :is(h2,.ss-fields,.ss-actions) { padding: 12px 14px; }
   #simplestar-component-dialog .ss-pair { grid-template-columns: 1fr; }

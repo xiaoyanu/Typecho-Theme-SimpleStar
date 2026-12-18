@@ -259,17 +259,20 @@ function themeFields($layout)
 <link rel="stylesheet" href="{$url}/emoji.css?t={$stamp}">
 <link rel="stylesheet" href="{$url}/writer.css?t={$stamp}">
 <script src="{$url}/emoji.js?t={$stamp}"></script>
+<script src="{$url}/icons.js?t={$stamp}"></script>
 <script src="{$url}/writer.js?t={$stamp}"></script>
 HTML;
         // 最近发布的文章可按标题选择，较早的文章也能直接输入 ID。
         if (class_exists(SimpleStarPlugin::class)) {
             $recent = SimpleStarPlugin::publicContent()->select('cid', 'title')->where('type = ?', 'post')
                 ->order('created', \Typecho\Db::SORT_DESC)->limit(50);
-            echo '<datalist id="simplestar-posts">';
+            echo '<template id="simplestar-posts">';
             foreach (\Typecho\Db::get()->fetchAll($recent) as $post) {
-                echo '<option value="' . (int) $post['cid'] . '">' . htmlspecialchars($post['title'], ENT_QUOTES, 'UTF-8') . '</option>';
+                $cid = (int) $post['cid'];
+                echo '<button type="button" value="' . $cid . '"><span>'
+                    . htmlspecialchars($post['title'], ENT_QUOTES, 'UTF-8') . '</span><small>#' . $cid . '</small></button>';
             }
-            echo '</datalist>';
+            echo '</template>';
         }
         if (!$options->markdown) {
             echo '<script>if (typeof simpleStarWriter === "function") simpleStarWriter();</script>';
