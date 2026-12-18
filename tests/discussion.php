@@ -92,6 +92,7 @@ MD;
         $options->cdnLightbox = null;
         $options->cdnVideo = '';
         $options->cdnCss = 'https://fast.example.org/gallery.css';
+        $options->cdnHighlight = 'https://fast.example.org/highlight.min.js?v=11&min=1';
     }
     $options->commentsRequireMail = false;
     $options->commentsRequireUrl = true;
@@ -194,8 +195,9 @@ check(strpos($intro, '<script>') === false && strpos($intro, 'href="javascript:'
 $cdn = request('http://localhost/', null, 'cdn');
 check(preg_match('~data-source="cdn" data-cdn="([^"]+)"~', $cdn, $matches) === 1, 'Pass overrides to the gallery');
 check(json_decode(html_entity_decode($matches[1], ENT_QUOTES, 'UTF-8'), true) === [
-    'cdnCore' => 'https://fast.example.org/core.esm.js?v=4&min=1', 'cdnCss' => 'https://fast.example.org/gallery.css'
-], 'Only non-empty overrides, including query strings, are passed to the gallery');
+    'cdnCore' => 'https://fast.example.org/core.esm.js?v=4&min=1', 'cdnCss' => 'https://fast.example.org/gallery.css',
+    'cdnHighlight' => 'https://fast.example.org/highlight.min.js?v=11&min=1'
+], 'Pass only non-empty overrides and preserve query strings');
 check(strpos(request('http://localhost/', null, 'local'), 'fast.example.org') === false, 'Local mode keeps inactive CDN URLs private');
 $url = feed()['posts'][1]['commentUrl'];
 $fields = ['author' => '访客甲', 'mail' => 'guest@example.org', 'text' => '第一条留言[捂脸]'];

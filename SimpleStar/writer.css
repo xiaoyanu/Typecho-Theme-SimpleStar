@@ -1,0 +1,79 @@
+/* 仅在撰写页加载，避免与 Typecho 的全局表单样式冲突。 */
+#simplestar-component-dialog {
+  width: min(520px, calc(100vw - 28px));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: auto;
+  border: 0;
+  border-radius: 12px;
+  background: #fff;
+  color: #26323a;
+  box-shadow: 0 20px 65px #15222d38;
+  font: 14px/1.5 system-ui, 'Microsoft YaHei', sans-serif;
+}
+#simplestar-component-dialog::backdrop { background: #14212d70; }
+#simplestar-component-dialog * { box-sizing: border-box; min-width: 0; }
+#simplestar-component-dialog [data-mode][hidden],
+#simplestar-component-dialog [data-remove][hidden],
+#simplestar-component-dialog :is(.ss-general,.ss-rows):empty { display: none; }
+#simplestar-component-dialog form {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: min(90vh, 740px);
+  max-height: min(90dvh, 740px);
+  margin: 0;
+}
+#simplestar-component-dialog h2 {
+  margin: 0;
+  padding: 15px 20px;
+  border-bottom: 1px solid #e3e7ea;
+  font-size: 17px;
+  font-weight: 600;
+}
+#simplestar-component-dialog :where(.ss-fields,.ss-general,.ss-rows,section,label) {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+#simplestar-component-dialog .ss-fields { overflow: auto; overscroll-behavior: contain; padding: 16px 20px; }
+#simplestar-component-dialog label { gap: 5px; font-size: 13px; font-weight: 500; }
+#simplestar-component-dialog :is(input,textarea,select) {
+  width: 100%;
+  min-height: 39px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid #cbd3d9;
+  border-radius: 6px;
+  background: white;
+  color: inherit;
+  font: 400 14px/1.5 system-ui, sans-serif;
+}
+#simplestar-component-dialog textarea { resize: vertical; min-height: 70px; }
+#simplestar-component-dialog :focus-visible { outline: 2px solid #467b96; outline-offset: 1px; }
+#simplestar-component-dialog .ss-check { display: flex; align-items: center; gap: 8px; min-height: 30px; cursor: pointer; }
+#simplestar-component-dialog .ss-check input { width: 17px; height: 17px; min-height: 0; padding: 0; accent-color: #467b96; }
+#simplestar-component-dialog .ss-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#simplestar-component-dialog .ss-rows section { padding: 12px; border: 1px solid #e3e7ea; border-radius: 8px; background: #f6f8fa; }
+#simplestar-component-dialog .ss-row-head { display: flex; justify-content: space-between; align-items: center; color: #53626d; }
+#simplestar-component-dialog button {
+  min-height: 36px;
+  padding: 6px 15px;
+  border: 1px solid #cbd3d9;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+#simplestar-component-dialog button:hover { background: #eef3f6; }
+#simplestar-component-dialog button[data-remove] { padding: 0 4px; min-height: 26px; color: #a03732; font-size: 13px; background: none; border: 0; }
+#simplestar-component-dialog .ss-add { color: #356385; border-style: dashed; }
+#simplestar-component-dialog .ss-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid #e3e7ea; }
+#simplestar-component-dialog button[type=submit] { border-color: #426b84; background: #426b84; color: #fff; font-weight: 600; }
+#simplestar-component-dialog button[type=submit]:hover { background: #34566b; }
+@media (max-width: 480px) {
+  #simplestar-component-dialog :is(h2,.ss-fields,.ss-actions) { padding: 12px 14px; }
+  #simplestar-component-dialog .ss-pair { grid-template-columns: 1fr; }
+  #simplestar-component-dialog :is(input,textarea,select) { font-size: 16px; }
+}

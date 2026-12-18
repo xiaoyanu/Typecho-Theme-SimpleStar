@@ -151,7 +151,7 @@ class Touch(SiteTest):
         self.find('#editor [aria-controls="assets"]').tap()
         self.check_inputs('#assets [name="gravatarMirror"]', 1)
         self.find('#editor [name="assetSource"][value="cdn"]').check()
-        self.check_inputs("#cdnUrls input", 4)
+        self.check_inputs("#cdnUrls input", 5)
         self.find('#editor [aria-controls="code"]').tap()
         self.check_inputs("#code textarea", 3)
         self.find('#editor [aria-controls="friends"]').tap()
@@ -500,15 +500,31 @@ class Feed(SiteTest):
         expect(code.locator('.hljs-keyword').first).to_be_visible()
         expect(post.locator('details[open] summary')).to_have_text('默认展开')
         expect(post.locator('details:not([open]) summary')).to_have_text('默认收起')
+        collapse = post.locator('.ss-collapse').first
+        for opened in (True, False):
+            heights = collapse.evaluate("""async el => {
+                el.querySelector('summary').click();
+                const [motion] = el.getAnimations();
+                const heights = motion.effect.getKeyframes().map(frame => parseFloat(frame.height));
+                await motion.finished;
+                return heights;
+            }""")
+            self.assertEqual(heights[0] < heights[1], opened)
+            expect(collapse).to_have_js_property('open', opened)
         expect(post.locator('.ss-button')).to_have_attribute('href', 'https://example.org/?a=1&b=2')
         expect(post.locator('.ss-button svg')).to_have_count(1)
         expect(post.locator('.post-content video')).to_have_attribute('poster', '/usr/uploads/test/desk.webp')
         expect(post.locator('.ss-post')).to_contain_text('窗边的新工位')
         expect(post).not_to_contain_text('未来标题')
         expect(post.locator('.ss-album img')).to_have_count(3)
-        expect(post.locator('.ss-goal li')).to_have_count(4)
-        expect(post.locator('progress')).to_have_attribute('value', '50')
+        expect(post.locator('.ss-goal li')).to_have_count(5)
+        expect(post.locator('.ss-goal label')).to_have_text(['50%', '100%', '0%'])
+        expect(post.locator('.ss-goal li').filter(has_text='每天锻炼30分钟').locator('progress')).to_have_attribute('value', '100')
         expect(post.locator('.ss-timeline li')).to_have_count(2)
+        event = post.locator('.ss-timeline li').first
+        self.assertGreater(event.locator('div').bounding_box()['y'], event.locator('small').bounding_box()['y'])
+        self.assertNotEqual(event.evaluate("el => getComputedStyle(el, '::before').content"), 'none')
+        expect(post.locator('.ss-scode')).to_have_css('border-left-width', '1px')
         expect(post.get_by_role('tabpanel')).to_have_text('标签内容二')
         post.get_by_role('tab', name='一').click()
         expect(post.get_by_role('tabpanel')).to_have_text('标签内容一')
@@ -522,6 +538,46 @@ class Feed(SiteTest):
         expect(post.locator('pre .hljs-keyword').first).to_be_visible()
         post.locator('.details a').first.click()
         expect(self.find('.detail pre .hljs-keyword').first).to_be_visible()
+
+    def test_highlight_source_and_fallback(self):
+        self.login('options-theme.php')
+        form = self.find('#editor')
+        default = 'https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.11.1/highlight.min.js'
+        custom = 'https://fast.example.org/highlight.min.js?a=1&b=2'
+        calls = []
+
+        def library(route):
+            calls.append(route.request.url)
+            if route.request.url == default:
+                route.fulfill(path=ROOT / 'SimpleStar/vendor/highlight.min.js')
+            elif route.request.url == custom:
+                route.abort()
+            else:
+                route.continue_()
+
+        def save(source, address):
+            form.locator('[aria-controls=assets]').click()
+            form.locator('[name=assetSource][value=cdn]').check()
+            form.locator('[name=cdnHighlight]').fill(address)
+            form.locator(f'[name=assetSource][value={source}]').check()
+            with self.page.expect_navigation():
+                form.locator('[type=submit]').click()
+
+        self.page.route('**/highlight.min.js*', library)
+        try:
+            for address in ('', custom):
+                save('cdn', address)
+                self.page.goto(HOME + 'index.php/archives/4/', wait_until='domcontentloaded')
+                expect(self.find('pre .hljs-keyword').first).to_be_visible()
+                self.assertEqual(calls[0], address or default)
+                self.assertEqual(len(calls), 2 if address else 1)
+                if address:
+                    self.assertIn('/SimpleStar/vendor/highlight.min.js?t=', calls[1])
+                calls.clear()
+                self.page.goto(HOME + 'admin/options-theme.php')
+        finally:
+            self.page.goto(HOME + 'admin/options-theme.php')
+            save('local', '')
 
     def test_article_permissions(self):
         url = HOME + 'index.php/archives/4/'
@@ -549,12 +605,111 @@ class Feed(SiteTest):
     def test_article_toolbar(self):
         self.login('write-post.php')
         field = self.find('#text')
-        field.fill('选中的文字')
-        field.select_text()
-        self.page.get_by_role('button', name='插入主题组件').click()
-        self.page.get_by_role('button', name='收缩框', exact=True).click()
-        expect(field).to_have_value(re.compile(r'\[collapse .*?\]选中的文字\[/collapse\]'))
+        dialog = self.find('#simplestar-component-dialog')
+        submit = dialog.get_by_role('button', name='插入', exact=True)
+
+        def choose(name):
+            self.page.get_by_role('button', name='插入主题组件').click()
+            self.find('#simplestar-components').get_by_role('button', name=name, exact=True).click()
+            expect(dialog).to_be_visible()
+
+        field.fill('前选中的文字后')
+        field.evaluate('el => el.setSelectionRange(1, 6)')
+        choose('收缩框')
+        expect(dialog.get_by_label('内容')).to_have_value('选中的文字')
+        dialog.get_by_role('button', name='取消').click()
+        expect(field).to_have_value('前选中的文字后')
+        choose('收缩框')
+        dialog.get_by_label('标题').fill('问答')
+        dialog.get_by_label('默认展开').check()
+        submit.click()
+        expect(field).to_have_value('前[collapse title="问答" status="true"]选中的文字[/collapse]后')
         expect(field).to_be_focused()
+        self.page.set_viewport_size({'width': 360, 'height': 640})
+        field.fill('每天锻炼30分钟')
+        field.select_text()
+        choose('计划表')
+        expect(dialog).to_be_in_viewport(ratio=0.99)
+        self.assertLessEqual(dialog.bounding_box()['width'], 360)
+        dialog.get_by_label('开始日期').fill('2021-01-02')
+        dialog.get_by_label('结束日期').fill('2021-10-01')
+        dialog.get_by_text('添加计划').click()
+        dialog.get_by_label('计划内容').last.fill('阅读')
+        dialog.get_by_label('进度方式').last.select_option('progress')
+        dialog.get_by_label('进度（%）').last.fill('35')
+        dialog.get_by_text('添加计划').click()
+        dialog.get_by_text('移除').last.click()
+        submit.click()
+        expect(field).to_have_value('[goal title="计划表"]\n[item start="2021-01-02" end="2021-10-01"]每天锻炼30分钟[/item]\n'
+                                    '[item progress="35%"]阅读[/item]\n[/goal]')
+
+        field.fill('按钮文字')
+        field.select_text()
+        choose('按钮')
+        dialog.get_by_label('链接地址').fill('https://example.org/docs')
+        dialog.get_by_label('图标').fill('link')
+        submit.click()
+        expect(field).to_have_value('[button color="#405d73" icon="link" url="https://example.org/docs" target="_blank"]按钮文字[/button]')
+
+        field.fill('https://example.org/video.mp4')
+        field.select_text()
+        choose('视频')
+        dialog.get_by_label('封面地址').fill('https://example.org/poster.webp')
+        submit.click()
+        expect(field).to_have_value('[video url="https://example.org/video.mp4" pic="https://example.org/poster.webp"]')
+
+        field.fill('4')
+        field.select_text()
+        choose('引用文章')
+        submit.click()
+        expect(field).to_have_value('[post cid="4"]')
+
+        field.fill('![卧室](https://example.org/room.webp)')
+        field.select_text()
+        choose('相册')
+        expect(dialog.get_by_label('图片描述')).to_have_value('卧室')
+        dialog.get_by_text('添加图片').click()
+        dialog.get_by_label('图片地址').last.fill('https://example.org/garden.webp')
+        dialog.get_by_label('图片描述').last.fill('花园')
+        submit.click()
+        expect(field).to_have_value('[album]\n<img src="https://example.org/room.webp" alt="卧室" />\n'
+                                    '<img src="https://example.org/garden.webp" alt="花园" />\n[/album]')
+
+        field.fill('远程办公')
+        field.select_text()
+        choose('时间线')
+        dialog.get_by_label('起点文字').fill('加入团队')
+        dialog.get_by_label('终点文字').fill('现在')
+        dialog.get_by_label('日期').fill('2021-03')
+        dialog.get_by_text('添加事件').click()
+        dialog.get_by_label('日期').last.fill('2024-10')
+        dialog.get_by_label('内容').last.fill('发表文章')
+        submit.click()
+        expect(field).to_have_value('[timeline title="时间线" start="加入团队" end="现在"]\n'
+                                    '[item date="2021-03"]远程办公[/item]\n'
+                                    '[item date="2024-10"]发表文章[/item]\n[/timeline]')
+
+        field.fill('第一个标签内容')
+        field.select_text()
+        choose('标签卡')
+        dialog.locator('.ss-rows section').first.get_by_label('标签名称').fill('先读')
+        dialog.locator('.ss-rows section').nth(1).get_by_label('标签名称').fill('后读')
+        dialog.locator('.ss-rows section').nth(1).get_by_label('内容').fill('第二个标签内容')
+        dialog.locator('.ss-rows section').nth(1).get_by_label('默认显示此页').check()
+        submit.click()
+        expect(field).to_have_value('[tabs]\n[tab name="先读"]第一个标签内容[/tab]\n'
+                                    '[tab name="后读" active="true"]第二个标签内容[/tab]\n[/tabs]')
+
+        for name, content in (('提示框', '注意事项'), ('回复可见', '回帖之后显示'), ('登录可见', '登录之后显示')):
+            field.fill(content)
+            field.select_text()
+            choose(name)
+            if name == '提示框':
+                dialog.get_by_label('提示类型').select_option('red')
+            submit.click()
+            tag = {'提示框': 'scode', '回复可见': 'hide', '登录可见': 'login'}[name]
+            attrs = ' type="red"' if name == '提示框' else ''
+            expect(field).to_have_value(f'[{tag}{attrs}]{content}[/{tag}]')
 
     def test_check_official_releases(self):
         api = "https://api.github.com/repos/xiaoyanu/Typecho-Theme-SimpleStar/releases/latest"
@@ -637,7 +792,7 @@ class Feed(SiteTest):
         self.find('#simplestar-insert-emoji').click()
         expect(self.find('#simplestar-emojis')).to_be_visible()
         self.page.wait_for_function("performance.getEntriesByType('resource').some(e => e.name.includes('media/emoji.png'))")
-        self.assertEqual({assets[key] for key in ('scrollbar.css', 'emoji.css', 'emoji.js', 'writer.js', 'emoji.png')}, {stamp})
+        self.assertEqual({assets[key] for key in ('scrollbar.css', 'emoji.css', 'emoji.js', 'writer.css', 'writer.js', 'emoji.png')}, {stamp})
 
     def test_short_lines_fold_on_next_page(self):
         self.find(".older .next").click()

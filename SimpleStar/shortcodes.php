@@ -1,6 +1,7 @@
 <?php
 
 use Typecho\Cookie;
+use Typecho\Date;
 use Typecho\Db;
 use TypechoPlugin\SimpleStarPlugin\Plugin;
 use Widget\Base\Contents;
@@ -208,6 +209,28 @@ REGEX;
         return $body;
     }
 
+    private static function goalDate(string $value): ?int
+    {
+        if (!preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})$/D', $value, $parts)) return null;
+        [, $year, $month, $day] = array_map('intval', $parts);
+        if (!checkdate($month, $day, $year)) return null;
+        return gmmktime(0, 0, 0, $month, $day, $year);
+    }
+
+    private static function goalProgress(array $attrs): ?int
+    {
+        $start = self::goalDate($attrs['start'] ?? '');
+        $end = self::goalDate($attrs['end'] ?? '');
+        if ($start !== null && $end !== null && $end >= $start) {
+            // 日期按站点当地零点计算，到结束日才显示 100%。
+            $now = Date::time() + Date::$timezoneOffset;
+            if ($now >= $end) return 100;
+            if ($now <= $start) return 0;
+            return (int) floor(100 * ($now - $start) / ($end - $start));
+        }
+        return preg_match('/^(100|\d{1,2})%?$/D', $attrs['progress'] ?? '', $match) ? (int) $match[1] : null;
+    }
+
     private static function items(string $name, array $a, array $children): string
     {
         $timeline = $name === 'timeline';
@@ -220,14 +243,16 @@ REGEX;
             $attrs = $item['attrs'];
             $date = $timeline ? ($attrs['date'] ?? '') : implode(' – ', array_filter([$attrs['start'] ?? '', $attrs['end'] ?? '']));
             $out .= '<li>';
-            if ($date !== '') $out .= '<small>' . simpleStarEscape($date) . '</small>';
             if (isset($attrs['check']) && !$timeline) {
                 $done = strtolower($attrs['check']) === 'true';
                 $out .= '<input type="checkbox" disabled aria-label="已完成"' . ($done ? ' checked' : '') . '>';
             }
-            $out .= '<div>' . $item['html'] . '</div>';
-            if (!$timeline && preg_match('/^(100|\d{1,2})%?$/D', $attrs['progress'] ?? '', $m)) {
-                $out .= '<label><progress value="' . (int) $m[1] . '" max="100"></progress>' . (int) $m[1] . '%</label>';
+            $when = $date === '' ? '' : '<small>' . simpleStarEscape($date) . '</small>';
+            if ($timeline) $out .= $when;
+            $out .= '<div>' . $item['html'] . ($timeline ? '' : $when) . '</div>';
+            $progress = $timeline ? null : self::goalProgress($attrs);
+            if ($progress !== null) {
+                $out .= '<label><progress value="' . $progress . '" max="100"></progress>' . $progress . '%</label>';
             }
             $out .= '</li>';
         }

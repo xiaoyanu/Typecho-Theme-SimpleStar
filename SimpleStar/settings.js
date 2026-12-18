@@ -16,7 +16,7 @@ const ThemePreview=(()=>{
   ],
   friendsIntro:'## 友链申请\n\n欢迎交换友情链接，请先介绍一下你的网站。',
   commentOrder:'asc',commentLimit:5,
-  mode:'light',assetSource:'local',cdnCore:'',cdnLightbox:'',cdnVideo:'',cdnCss:'',layout:'stream',showCover:true,cover:'',pageSize:3,characters:100,lines:6,images:9
+  mode:'light',assetSource:'local',cdnCore:'',cdnLightbox:'',cdnVideo:'',cdnCss:'',cdnHighlight:'',layout:'stream',showCover:true,cover:'',pageSize:3,characters:100,lines:6,images:9
  };
  function validUrl(value){
   if(typeof value!=='string'||!value||/[\s\\]/.test(value))return false;

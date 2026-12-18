@@ -9,7 +9,8 @@ const simpleStarGallery = (() => {
     cdnCore: photoswipe + 'photoswipe.esm.min.js',
     cdnLightbox: photoswipe + 'photoswipe-lightbox.esm.min.js',
     cdnVideo: npm + 'photoswipe-video-plugin@1.0.2/dist/photoswipe-video-plugin.esm.min.js',
-    cdnCss: photoswipe + 'photoswipe.css'
+    cdnCss: photoswipe + 'photoswipe.css',
+    cdnHighlight: npm + '@highlightjs/cdn-assets@11.11.1/highlight.min.js'
   });
 
   function load(node) {

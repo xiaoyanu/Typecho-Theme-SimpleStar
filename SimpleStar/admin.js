@@ -194,18 +194,19 @@ template.innerHTML=`
  <p>留空使用 Gravatar 官方服务。只填域名时自动补上 /avatar/，也可填写完整的头像路径前缀。请使用支持 SHA-256 的镜像。</p>
  </section>
  <section>
- <h2>图片与视频预览</h2>
- <p class="cdn-help">控制点击图片、视频时加载的预览脚本和样式。图片和视频本身仍从原地址加载。</p>
+ <h2>媒体预览与代码高亮</h2>
+ <p class="cdn-help">选择 PhotoSwipe 和 Highlight.js 的来源。图片和视频仍从原地址加载。</p>
  <div class="options" role="group" aria-label="加速服务">
   <label><input type="radio" name="assetSource" value="local" required>本地</label>
   <label><input type="radio" name="assetSource" value="cdn">CDN 加速 / 自定义</label>
  </div>
  <div id="cdnUrls" aria-label="公共库地址" hidden>
-  <p>下方列出 jsDelivr 默认地址。只需填写想替换的项，留空沿用默认地址。脚本请使用可信来源的同版本 ESM 文件。</p>
+  <p>留空使用下方的 jsDelivr 地址。自定义脚本请选用可信来源的同版本文件，PhotoSwipe 使用 ESM 版，Highlight.js 使用浏览器版。</p>
   <label class="text">PhotoSwipe 核心库<small></small><input name="cdnCore" type="url" placeholder="自定义地址（选填）"></label>
   <label class="text">PhotoSwipe 灯箱<small></small><input name="cdnLightbox" type="url" placeholder="自定义地址（选填）"></label>
   <label class="text">PhotoSwipe 视频插件<small></small><input name="cdnVideo" type="url" placeholder="自定义地址（选填）"></label>
   <label class="text">PhotoSwipe 样式表<small></small><input name="cdnCss" type="url" placeholder="自定义地址（选填）"></label>
+  <label class="text">Highlight.js 代码高亮<small></small><input name="cdnHighlight" type="url" placeholder="自定义地址（选填）"></label>
  </div>
  </section>
 </div>

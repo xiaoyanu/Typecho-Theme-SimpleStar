@@ -2,6 +2,8 @@
   'use strict';
   const root = document.documentElement;
   const scriptUrl = new URL(document.currentScript.src);
+  const {source, cdn} = document.currentScript.dataset;
+  const overrides = JSON.parse(cdn || '{}');
   let highlighter;
   const frame = document.getElementById('frame');
   const sidebar = frame.querySelector('.sidebar');
@@ -126,18 +128,37 @@
       }
     }
   }
+  function loadHighlighter(url) {
+    return new Promise(resolve => {
+      const script = document.createElement('script');
+      const timeout = setTimeout(() => finish(null), 3500);
+      function finish(library) {
+        clearTimeout(timeout);
+        script.remove();
+        resolve(library);
+      }
+      script.src = url;
+      script.onload = () => finish(typeof window.hljs?.highlightElement === 'function' ? window.hljs : null);
+      script.onerror = () => finish(null);
+      document.head.append(script);
+    });
+  }
+
+  async function getHighlighter() {
+    if (source === 'cdn') {
+      const url = overrides.cdnHighlight || (typeof simpleStarGallery === 'function' && simpleStarGallery.defaults.cdnHighlight);
+      const library = url && await loadHighlighter(url);
+      if (library) return library;
+    }
+    return loadHighlighter(new URL('vendor/highlight.min.js' + scriptUrl.search, scriptUrl));
+  }
+
   function prepareContent(body) {
     simpleStarEmoji.render(body);
     const blocks = body.querySelectorAll('pre > code:not([data-highlighted])');
     if (!blocks.length) return;
-    // 仅在读到代码块时加载本地语言包，加载失败仍保留原始代码。
-    highlighter ||= new Promise(resolve => {
-      const script = document.createElement('script');
-      script.src = new URL('vendor/highlight.min.js' + scriptUrl.search, scriptUrl);
-      script.onload = () => resolve(window.hljs);
-      script.onerror = () => resolve(null);
-      document.head.append(script);
-    });
+    // 首次遇到代码块才请求脚本，多篇文章共用一次加载。
+    highlighter ||= getHighlighter();
     highlighter.then(hljs => {
       if (!hljs) return;
       for (const code of blocks) {
@@ -158,6 +179,12 @@
     }
   }
   frame.addEventListener('click', event => {
+    const summary = event.target.closest('.ss-collapse > summary');
+    if (summary) {
+      event.preventDefault();
+      simpleStarMotion.toggleDetails(summary);
+      return;
+    }
     const tab = event.target.closest('.ss-tabs [role=tab]');
     if (tab) selectTab(tab);
     const reply = event.target.closest('.ss-gate [data-reply]');
@@ -348,8 +375,7 @@
     }
   });
 
-  const {source, cdn} = document.currentScript.dataset;
-  const lightbox = typeof simpleStarGallery === 'function' ? simpleStarGallery(source, JSON.parse(cdn || '{}')) : null;
+  const lightbox = typeof simpleStarGallery === 'function' ? simpleStarGallery(source, overrides) : null;
   function slide(item) {
     const media = originals.get(item) || item;
     const thumb = item.querySelector('img,video') || media;

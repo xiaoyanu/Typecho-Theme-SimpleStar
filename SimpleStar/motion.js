@@ -8,10 +8,11 @@ const simpleStarMotion = (() => {
   reduced.addEventListener('change', () => {
     if (reduced.matches) running.forEach(cancel => cancel());
   });
-  function resize(element, start, end, open) {
+  function resize(element, start, end, open, onFinish) {
     const done = () => {
       element.removeAttribute('inert');
       running.delete(element);
+      onFinish?.();
     };
     if (reduced.matches || !element.animate) return done();
     const frames = start === end
@@ -27,6 +28,20 @@ const simpleStarMotion = (() => {
       animation.onfinish = animation.oncancel = null;
       animation.cancel();
       done();
+    });
+  }
+  function toggleDetails(summary) {
+    const details = summary.parentElement;
+    const open = !details.open || details.hasAttribute('data-closing');
+    const start = details.getBoundingClientRect().height;
+    stop(details);
+    // 收起完成后再移除 open，反向点击时从当前帧继续。
+    details.open = true;
+    details.toggleAttribute('data-closing', !open);
+    const end = open ? details.offsetHeight : summary.offsetHeight + details.offsetHeight - details.clientHeight;
+    resize(details, start, end, open, () => {
+      details.open = open;
+      details.removeAttribute('data-closing');
     });
   }
   function disclose(button, panel, open) {
@@ -143,5 +158,5 @@ const simpleStarMotion = (() => {
     };
     return close;
   }
-  return {disclose, swap, stop, bindSidebar, bindBackTop, searchDialog};
+  return {disclose, toggleDetails, swap, stop, bindSidebar, bindBackTop, searchDialog};
 })();

@@ -5,7 +5,7 @@
  *
  * @package SimpleStar
  * @author 周星星
- * @version 0.3.0
+ * @version 0.3.1
  * @link https://github.com/xiaoyanu/Typecho-Theme-SimpleStar
  * @since 1.3.0
  */
@@ -225,7 +225,7 @@ if ($partial) {
 <?php
 $cdnSettings = [];
 if ($settings['assetSource'] === 'cdn') {
-    foreach (['cdnCore', 'cdnLightbox', 'cdnVideo', 'cdnCss'] as $key) {
+    foreach (['cdnCore', 'cdnLightbox', 'cdnVideo', 'cdnCss', 'cdnHighlight'] as $key) {
         if ($settings[$key] !== '' && simpleStarValidHttpUrl($settings[$key])) {
             $cdnSettings[$key] = $settings[$key];
         }

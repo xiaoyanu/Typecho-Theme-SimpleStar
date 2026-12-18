@@ -66,6 +66,7 @@ $settings = array_replace($defaults, [
     'cdnLightbox' => null,
     'cdnVideo' => 'https://fast.example.org/video.esm.js',
     'cdnCss' => 'https://fast.example.org/photoswipe.css',
+    'cdnHighlight' => 'https://fast.example.org/highlight.min.js?v=11',
     'friendsIntro' => "## 申请友链\n\n请先阅读[友链要求](https://example.org/rules)。",
     'customCss' => '.bio > strong { color: #124; }',
     'headerCode' => '<script async src="https://example.org/stats.js?a=1&b=2"></script>',
@@ -164,6 +165,8 @@ switch ($argv[1]) {
         check(simpleStarReadOption($current) === $settings, 'Invalid friend email leaves settings intact');
         submitSettings(['cdnVideo' => 'javascript:alert(1)'] + $settings);
         check(simpleStarReadOption($current) === $settings, 'Invalid CDN URL leaves settings intact');
+        submitSettings(['cdnHighlight' => '/missing-host.js'] + $settings);
+        check(simpleStarReadOption($current) === $settings, 'Reject invalid highlight library URL');
         break;
     case 'inactive':
         check(simpleStarReadOption($current) === null, 'Typecho removed the inactive settings');
@@ -181,6 +184,7 @@ switch ($argv[1]) {
         check(Options::alloc()->commentLimit === '12' && Options::alloc()->commentOrder === 'desc', 'Restored comment preferences');
         check(Options::alloc()->assetSource === 'cdn', 'Restored CDN setting');
         check(Options::alloc()->cdnCore === $settings['cdnCore'] && Options::alloc()->cdnVideo === $settings['cdnVideo'], 'Restored custom CDN URLs');
+        check(Options::alloc()->cdnHighlight === $settings['cdnHighlight'], 'Restored highlight library URL');
         check(Options::alloc()->friendsIntro === $settings['friendsIntro'], 'Restored friends Markdown');
         check(Options::alloc()->friends === $settings['friends'], 'Restored ordered friends');
         check(simpleStarFriends() === json_decode($settings['friends'], true), 'Read restored friends with optional email');
@@ -198,6 +202,7 @@ switch ($argv[1]) {
         $html = ob_get_clean();
         check(strpos($html, 'lucide.dev/icons/') !== false && strpos($html, '恢复配置') !== false
             && strpos($html, 'photoswipe@5.4.4/dist/photoswipe.esm.min.js') !== false
+            && strpos($html, '@highlightjs/cdn-assets@11.11.1/highlight.min.js') !== false
             && strpos($html, 'hyperdown.js') !== false && strpos($html, 'purify.js') !== false
             && strpos($html, 'gallery.js') !== false && strpos($html, 'gallery.js') < strpos($html, 'settings.js'),
             'Settings panel, Markdown preview and CDN defaults');
