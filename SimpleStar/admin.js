@@ -147,19 +147,19 @@ template.innerHTML=`
 </div>
 <div id="comments" hidden>
  <fieldset>
-  <legend>评论排列方式</legend>
+  <legend>评论展现方式</legend>
   <div class="options">
-   <label><input type="radio" name="commentOrder" value="asc" required>最早在前</label>
-   <label><input type="radio" name="commentOrder" value="desc">最新在前</label>
+   <label><input type="radio" name="commentOrder" value="asc" required>优先展示更早的</label>
+   <label><input type="radio" name="commentOrder" value="desc">优先展示最新的</label>
   </div>
-  <p>按发表时间排列，回复也按时间排序。</p>
+  <p>评论和回复始终按发表时间从早到晚排列。</p>
  </fieldset>
  <section>
   <h2>评论折叠</h2>
   <div class="numbers">
    <label>每篇默认显示<span><input type="number" name="commentLimit" min="1" max="100" required aria-describedby="commentHelp">条</span></label>
   </div>
-  <p id="commentHelp">每篇先显示 1 至 100 条。点击「查看更多评论」会再加载相同数量，点击「收起评论」恢复默认条数。</p>
+  <p id="commentHelp">每篇先显示 1 至 100 条，每次继续加载相同条数。点击「收起评论」回到首批评论。</p>
  </section>
 </div>
 <div id="friends" hidden>
@@ -606,20 +606,23 @@ function render(){
  form.querySelector('.sky').style.display=friendsOpen||fields.cover.disabled?'none':'block';
  $('sampleIntro').innerHTML=friendsOpen&&intro?ThemePreview.markdown(intro):'';
  $('sample').replaceChildren();
+ const latest=!$('comments').hidden&&fields.commentOrder.value==='desc';
+ if(latest)$('sample').before($('pageCount'));
+ else $('sample').after($('pageCount'));
  if(friendsOpen)return renderFriends();
  if(!$('comments').hidden){
   form.querySelector('.sky').style.display='none';
   $('miniTitle').textContent='评论';
-  const limit=fields.commentLimit.valueAsNumber;
+  const limit=Math.max(1,fields.commentLimit.valueAsNumber||1);
   const example=['小满 · 09:15','林一 · 09:42','木子 · 10:30','阿哲 · 11:20','小雨 · 12:06','晴天 · 13:10'];
-  if(fields.commentOrder.value==='desc')example.reverse();
-  for(const item of example.slice(0,limit)){
+  const visible=latest?example.slice(-limit):example.slice(0,limit);
+  for(const item of visible){
    const row=document.createElement('div');
    row.className='samplePost';
    row.textContent=item;
    $('sample').append(row);
   }
-  $('pageCount').textContent=limit<example.length?'查看更多评论':'';
+  $('pageCount').textContent=limit<example.length?(latest?'查看更早的评论':'查看更多评论'):'';
   return;
  }
  $('miniTitle').textContent=stream?'最近动态':'最近更新';

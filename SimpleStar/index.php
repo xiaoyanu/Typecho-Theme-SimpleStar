@@ -5,7 +5,7 @@
  *
  * @package SimpleStar
  * @author 周星星
- * @version 0.3.3
+ * @version 0.3.4
  * @link https://github.com/xiaoyanu/Typecho-Theme-SimpleStar
  * @since 1.3.0
  */
@@ -29,8 +29,8 @@ foreach ($settings as $key => $default) {
         ? (string) $options->{$key} : ($options->{$key} ?? $default);
 }
 $commentLimit = min(100, max(1, (int) $settings['commentLimit']));
-$newestFirst = $settings['commentOrder'] === 'desc';
-simpleStarReadComments($this, $commentLimit, $newestFirst);
+$startAtLatest = $settings['commentOrder'] === 'desc';
+simpleStarReadComments($this, $commentLimit);
 $items = simpleStarValidSidebar($settings['sidebar']) ? json_decode($settings['sidebar'], true) : [];
 $about = null;
 $menu = simpleStarMenu($items, $this, $about);
@@ -67,13 +67,13 @@ if ($friendsPage) {
     $heading = '友人帐';
 } else {
     $withDiscussion = $single || $stream;
-    $comments = $withDiscussion ? simpleStarComments($this, $commentLimit, $newestFirst) : [];
+    $comments = $withDiscussion ? simpleStarComments($this, $commentLimit, $startAtLatest) : [];
     $likes = $withDiscussion ? \TypechoPlugin\SimpleStarPlugin\Plugin::summaries($this->toArray('cid')) : [];
     $discussion = [
         'visitor' => simpleStarVisitor($this),
         'threaded' => (bool) $options->commentsThreaded,
         'replyMail' => $options->commentsThreaded && \TypechoPlugin\SimpleStarPlugin\CommentMail::repliesEnabled(),
-        'newestFirst' => $newestFirst,
+        'startAtLatest' => $startAtLatest,
         'commentLimit' => $commentLimit,
         'currentYear' => $currentYear,
         'likeUrl' => \TypechoPlugin\SimpleStarPlugin\Plugin::actionUrl(),

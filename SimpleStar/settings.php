@@ -100,7 +100,7 @@ function simpleStarAddSettings(Form $form): void
         'assetSource' => ['加速服务', ['local' => '本地', 'cdn' => 'CDN 加速 / 自定义']],
         'layout' => ['首页布局', ['stream' => '朋友圈式', 'list' => '紧凑列表']],
         'showCover' => ['朋友圈封面', ['1' => '开启', '0' => '关闭']],
-        'commentOrder' => ['评论排列方式', ['asc' => '最早在前', 'desc' => '最新在前']],
+        'commentOrder' => ['评论展现方式', ['asc' => '优先展示更早的', 'desc' => '优先展示最新的']],
     ] as $name => [$label, $choices]) {
         $item = new Radio($name, $choices, $defaults[$name], $label);
         $form->addInput($item->addRule('required', "请选择{$label}。")

@@ -82,18 +82,22 @@ function simpleStarApprovedComments(string ...$fields): Query
         ->where('status = ? AND type = ?', 'approved', 'comment');
 }
 
-// 每篇只多读一条判断是否还有下一批。用时间和 ID 一起定位，避免同秒评论或新留言造成翻页重复。
+// 同一秒发表的评论用 ID 区分，翻页时排除已显示的边界，定位分享链接时包含目标本身。
+function simpleStarCommentRange(Query $query, array $cursor, bool $descending, bool $inclusive = false): Query
+{
+    $op = $descending ? '<' : '>';
+    $tie = $inclusive ? $op . '=' : $op;
+    return $query->where("created $op ? OR (created = ? AND coid $tie ?)", $cursor['created'], $cursor['created'], $cursor['coid']);
+}
+
+// 每篇只多读一条判断是否还有下一批。查询方向决定取哪一批，返回时始终从早到晚。
 function simpleStarCommentBatches(array $ids, int $limit, bool $descending, ?array $cursor = null, bool $inclusive = false): array
 {
     $db = Db::get();
     $order = $descending ? Db::SORT_DESC : Db::SORT_ASC;
     $base = simpleStarApprovedComments('cid', 'coid', 'author', 'authorId', 'ownerId', 'created', 'mail', 'url', 'text', 'parent')
         ->order('created', $order)->order('coid', $order)->limit($limit + 1);
-    if ($cursor) {
-        $op = $descending ? '<' : '>';
-        $tie = $inclusive ? $op . '=' : $op;
-        $base->where("created $op ? OR (created = ? AND coid $tie ?)", $cursor['created'], $cursor['created'], $cursor['coid']);
-    }
+    if ($cursor) simpleStarCommentRange($base, $cursor, $descending, $inclusive);
 
     $batches = $parents = $authors = [];
     // 每个子查询单独 LIMIT，避免一篇热门文章挤掉其他文章的评论，列表也不用逐篇往返数据库。
@@ -127,22 +131,23 @@ function simpleStarCommentBatches(array $ids, int $limit, bool $descending, ?arr
         }
     }
     foreach ($batches as $cid => $batch) {
+        $rows = $descending ? array_reverse($batch['comments']) : $batch['comments'];
         $batches[$cid]['comments'] = array_map(static fn($row) =>
-            simpleStarPublicComment($row, $authors[$cid][$row['parent']] ?? ''), $batch['comments']);
+            simpleStarPublicComment($row, $authors[$cid][$row['parent']] ?? ''), $rows);
     }
     return $batches;
 }
 
-function simpleStarComments(Archive $archive, int $limit, bool $descending): array
+function simpleStarComments(Archive $archive, int $limit, bool $startAtLatest): array
 {
     $ids = [];
     while ($archive->next()) {
         if (!$archive->hidden) $ids[] = (int) $archive->cid;
     }
-    return simpleStarCommentBatches($ids, $limit, $descending);
+    return simpleStarCommentBatches($ids, $limit, $startAtLatest);
 }
 
-function simpleStarReadComments(Archive $archive, int $limit, bool $descending): void
+function simpleStarReadComments(Archive $archive, int $limit): void
 {
     $request = $archive->request;
     $direction = $request->get('simplestar_comments');
@@ -172,9 +177,13 @@ function simpleStarReadComments(Archive $archive, int $limit, bool $descending):
     $cursor = $archive->hidden ? null : $db->fetchRow(simpleStarApprovedComments('coid', 'created')
         ->where('cid = ? AND coid = ?', $cid, $coid));
     if (!$cursor) $archive->response->throwJson(['ok' => false]);
-    $back = $direction === 'before';
-    $batch = simpleStarCommentBatches([$cid], $limit, $back ? !$descending : $descending, $cursor, $direction === 'target')[$cid];
-    if ($back) $batch['comments'] = array_reverse($batch['comments']);
+    $target = $direction === 'target';
+    $batch = simpleStarCommentBatches([$cid], $limit, $direction === 'before', $cursor, $target)[$cid];
+    if ($target) {
+        // 分享链接可能恰好指向最早一条，只判断前面是否还有公开评论。
+        $earlier = simpleStarApprovedComments('coid')->where('cid = ?', $cid)->limit(1);
+        $batch['hasBefore'] = (bool) $db->fetchRow(simpleStarCommentRange($earlier, $cursor, true));
+    }
     $archive->response->throwJson(['cid' => $cid] + $batch);
 }
 

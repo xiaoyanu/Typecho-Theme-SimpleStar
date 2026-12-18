@@ -200,13 +200,13 @@ async function previewGravatar(mail){
 const {mount:mountInteractions,reveal:revealComment}=simpleStarInteractions({
  posts:discussions,visitor,threaded:true,likeUrl:'like',
  get commentLimit(){return settings.commentLimit},
- get newestFirst(){return settings.commentOrder==='desc'},
+ get startAtLatest(){return settings.commentOrder==='desc'},
  loadComments({comments},direction,coid){
   const index=comments.findIndex(item=>item.coid===Number(coid));
   const back=direction==='before',limit=settings.commentLimit;
   const start=back?Math.max(0,index-limit):index+Number(direction==='after');
   const end=back?index:start+limit;
-  return {comments:comments.slice(start,end),hasMore:back?start>0:end<comments.length};
+  return {comments:comments.slice(start,end),hasBefore:start>0,hasMore:back?start>0:end<comments.length};
  },
  async request(url,data){
   if(url==='like'){
@@ -219,7 +219,7 @@ const {mount:mountInteractions,reveal:revealComment}=simpleStarInteractions({
   const now=new Date(),created=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,16);
   const comment={coid:++lastCommentId,author:data.get('author'),url:data.get('url'),text:data.get('text').trim(),replyTo,
    created,avatar:await previewGravatar(mail),get isFriend(){return isFriend(mail)}};
-  if(settings.commentOrder==='desc')comments.unshift(comment);else comments.push(comment);
+  comments.push(comment);
   return {comment};
  }
 });
@@ -432,7 +432,6 @@ function screenBody(){
 }
 function draw(){
  page.style.setProperty('--summary-lines',settings.lines);
- for(const post of discussions)post.comments.sort((a,b)=>settings.commentOrder==='desc'?b.coid-a.coid:a.coid-b.coid);
  controls();page.innerHTML=screenBody();
  const site='阿屿的小栈',bio=settings.bio.trim();
  document.title=state.page==='home'&&!state.category?site+(bio?' · '+bio:''):page.querySelector('h1').textContent+' · '+site;

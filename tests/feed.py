@@ -354,7 +354,7 @@ class Feed(SiteTest):
         self.assertLessEqual(post.locator(".comment-row").count(), 5)
         expect(post.locator(".says").last).to_have_text("相册留言999")
         expect(post.get_by_role("button", name="查看更多评论")).to_have_count(0)
-        post.get_by_role("button", name="查看前面的评论").click()
+        post.get_by_role("button", name="查看更早的评论").click()
         expect(post.locator(".says").first).to_have_text("相册留言992")
         post.get_by_role("button", name="收起评论").click()
         expect(post.locator(".says").first).to_have_text("相册留言1000")
@@ -408,45 +408,78 @@ class Feed(SiteTest):
         expect(comment.locator(".says")).to_have_text("新评论在折叠之外。")
         self.assertLessEqual(rows.count(), 5)
 
-    def test_comment_settings_sort_and_limit(self):
+    def test_latest_comments_page_back_in_chronological_order(self):
         self.login("options-theme.php")
         form = self.find("#editor")
         limit = form.locator('[name="commentLimit"]')
-        def save(order, value):
+        def save(latest, value):
             form.get_by_role("button", name="评论设置").click()
-            form.locator(f'[name="commentOrder"][value="{order}"]').check()
+            form.get_by_role("radio", name="优先展示最新的" if latest else "优先展示更早的").check()
             limit.fill(value)
             with self.page.expect_navigation():
                 form.locator('[type="submit"]').click()
             expect(limit).to_have_value(value)
-        expect(limit).to_have_value("5")
-        try:
-            save("desc", "2")
-            self.page.goto(HOME + "index.php/archives/5/", wait_until="domcontentloaded")
-            post = self.find("#post-5")
-            expect(post.locator(".says")).to_have_text(["相册留言999", "相册留言998"])
-            post.get_by_role("button", name="查看更多评论").click()
-            expect(post.locator(".says")).to_have_text(["相册留言999", "相册留言998", "相册留言997", "相册留言996"])
-            self.page.goto(HOME + "index.php/archives/3/", wait_until="domcontentloaded")
-            expect(self.find(".says").first).to_have_text("窗边的光线真好。")
-            expect(self.find(".comment-row p").last).to_contain_text("回复 小满")
-            self.page.goto(HOME + "index.php/archives/1/", wait_until="domcontentloaded")
-            self.find(".comments-more").click()
-            expect(self.find(".comment-row")).to_have_count(4)
+
+        def submit(text):
             self.find(".ellipsis").click()
             self.find(".action").get_by_text("评论", exact=True).click()
-            self.find(".comment-text").fill("展开后发表的留言")
+            self.find(".comment-text").fill(text)
             with self.page.expect_response("**/*simplestar_comment=1*") as sent:
                 self.find(".respond [type=submit]").click()
             self.assertTrue(sent.value.json()["ok"])
-            expect(self.find(".says").first).to_have_text("展开后发表的留言")
+            expect(self.find(".says").last).to_have_text(text)
+
+        expect(limit).to_have_value("5")
+        try:
+            save(True, "2")
+            expect(form.locator("#pageCount, #sample .samplePost")).to_have_text(
+                ["查看更早的评论", "小雨 · 12:06", "晴天 · 13:10"])
+            response = self.page.goto(HOME + "index.php/archives/5/", wait_until="domcontentloaded")
+            post = self.find("#post-5")
+            self.assertNotIn("相册留言997", response.text())
+            rows = post.locator(".says")
+            previous = post.get_by_role("button", name="查看更早的评论")
+            fold = post.get_by_role("button", name="收起评论")
+            expect(rows).to_have_text(["相册留言998", "相册留言999"])
+            expect(previous).to_be_visible()
+            expect(fold).to_be_hidden()
+            expect(post.locator(".comments-more")).to_be_hidden()
+            with self.page.expect_response("**/*simplestar_comments=before*") as earlier:
+                previous.click()
+            self.assertEqual([row["coid"] for row in earlier.value.json()["comments"]], [10996, 10997])
+            expect(rows).to_have_text(["相册留言996", "相册留言997", "相册留言998", "相册留言999"])
+            previous.click()
+            expect(rows).to_have_text([f"相册留言{i}" for i in range(994, 1000)])
+            fold.click()
+            expect(rows).to_have_text(["相册留言998", "相册留言999"])
+            expect(previous).to_be_visible()
+            self.page.evaluate("location.hash = 'comment-11000'")
+            expect(post.locator("#comment-11000")).to_be_focused()
+            expect(previous).to_be_hidden()
+            post.get_by_role("button", name="查看更多评论").click()
+            expect(rows).to_have_text(["相册留言1000", "相册留言1", "相册留言2", "相册留言3"])
+            self.page.goto(HOME + "index.php/archives/3/", wait_until="domcontentloaded")
+            expect(self.find(".comment-row p").first).to_contain_text("回复 小满")
+            expect(self.find(".says").last).to_have_text("窗边的光线真好。")
+            self.find(".comments-before").click()
+            expect(self.find(".comment-row")).to_have_count(3)
+            expect(self.find(".comments-before")).to_be_hidden()
+            self.page.goto(HOME + "index.php/archives/1/", wait_until="domcontentloaded")
+            expect(self.find(".comment-row")).to_have_count(2)
+            original = self.find(".says").all_text_contents()
+            self.find(".comments-before").click()
+            expect(self.find(".comment-row")).to_have_count(4)
+            submit("展开后发表的留言")
             expect(self.find(".comment-row")).to_have_count(5)
             self.find(".comments-fold").click()
-            expect(self.find(".comment-row")).to_have_count(2)
-            expect(self.find(".says").first).to_have_text("展开后发表的留言")
+            expect(self.find(".says")).to_have_text([original[-1], "展开后发表的留言"])
+            submit("折叠后发表的留言")
+            expect(self.find(".says")).to_have_text(["展开后发表的留言", "折叠后发表的留言"])
+            self.find(".comments-before").click()
+            expect(self.find(".says")).to_have_text([*original, "展开后发表的留言", "折叠后发表的留言"])
         finally:
             self.page.goto(HOME + "admin/options-theme.php")
-            save("asc", "5")
+            save(False, "5")
 
     def test_native_writer_emoji_and_preview(self):
         self.login("write-post.php")
@@ -1535,6 +1568,23 @@ class Feed(SiteTest):
         self.find("#post-3 .who").click()
         expect(self.page).to_have_url(HOME + "index.php/start-page.html")
         expect(self.find(".back")).to_have_text("回到首页")
+
+    def test_loading_earlier_posts_keeps_reading_position(self):
+        for width, height in [(1280, 900), (390, 844)]:
+            with self.subTest(width=width):
+                self.page.set_viewport_size({"width": width, "height": height})
+                self.page.goto(HOME, wait_until="domcontentloaded")
+                link = self.find(".older .next")
+                link.evaluate("el => el.scrollIntoView({block:'end'})")
+                last = self.find("#post-5")
+                bottom = last.evaluate("el => el.getBoundingClientRect().bottom")
+                link.click()
+                expect(self.find("#post-6")).to_be_attached()
+                new_bottom = last.evaluate("""async el => {
+                    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                    return el.getBoundingClientRect().bottom;
+                }""")
+                self.assertAlmostEqual(new_bottom, bottom, delta=1)
 
     def test_load_more_keeps_open_posts_and_uses_current_page_tokens(self):
         self.find("#post-4 .expand").click()

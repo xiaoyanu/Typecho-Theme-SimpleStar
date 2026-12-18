@@ -413,13 +413,13 @@ function simpleStarInteractions(options, signal) {
   }
 
   function setupThread(area, post, status) {
-    const {commentLimit, newestFirst} = options;
+    const {commentLimit, startAtLatest} = options;
     const box = area.querySelector('.reactions');
     const thread = node('div', 'thread');
     const list = node('div', 'comment-list');
     list.id = 'comments-' + area.dataset.area;
     const tools = node('div', 'comment-tools');
-    const previous = node('button', 'comments-before', '查看前面的评论');
+    const previous = node('button', 'comments-before', '查看更早的评论');
     const more = node('button', 'comments-more', '查看更多评论');
     const fold = node('button', 'comments-fold', '收起评论');
     for (const button of [previous, more, fold]) {
@@ -468,37 +468,39 @@ function simpleStarInteractions(options, signal) {
       return row;
     }
 
-    const initial = post.comments.slice(0, commentLimit);
+    const initial = startAtLatest ? post.comments.slice(-commentLimit) : post.comments.slice(0, commentLimit);
     let initiallyMore = !!post.hasMore || post.comments.length > initial.length;
-    let before = false, after = initiallyMore, pending;
+    let before, after, showingTarget, pending;
     function controls() {
       if (list.childElementCount && !thread.parentNode) box.append(thread);
       previous.hidden = !before;
       more.hidden = !after;
-      fold.hidden = !before && list.childElementCount <= commentLimit;
+      fold.hidden = !showingTarget && list.childElementCount <= commentLimit;
       tools.hidden = more.hidden && fold.hidden;
     }
     function reset() {
-      before = false;
-      after = initiallyMore;
+      showingTarget = false;
+      before = startAtLatest && initiallyMore;
+      after = !startAtLatest && initiallyMore;
       list.replaceChildren(...initial.map(rowFor));
       controls();
     }
     reset();
     function add(comment) {
-      // 首批已满时保持折叠。读者已经展开的批次则保留全部可见行。
-      const full = !before && !pending && list.childElementCount === commentLimit;
-      if (newestFirst || !initiallyMore) {
-        if (newestFirst) initial.unshift(comment);
-        else initial.push(comment);
-        if (initial.length > commentLimit) {
-          initial.pop();
-          initiallyMore = true;
-        }
+      // 更新收起时的首批。已展开的评论或正在翻页的边界要留在原处。
+      if (initial.length === commentLimit) {
+        initiallyMore = true;
+        if (startAtLatest) initial.shift();
       }
-      if (full) after = true;
-      // 尚有未读评论时保留当前阅读位置，不把刚发送的评论插在错误的时间段。
-      if (newestFirst ? before : after) {
+      if (initial.length < commentLimit) initial.push(comment);
+      if (!showingTarget && !pending && list.childElementCount === commentLimit) {
+        if (startAtLatest) {
+          list.firstElementChild.remove();
+          before = true;
+        } else after = true;
+      }
+      // 当前批次和新留言之间还有未加载的评论。
+      if (after) {
         const link = node('a', '', '查看评论');
         link.href = '#comment-' + comment.coid;
         status.replaceChildren('评论已发表。', link);
@@ -507,9 +509,7 @@ function simpleStarInteractions(options, signal) {
       }
       const row = rowFor(comment);
       row.classList.add('arriving');
-      if (newestFirst) list.prepend(row);
-      else list.append(row);
-      if (full) list.lastElementChild.remove();
+      list.append(row);
       controls();
     }
     async function load(direction, coid, signal) {
@@ -558,9 +558,9 @@ function simpleStarInteractions(options, signal) {
       pending?.abort();
       status.textContent = '';
       reset();
-      const target = after ? more : list.lastElementChild;
+      const target = before ? previous : after ? more : list.lastElementChild;
       if (!target) return;
-      if (!after) target.tabIndex = -1;
+      if (!before && !after) target.tabIndex = -1;
       target.focus({preventScroll:true});
       target.scrollIntoView({block:'nearest'});
     };
@@ -570,7 +570,8 @@ function simpleStarInteractions(options, signal) {
       if (initial.some(comment => comment.coid === coid)) return reset();
       const batch = await load('target', coid, signal);
       if (signal.aborted || batch.comments[0]?.coid !== coid) return;
-      before = true;
+      showingTarget = true;
+      before = batch.hasBefore;
       after = batch.hasMore;
       list.replaceChildren(...batch.comments.map(rowFor));
       controls();

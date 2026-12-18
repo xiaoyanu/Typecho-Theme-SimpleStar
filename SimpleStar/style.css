@@ -205,6 +205,8 @@ section#page{--top:clamp(17px,2.8cqi,28px);padding:var(--top) var(--gap) 0;min-w
 .row>[aria-expanded=true] svg{transform:rotate(180deg)}
 .row-body .expand{font-size:14px}
 .row,.post{scroll-margin-top:12px;overflow-anchor:none}
+/* 追加文章时分页和页脚会一起下移，避免浏览器跟着它们滚动。 */
+.older,.foot{overflow-anchor:none}
 .older{display:flex;justify-content:center;padding:17px 0 20px}
 .older button,.back{min-height:44px;gap:6px;font-size:14px;color:var(--link)}
 .foot{flex-wrap:wrap;gap:5px 16px;overflow-wrap:anywhere;padding:20px 0 23px;border-top:1px solid var(--line);color:var(--muted);font:12px/1.7 Arial,var(--cn)}
