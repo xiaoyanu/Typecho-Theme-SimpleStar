@@ -33,8 +33,11 @@ function simpleStarExcerpt(string $html, int $limit, int $lines = PHP_INT_MAX): 
     if (strpos($text, '[') !== false) {
         static $pattern;
         if ($pattern === null) {
-            preg_match("/const emojis = '([^']+)'/", file_get_contents(__DIR__ . '/emoji.js'), $names);
-            $pattern = isset($names[1]) ? '\[(?:' . str_replace(' ', '|', preg_quote($names[1], '/')) . ')\]|' : '';
+            preg_match('/const catalog\s*=\s*(\{.*?\});/s', file_get_contents(__DIR__ . '/emoji.js'), $match);
+            $packs = json_decode($match[1] ?? '', true) ?: [];
+            $names = array_merge(...array_values($packs));
+            $escaped = array_map(static fn($name) => preg_quote($name, '/'), $names);
+            $pattern = $escaped ? '\[(?:' . implode('|', $escaped) . ')\]|' : '';
         }
         $emoji = $pattern;
     }

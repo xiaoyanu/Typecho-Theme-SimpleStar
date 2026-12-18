@@ -1,8 +1,5 @@
 // 只扩展 Typecho 自带的 PageDown 工具栏，不接管第三方编辑器。
 const simpleStarWriter = (() => {
-  const source = new URL(document.currentScript.src);
-  const image = 'url("' + new URL('media/emoji.png' + source.search, source) + '")';
-
   function svg(shapes, size = 18) {
     return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
       'stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + shapes + '</svg>';
@@ -344,8 +341,10 @@ const simpleStarWriter = (() => {
         window.addEventListener('resize', position);
         window.addEventListener('scroll', position);
         position();
-        panel.firstElementChild.focus({preventScroll:true});
-        panel.scrollTop = 0;
+        const first = panel.querySelector('button[aria-pressed=true]') || panel.querySelector('button');
+        first.focus({preventScroll:true});
+        const list = panel.querySelector('.emoji-grid') || panel;
+        list.scrollTop = 0;
       };
       panel.onclick = event => {
         const button = event.target.closest('button');
@@ -356,10 +355,7 @@ const simpleStarWriter = (() => {
       return trigger;
     }
 
-    const emoji = picker('emoji', '表情', simpleStarEmoji.smile, panel => {
-      panel.style.setProperty('--emoji-image', image);
-      simpleStarEmoji.fill(panel);
-    }, button => {
+    const emoji = picker('emoji', '表情', simpleStarEmoji.smile, simpleStarEmoji.fill, button => {
       const token = button.firstElementChild.dataset.emojiText;
       // 连写的 [微笑][捂脸] 会被 HyperDown 当作引用链接。
       insert(editor ? token.replace(/[\[\]]/g, '\\$&') : token);
@@ -388,7 +384,6 @@ const simpleStarWriter = (() => {
 
     if (editor) {
       const preview = document.getElementById('wmd-preview');
-      preview.style.setProperty('--emoji-image', image);
       editor.hooks.chain('onPreviewRefresh', () => simpleStarEmoji.render(preview));
       editor.hooks.chain('makeButton', buttons => {
         const imageButton = document.getElementById('wmd-image-button');

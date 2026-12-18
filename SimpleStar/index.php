@@ -5,7 +5,7 @@
  *
  * @package SimpleStar
  * @author 周星星
- * @version 0.3.4
+ * @version 0.3.5
  * @link https://github.com/xiaoyanu/Typecho-Theme-SimpleStar
  * @since 1.3.0
  */
@@ -139,7 +139,7 @@ if ($partial) {
     </div>
 </aside>
 <?php } ?>
-<section id="page" aria-label="博客内容" tabindex="0" style="--summary-lines:<?= (int) $settings['lines'] ?>;--emoji-image:url('<?= $asset('media/emoji.png') ?>')">
+<section id="page" aria-label="博客内容" tabindex="0" style="--summary-lines:<?= (int) $settings['lines'] ?>">
     <?php if ($friendsPage): ?>
     <header class="head"><h1>友人帐</h1><?php if ($friends): ?><span class="count">共 <?= count($friends) ?> 位朋友</span><?php endif; ?></header>
     <?php if ($friendsIntro !== ''): ?>

@@ -1,13 +1,20 @@
-.wechat-emoji{display:inline-block;vertical-align:-.28em;width:1.43em;height:1.43em;margin-inline:1px;background-image:var(--emoji-image,url("media/emoji.png"));background-size:1000% 1100%;background-repeat:no-repeat;-webkit-user-select:none;user-select:none}
-:is(.emoji-list,#simplestar-emojis) .wechat-emoji{width:26px;height:26px;pointer-events:none}
+[data-emoji-text]{display:inline-block;vertical-align:-.28em;width:1.43em;height:1.43em;margin-inline:1px;background-repeat:no-repeat;-webkit-user-select:none;user-select:none}
+.wechat-emoji{background-image:var(--emoji-image)}
+.aru-emoji{background-image:var(--aru-image)}
+.emoji-grid [data-emoji-text]{width:26px;height:26px;pointer-events:none}
+:is(.emoji-list,#simplestar-emojis){grid-template-rows:auto minmax(0,1fr)}
+.emoji-packs{display:flex;gap:4px;border-bottom:1px solid var(--line,#e7e9eb);padding-bottom:5px;margin-bottom:4px}
+:is(.emoji-list,#simplestar-emojis) .emoji-packs button{height:29px;width:58px;color:var(--muted,#646b71);font:13px/1.4 system-ui,"Microsoft YaHei",sans-serif}
+:is(.emoji-list,#simplestar-emojis) .emoji-packs button[aria-pressed=true]{background:var(--soft,#eef1f3);color:var(--fg,#202326);font-weight:600}
+.emoji-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(37px,1fr));overflow-y:auto;overscroll-behavior:contain}
+:is(.emoji-list,#simplestar-emojis) .emoji-grid button{width:100%;height:38px}
+.emoji-grid button:focus-visible{outline-offset:-2px}
 :is(#simplestar-insert-emoji,#simplestar-insert-component),:is(#simplestar-emojis,#simplestar-components) button{display:grid;place-items:center;padding:0;margin:0;border:0;background:none;cursor:pointer;border-radius:5px}
 .simplestar-writer-tools{display:flex;gap:7px;margin:0 0 8px}
 :is(#simplestar-insert-emoji,#simplestar-insert-component){width:26px;height:26px;color:#777}
 #wmd-button-bar .wmd-button-row li:has(#simplestar-insert-emoji,#simplestar-insert-component){padding:0}
 :is(#simplestar-insert-emoji,#simplestar-insert-component)[aria-expanded=true]{color:#467b96}
 :is(#simplestar-emojis,#simplestar-components):not([hidden]){position:fixed;z-index:1100;display:grid;width:min(360px,calc(100vw - 16px));box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;padding:7px;border:1px solid #ddd;border-radius:11px;background:#fff;box-shadow:0 5px 22px #17242e22}
-#simplestar-emojis{grid-template-columns:repeat(auto-fit,minmax(38px,1fr))}
-#simplestar-emojis button{height:40px}
 #simplestar-components{grid-template-columns:repeat(4,minmax(0,1fr))}
 #simplestar-components button{align-content:center;gap:5px;height:64px;color:#42515b;font:12px/1.4 system-ui,"Microsoft YaHei",sans-serif}
 #simplestar-components svg{color:#426b84}
@@ -29,7 +36,7 @@ body:not(.fullscreen) #wmd-button-bar:has(#simplestar-insert-emoji){container:ss
 .fullscreen #wmd-button-bar .wmd-button-row:has(#simplestar-insert-emoji){height:26px;overflow:auto;white-space:nowrap;scrollbar-width:none}
 @media(prefers-reduced-motion:no-preference){
  :is(#simplestar-emojis,#simplestar-components):not([hidden]){animation:simplestar-picker .16s ease-out}
- :is(.emoji-list,#simplestar-emojis) button .wechat-emoji,#simplestar-components button svg{transition:transform .14s ease-out}
- :is(.emoji-list,#simplestar-emojis) button:is(:hover,:focus-visible) .wechat-emoji,#simplestar-components button:is(:hover,:focus-visible) svg{transform:scale(1.13)}
+ .emoji-grid button [data-emoji-text],#simplestar-components button svg{transition:transform .14s ease-out}
+ .emoji-grid button:is(:hover,:focus-visible) [data-emoji-text],#simplestar-components button:is(:hover,:focus-visible) svg{transform:scale(1.13)}
  @keyframes simplestar-picker{from{opacity:0;transform:translateY(-4px)}}
 }

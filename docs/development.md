@@ -102,9 +102,14 @@ python tests/mail.py -v
 
 ## 替换文章和评论表情
 
-[`emoji/`](../emoji/) 保存了 109 张独立的 PNG 原图。网站只加载 [合成图](../SimpleStar/media/emoji.png)，安装主题时无需上传原图或安装 Python。
+两套表情的原图分目录保存。网站按需加载各自的合成图，安装主题时无需上传原图或安装 Python。
 
-1. 在 `emoji/` 中替换要修改的图片，例如 `001_微笑.png`。建议使用 128 × 128 像素的透明 PNG。保留编号和文件名，让旧评论中的 `[微笑]` 仍能匹配该表情。
+| 表情包 | PNG 原图 | 合成图 |
+| --- | --- | --- |
+| 微信（109 个） | [emoji/wechat/](../emoji/wechat/) | [media/emoji.png](../SimpleStar/media/emoji.png) |
+| 阿鲁（38 个） | [emoji/aru/](../emoji/aru/) | [media/aru.png](../SimpleStar/media/aru.png) |
+
+1. 保留原文件名，替换对应的透明 PNG。微信表情使用正方形原图，例如 `emoji/wechat/001_微笑.png`。阿鲁表情可以是长方形，例如 `emoji/aru/smile.png`，脚本会等比缩放并居中。
 2. 在仓库根目录运行以下命令。首次使用时安装依赖，以后只需执行第二行。
 
    ```sh
@@ -112,9 +117,9 @@ python tests/mail.py -v
    python emoji/build.py
    ```
 
-3. 确认效果后，将修改的原图和 `SimpleStar/media/emoji.png` 一起提交。更新网站时只需替换主题下的 `media/emoji.png`。
+3. 确认效果后，将修改的原图和对应的合成图一起提交。
 
-脚本按 [共享表情列表](../SimpleStar/emoji.js) 核对文件名，再按每行 10 张、每格 64 × 64 像素合成。发现缺图或文件名不匹配时会停止，避免后面的表情错位。
+合成脚本和 PHP 摘要共用 [emoji.js](../SimpleStar/emoji.js) 中的 `catalog`，请保持这段数据符合 JSON 格式。微信按编号排列，阿鲁按文件名映射到带「阿鲁」前缀的名称。两套表情都按每行 10 张、每格 64 × 64 像素合成。脚本会核对两套原图后再更新文件。
 
 ## 打包与发布
 

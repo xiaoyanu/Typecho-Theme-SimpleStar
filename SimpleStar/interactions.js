@@ -158,7 +158,7 @@ function simpleStarInteractions(options, signal) {
     const content = range.commonAncestorContainer.closest?.('.comment-text, .says');
     if (!content || (event.type === 'cut' && !content.isContentEditable)) return;
     const fragment = range.cloneContents();
-    if (!fragment.querySelector('.wechat-emoji')) return;
+    if (!fragment.querySelector('[data-emoji-text]')) return;
     event.clipboardData.setData('text/plain', plainText(fragment));
     event.preventDefault();
     if (event.type === 'cut') {

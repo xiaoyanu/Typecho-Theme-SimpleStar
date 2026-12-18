@@ -135,6 +135,41 @@ class Touch(SiteTest):
         self.find("#post-7 .textrow").tap()
         self.check_inputs("#post-7 [name=protectPassword]", 1)
 
+    def test_comment_emoji_packs(self):
+        self.page.goto(HOME + "index.php/archives/6/")
+        self.find(".ellipsis").tap()
+        self.find(".action").get_by_text("评论", exact=True).tap()
+        picker = self.find(".emoji-list")
+        field = self.find(".comment-text")
+        toggle = self.find("[data-emoji]")
+        toggle.tap()
+        picker.get_by_role("button", name="阿鲁", exact=True).tap()
+        expect(picker.locator(".aru-emoji")).to_have_count(38)
+        picker.get_by_role("button", name="阿鲁微笑", exact=True).tap()
+        expect(field.locator(".aru-emoji")).to_be_visible()
+        expect(field).to_be_focused()
+        copied = field.evaluate("""el => {
+            getSelection().selectAllChildren(el);
+            const clipboardData = new DataTransfer();
+            el.dispatchEvent(new ClipboardEvent('copy', {clipboardData, bubbles:true, cancelable:true}));
+            return clipboardData.getData('text/plain');
+        }""")
+        self.assertEqual(copied, "[阿鲁微笑]")
+        self.page.keyboard.press("ArrowRight")
+        toggle.tap()
+        picker.get_by_role("button", name="微信", exact=True).tap()
+        picker.get_by_role("button", name="微笑", exact=True).tap()
+        self.find("[data-profile]").tap()
+        self.find("[name=author]").fill("远方")
+        self.find("[name=mail]").fill("reader@example.org")
+        with self.page.expect_response("**/*simplestar_comment=1*") as sent:
+            self.find(".respond [type=submit]").tap()
+        comment = sent.value.json()["comment"]
+        self.assertEqual(comment["text"], "[阿鲁微笑][微笑]")
+        self.page.reload()
+        row = self.find(f"#comment-{comment['coid']}")
+        expect(row.locator(".aru-emoji + .wechat-emoji")).to_be_visible()
+
     def test_settings_inputs(self):
         self.login("options-theme.php")
         self.page.set_viewport_size({"width": 320, "height": 568})
@@ -491,16 +526,21 @@ class Feed(SiteTest):
         text.fill("前选中后")
         text.evaluate("el => el.setSelectionRange(1, 3)")
         picker = self.find("#simplestar-emojis")
-        for name in ("微笑", "捂脸"):
+        for name in ("微笑", "捂脸", "阿鲁微笑"):
             button.click()
-            expect(picker.locator("button")).to_have_count(109)
+            expect(picker.locator(".wechat-emoji")).to_have_count(109)
+            if name == "阿鲁微笑":
+                picker.get_by_role("button", name="阿鲁", exact=True).click()
+                expect(picker.locator(".aru-emoji")).to_have_count(38)
+                expect(picker.locator(".wechat-emoji")).to_have_count(0)
             picker.get_by_role("button", name=name, exact=True).click()
             expect(text).to_be_focused()
             expect(picker).not_to_be_visible()
-        expect(text).to_have_value(r"前\[微笑\]\[捂脸\]后")
+        expect(text).to_have_value(r"前\[微笑\]\[捂脸\]\[阿鲁微笑\]后")
         self.assertEqual(text.evaluate("el => el.selectionStart"), len(text.input_value()) - 1)
         self.find('a[href="#wmd-preview"]').click()
         expect(self.find("#wmd-preview .wechat-emoji")).to_have_count(2)
+        expect(self.find("#wmd-preview .aru-emoji")).to_have_attribute("data-emoji-text", "[阿鲁微笑]")
         self.find('a[href="#wmd-editarea"]').click()
         self.page.set_viewport_size({"width": 320, "height": 640})
         button.click()
@@ -518,22 +558,27 @@ class Feed(SiteTest):
         self.assertTrue(cid.isdigit())
         self.page.goto(HOME + 'admin/write-post.php?cid=' + cid)
         expect(button).to_have_count(1)
-        expect(text).to_have_value(r"前\[微笑\]\[捂脸\]后")
+        expect(text).to_have_value(r"前\[微笑\]\[捂脸\]\[阿鲁微笑\]后")
         self.find('a[href="#wmd-preview"]').click()
         expect(self.find("#wmd-preview .wechat-emoji")).to_have_count(2)
+        expect(self.find("#wmd-preview .aru-emoji")).to_have_count(1)
 
     def test_emoji_in_excerpt_full_text_and_archive(self):
         post = self.find("#post-4")
         expect(post.locator(".post-summary .wechat-emoji")).to_have_count(2)
+        expect(post.locator(".post-summary .aru-emoji")).to_have_count(1)
         post.locator(".expand").click()
         expect(post.locator(".post-content .wechat-emoji")).to_have_count(2)
-        expect(post.locator("p code")).to_have_text("[微笑]")
-        expect(post.locator("code .wechat-emoji")).to_have_count(0)
+        expect(post.locator(".post-content .aru-emoji")).to_have_count(1)
+        expect(post.locator("p code")).to_have_text("[微笑][阿鲁微笑]")
+        expect(post.locator("code [data-emoji-text]")).to_have_count(0)
         post.locator(".details a").first.click()
         expect(self.find(".detail .post-content .wechat-emoji")).to_have_count(2)
+        expect(self.find(".detail .post-content .aru-emoji")).to_have_count(1)
         self.page.goto(HOME + "?simplestar_archive=1")
         post.locator(".textrow").click()
         expect(post.locator(".row-body .post-content .wechat-emoji")).to_have_count(2)
+        expect(post.locator(".row-body .post-content .aru-emoji")).to_have_count(1)
 
     def test_article_components(self):
         post = self.find('#post-4')
@@ -951,7 +996,7 @@ class Feed(SiteTest):
         expect(self.find('#editor')).to_be_visible()
         required = {"style.css", "scrollbar.css", "front.js", "interactions.js", "gallery.js", "avatar.svg", "cover.svg",
                     "emoji.css", "emoji.js", "motion.js",
-                    "emoji.png", "photoswipe.css", "photoswipe.umd.min.js", "photoswipe-lightbox.umd.min.js",
+                    "emoji.png", "aru.png", "photoswipe.css", "photoswipe.umd.min.js", "photoswipe-lightbox.umd.min.js",
                     "photoswipe-video-plugin.min.js", "admin.css", "admin.js", "settings.js", "icons.js",
                     "hyperdown.js", "purify.js"}
         self.assertLessEqual(required, assets.keys())
@@ -964,6 +1009,10 @@ class Feed(SiteTest):
         self.find('#simplestar-insert-emoji').click()
         expect(self.find('#simplestar-emojis')).to_be_visible()
         self.page.wait_for_function("performance.getEntriesByType('resource').some(e => e.name.includes('media/emoji.png'))")
+        self.assertNotIn('aru.png', assets)
+        self.find('#simplestar-emojis').get_by_role('button', name='阿鲁', exact=True).click()
+        self.page.wait_for_function("performance.getEntriesByType('resource').some(e => e.name.includes('media/aru.png'))")
+        self.assertEqual(assets['aru.png'], stamp)
         self.assertEqual({assets[key] for key in ('scrollbar.css', 'emoji.css', 'emoji.js', 'icons.js', 'writer.css', 'writer.js', 'emoji.png')}, {stamp})
 
     def test_short_lines_fold_on_next_page(self):
@@ -1611,7 +1660,7 @@ class Feed(SiteTest):
         article.locator("[name=author]").fill("远方")
         article.locator("[name=mail]").fill("reader@example.org")
         article.locator("[data-emoji]").click()
-        article.locator(".emoji-list button").first.click()
+        article.locator(".emoji-list").get_by_role("button", name="微笑", exact=True).click()
         article.locator(".respond [type=submit]").click()
         expect(article.locator(".thread p")).to_have_count(previous + 1)
         expect(article.locator(".thread")).to_contain_text(message)
