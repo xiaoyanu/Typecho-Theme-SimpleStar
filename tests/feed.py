@@ -296,6 +296,16 @@ class Feed(SiteTest):
                 self.assertEqual(heights[0] < heights[-1], liked)
                 self.assertTrue(any(min(heights)+1 < h < max(heights)-1 for h in heights), heights)
 
+    def test_comment_year_uses_site_time(self):
+        self.page.clock.set_fixed_time("2000-01-01T00:00:00Z")
+        self.page.goto(HOME + "index.php/archives/6/")
+        rows = self.find(".comment-row")
+        previous = rows.filter(has_text="年末留言").locator("time")
+        current = rows.filter(has_text="新年留言").locator("time")
+        year = previous.get_attribute("datetime")[:4]
+        expect(previous).to_have_text(f"{year}年12月31日 23:59")
+        expect(current).to_have_text("1月1日 00:00")
+
     def test_comments_are_bounded_on_server_and_fold_back(self):
         post = self.find("#post-5")
         rows = post.locator(".comment-row")
@@ -1191,7 +1201,6 @@ class Feed(SiteTest):
         first, second = rows.first, rows.nth(1)
         expect(first.locator(".friend-tag")).to_have_text("好友")
         expect(second.locator(".author-tag")).to_have_text("作者")
-        expect(first.locator("time")).to_have_text(re.compile(r"^\d+月\d+日 \d\d:\d\d$"))
         expect(second.locator("p")).to_contain_text("回复 小满：它已经")
         expect(first.locator("a")).to_have_count(1)
         expect(first).not_to_contain_text("↗")
@@ -1447,6 +1456,28 @@ class Feed(SiteTest):
         with self.page.expect_navigation(wait_until="domcontentloaded"):
             self.find("#post-7 .protected .submit").click()
         expect(self.find(".detail .post-content")).to_contain_text("保密内容")
+
+    def test_lightbox_blur_fades_while_photo_returns(self):
+        self.page.emulate_media(reduced_motion="no-preference")
+        self.find("#post-5 [data-image]").first.click()
+        lightbox = self.find(".pswp--open")
+        expect(lightbox).to_be_focused()
+        lightbox.evaluate("""el => {
+            const samples = window.blurSamples = [];
+            function sample() {
+                if (!el.isConnected) return;
+                const style = getComputedStyle(el);
+                const filter = style.backdropFilter || style.webkitBackdropFilter;
+                samples.push(parseFloat(filter.slice(5)) || 0);
+                requestAnimationFrame(sample);
+            }
+            sample();
+        }""")
+        self.page.keyboard.press("Escape")
+        expect(lightbox).not_to_be_visible()
+        samples = self.page.evaluate("window.blurSamples")
+        self.assertTrue(any(0 < blur < samples[0] for blur in samples), samples)
+        self.assertLess(samples[-1], 0.5, samples)
 
     def test_media_and_profile_navigation(self):
         expect(self.find("#post-3 .images button")).to_have_count(3)

@@ -5,7 +5,7 @@
  *
  * @package SimpleStar
  * @author 周星星
- * @version 0.3.2
+ * @version 0.3.3
  * @link https://github.com/xiaoyanu/Typecho-Theme-SimpleStar
  * @since 1.3.0
  */
@@ -61,6 +61,7 @@ $archive = $nativeArchive ? $this->is('front') : ($this->is('index') && !$single
 $isHome = $this->is('index') && !$archive && !$friendsPage;
 $homeFeed = $isHome && !$single;
 $stream = !$single && !$archive && $settings['layout'] === 'stream';
+$currentYear = (new \Typecho\Date())->year;
 $discussion = null;
 if ($friendsPage) {
     $heading = '友人帐';
@@ -74,6 +75,7 @@ if ($friendsPage) {
         'replyMail' => $options->commentsThreaded && \TypechoPlugin\SimpleStarPlugin\CommentMail::repliesEnabled(),
         'newestFirst' => $newestFirst,
         'commentLimit' => $commentLimit,
+        'currentYear' => $currentYear,
         'likeUrl' => \TypechoPlugin\SimpleStarPlugin\Plugin::actionUrl(),
         'token' => \Widget\Security::alloc()->getToken($this->request->getRequestUrl()),
         'posts' => [],
@@ -176,7 +178,7 @@ if ($partial) {
     <?php endif; ?>
     <?php
     $variables = [
-        '{year}' => (new \Typecho\Date())->year, '{site}' => $site,
+        '{year}' => $currentYear, '{site}' => $site,
         '{url}' => $options->siteUrl, '{author}' => $settings['author'], '{theme}' => 'SimpleStar', '{typecho}' => 'Typecho',
     ];
     $left = simpleStarFooterText($settings['footerLeft'], $variables);

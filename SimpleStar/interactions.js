@@ -98,6 +98,7 @@ async function simpleStarLoadComments(href, direction, coid, signal) {
 // 主题和静态预览共用交互。访客资料只从当前页面和 Typecho 记忆的字段中读取。
 function simpleStarInteractions(options, signal) {
   let {posts, visitor, threaded, likeUrl, request} = options;
+  const currentYear = String(options.currentYear ?? new Date().getFullYear());
   const threads = new WeakMap();
   request ||= submit;
   async function submit(url, values) {
@@ -452,8 +453,9 @@ function simpleStarInteractions(options, signal) {
       else if (comment.isFriend) meta.append(node('span', 'friend-tag', '好友'));
       // 按站点时区显示，避免浏览器再次转换时间。
       const [date, clock] = comment.created.split('T');
-      const [, month, day] = date.split('-');
-      const time = node('time', '', Number(month) + '月' + Number(day) + '日 ' + clock);
+      const [year, month, day] = date.split('-');
+      const prefix = year === currentYear ? '' : year + '年';
+      const time = node('time', '', prefix + Number(month) + '月' + Number(day) + '日 ' + clock);
       time.dateTime = comment.created;
       meta.append(time);
       const line = node('p', '');

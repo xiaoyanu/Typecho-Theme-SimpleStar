@@ -121,4 +121,11 @@ foreach ([7, 8, 9, 10] as $cid) {
 $db->query($db->insert('table.comments')->rows([
     'cid' => 5, 'coid' => 12011, 'author' => '访客', 'text' => '待审核留言', 'status' => 'waiting', 'created' => $now - 10,
 ]));
+// 按站点时区在元旦零点前后各留一条评论。
+$newYear = gmmktime(0, 0, 0, 1, 1, (int) (new Typecho\Date())->year) - Typecho\Date::$timezoneOffset;
+foreach ([$newYear - 60 => '年末留言', $newYear => '新年留言'] as $created => $text) {
+    $db->query($db->insert('table.comments')->rows([
+        'cid' => 6, 'author' => '读者', 'text' => $text, 'created' => $created,
+    ]));
+}
 $db->query('COMMIT');

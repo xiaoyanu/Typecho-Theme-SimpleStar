@@ -79,6 +79,9 @@ const simpleStarGallery = (() => {
       autoplay: false,
       videoAttributes: {controls: '', playsinline: '', muted: '', preload: 'metadata'}
     });
+    lightbox.on('closingAnimationStart', () => {
+      lightbox.pswp.element.classList.add('pswp--closing');
+    });
     // 快速关掉灯箱或系统拦截自动播放时，play() 会被拒绝，仍可使用原生播放按钮。
     lightbox.on('contentActivate', ({content}) => {
       if (content.type === 'video' && content.element) content.element.play().catch(() => {});
