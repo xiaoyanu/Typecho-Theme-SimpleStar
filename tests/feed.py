@@ -1460,6 +1460,36 @@ class Feed(SiteTest):
             self.find("#post-7 .protected .submit").click()
         expect(self.find(".detail .post-content")).to_contain_text("保密内容")
 
+    def test_lightbox_blur_starts_with_photo_zoom(self):
+        self.page.emulate_media(reduced_motion="no-preference")
+        self.page.evaluate("""() => {
+            const observer = new MutationObserver(() => {
+                const el = document.querySelector('.pswp--open');
+                if (!el) return;
+                observer.disconnect();
+                const style = getComputedStyle(el);
+                const blur = () => parseFloat((style.backdropFilter || style.webkitBackdropFilter).slice(5)) || 0;
+                window.blurSamples = [blur()];
+                window.pswp.on('openingAnimationStart', () => {
+                    window.blurSamples.push(blur());
+                    const animation = el.getAnimations().find(a => a.animationName === 'pswp-blur');
+                    if (!animation) return;
+                    animation.currentTime = window.pswp.options.showAnimationDuration / 2;
+                    window.blurSamples.push(blur());
+                    animation.currentTime = 0;
+                });
+                window.pswp.on('openingAnimationEnd', () => window.blurSamples.push(blur()));
+            });
+            observer.observe(document.body, {childList: true});
+        }""")
+        self.find("#post-5 [data-image]").first.click()
+        expect(self.find(".pswp--open")).to_be_focused()
+        samples = self.page.evaluate("window.blurSamples")
+        self.assertEqual(samples[:2], [0, 0], samples)
+        self.assertEqual(len(samples), 4, samples)
+        self.assertTrue(0 < samples[2] < 10, samples)
+        self.assertAlmostEqual(samples[3], 10, delta=0.1)
+
     def test_lightbox_blur_fades_while_photo_returns(self):
         self.page.emulate_media(reduced_motion="no-preference")
         self.find("#post-5 [data-image]").first.click()

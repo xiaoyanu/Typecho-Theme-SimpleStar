@@ -79,6 +79,10 @@ const simpleStarGallery = (() => {
       autoplay: false,
       videoAttributes: {controls: '', playsinline: '', muted: '', preload: 'metadata'}
     });
+    // PhotoSwipe 会先创建灯箱并等待缩略图解码，等放大动画开始再模糊背景。
+    lightbox.on('openingAnimationStart', () => {
+      lightbox.pswp.element.classList.add('pswp--blurred');
+    });
     lightbox.on('closingAnimationStart', () => {
       lightbox.pswp.element.classList.add('pswp--closing');
     });
