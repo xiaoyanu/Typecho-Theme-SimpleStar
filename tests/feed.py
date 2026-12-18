@@ -626,10 +626,11 @@ class Feed(SiteTest):
             for secret in ['回复限定内容', '会员限定内容', 'secret-image.jpg']:
                 self.assertFalse(secret in response.text(), path)
         self.assertEqual(self.page.request.get(HOME, params={'simplestar_search': '会员限定内容'}).json(), [])
-        self.page.goto(url)
+        # Windows WebKit 可能一直等待正文中的 VP9 视频，权限检查以正文就绪为准。
+        self.page.goto(url, wait_until='domcontentloaded')
         self.comment('#post-4', '查看限定内容')
         expect(self.find('.post-content')).to_contain_text('回复限定内容')
-        self.page.reload()
+        self.page.reload(wait_until='domcontentloaded')
         expect(self.find('.post-content')).to_contain_text('回复限定内容')
         self.assertNotIn('会员限定内容', self.page.content())
         other = self.browser.new_context()
@@ -638,7 +639,7 @@ class Feed(SiteTest):
         finally:
             other.close()
         self.login('write-post.php')
-        self.page.goto(url)
+        self.page.goto(url, wait_until='domcontentloaded')
         expect(self.find('.post-content')).to_contain_text('会员限定内容')
 
     def test_writer_pickers_share_toolbar_and_panel_layout(self):
@@ -1162,12 +1163,14 @@ class Feed(SiteTest):
         sidebar = self.find(".sidebar")
         sidebar.evaluate("el => window.originalSidebar = el")
         sidebar.get_by_text("归档").click()
+        self.page.wait_for_url(HOME + "?simplestar_archive=1", wait_until="commit")
         expect(self.find(".head h1")).to_have_text("归档")
         with self.page.expect_response("**/archives/3/?simplestar_fragment=1") as fragment:
             self.find("#post-3 .textrow").click()
         self.assertTrue(fragment.value.ok)
         expect(self.find("#post-3 .row-body .images button")).to_have_count(3, timeout=10000)
         self.find("#post-4 .textrow").click()
+        expect(self.find("#post-4 .post-content strong")).to_have_text("长文结尾")
         self.comment("#post-4", "切换页面后评论")
         sidebar.get_by_text("关于").click()
         expect(self.find(".detail#post-2")).to_be_visible()
@@ -1462,22 +1465,31 @@ class Feed(SiteTest):
         self.find("#post-5 [data-image]").first.click()
         lightbox = self.find(".pswp--open")
         expect(lightbox).to_be_focused()
+        # 按动画进度取样，避免无头浏览器漏帧时错过结束前的画面。
         lightbox.evaluate("""el => {
-            const samples = window.blurSamples = [];
-            function sample() {
-                if (!el.isConnected) return;
-                const style = getComputedStyle(el);
-                const filter = style.backdropFilter || style.webkitBackdropFilter;
-                samples.push(parseFloat(filter.slice(5)) || 0);
-                requestAnimationFrame(sample);
-            }
-            sample();
+            window.blurSamples = [];
+            window.pswp.on('closingAnimationStart', () => {
+                const animation = el.getAnimations().find(a => a.animationName === 'pswp-unblur');
+                if (!animation) return;
+                const duration = window.pswp.options.hideAnimationDuration;
+                animation.pause();
+                for (const time of [0, duration / 2, duration]) {
+                    animation.currentTime = time;
+                    const style = getComputedStyle(el);
+                    const filter = style.backdropFilter || style.webkitBackdropFilter;
+                    window.blurSamples.push(parseFloat(filter.slice(5)) || 0);
+                }
+                animation.currentTime = 0;
+                animation.play();
+            });
         }""")
         self.page.keyboard.press("Escape")
         expect(lightbox).not_to_be_visible()
         samples = self.page.evaluate("window.blurSamples")
-        self.assertTrue(any(0 < blur < samples[0] for blur in samples), samples)
-        self.assertLess(samples[-1], 0.5, samples)
+        self.assertEqual(len(samples), 3, samples)
+        self.assertAlmostEqual(samples[0], 10, delta=0.1)
+        self.assertTrue(0 < samples[1] < samples[0], samples)
+        self.assertLess(samples[2], 0.5, samples)
 
     def test_media_and_profile_navigation(self):
         expect(self.find("#post-3 .images button")).to_have_count(3)
@@ -1619,12 +1631,19 @@ class Feed(SiteTest):
             const sample = () => [dialog.offsetHeight, Number(getComputedStyle(dialog).opacity)];
             const frames = [sample()];
             dialog.querySelector('[data-close-search]').click();
-            while (dialog.offsetHeight && frames.length < 100) {
+            const animation = dialog.getAnimations().find(a => a.animationName === 'search-out');
+            if (!animation) return frames;
+            const duration = animation.effect.getTiming().duration;
+            animation.pause();
+            for (const time of [0, duration / 2, duration]) {
+                animation.currentTime = time;
                 frames.push(sample());
-                await new Promise(requestAnimationFrame);
             }
+            animation.currentTime = 0;
+            animation.play();
             return frames;
         }""")
+        self.assertEqual(len(frames), 4, frames)
         self.assertTrue(all(h == frames[0][0] for h, _ in frames), frames)
         self.assertTrue(any(0 < opacity < 1 for _, opacity in frames), frames)
         expect(self.find("#search")).not_to_be_visible()
@@ -1648,7 +1667,10 @@ class Feed(SiteTest):
         self.find("#search input").fill("唯一线索")
         self.find("#hits .result").filter(has_text="唯一线索").click()
         self.page.wait_for_url(HOME + "index.php/page/2/#post-6", wait_until="commit")
-        expect(self.find("#post-6.post mark")).to_have_text("唯一线索")
+        # 地址切换后还要异步加载并展开全文，之后才能检查关键词高亮。
+        content = self.find("#post-6.post .post-content")
+        content.wait_for(state="visible")
+        expect(content.locator("mark")).to_have_text("唯一线索")
         expect(self.find('nav a[aria-current="page"]')).to_have_text("首页")
         expect(self.find("#post-6.post")).to_be_in_viewport()
         self.assertEqual(self.page.url, HOME + "index.php/page/2/#post-6")
