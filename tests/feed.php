@@ -40,9 +40,9 @@ function greet() {
 }
 ```
 
-[collapse title="默认收起" status="false"]折叠内容[/collapse]
+[collapse title="**默认收起**" status="false"]折叠内容[/collapse]
 [collapse title="默认展开"]展开内容[/collapse]
-[button color="#315d72" icon="download" url="https://example.org/?a=1&b=2" target="_blank"]访问链接[/button]
+[button color="#315d72" icon="download" url="https://example.org/?a=1&b=2" target="_blank"]**访问链接**[/button]
 [video url="/usr/uploads/test/desk.webm" pic="/usr/uploads/test/desk.webp"]
 [post cid="3"]
 [post cid="10"]
@@ -55,7 +55,7 @@ function greet() {
 
   [2]: /usr/uploads/test/workspace.webp
 
-[goal title="今年的小目标"]
+[goal title="**今年的小目标**"]
 
 [item check="true"]早睡[/item]
 [item check="false"]早起[/item]
@@ -63,12 +63,12 @@ function greet() {
 [item start="2021-01-02" end="2021-10-1"] 每天锻炼30分钟 [/item]
 [item start="2099-1-1" end="2099-2-1"]未来计划[/item]
 [/goal]
-[timeline type="small" title="大事记" start="开始" end="结束"]
+[timeline type="small" title="*大事记*" start="**开始**" end="结束"]
 [item date="2020-03-20"]远程办公[/item]
 [item]出去旅行[/item]
 [/timeline]
 [tabs]
-[tab name="一" active="false"]标签内容一[/tab]
+[tab name="**一**" active="false"]标签内容一[/tab]
 [tab name="二" active="true"][scode type="green"]标签内容二[/scode][/tab]
 [/tabs]
 MD;

@@ -1,6 +1,7 @@
 <?php
 
 use Typecho\Cookie;
+use Typecho\Common;
 use Typecho\Date;
 use Typecho\Db;
 use TypechoPlugin\SimpleStarPlugin\Plugin;
@@ -137,6 +138,17 @@ REGEX;
         return $attrs;
     }
 
+    private static function inlineMarkdown(string $text): string
+    {
+        $text = trim($text);
+        if ($text === '') return '';
+        $parser = new \Utils\HyperDown();
+        $parser->enableHtml(false);
+        $html = (string) $parser->makeHtml($text);
+        $html = preg_replace('~</?p>~i', '', $html) ?? '';
+        return Common::stripTags($html, '<br><strong><b><em><i><del><s><code>');
+    }
+
     private static function single(string $name, array $a, Contents $post): string
     {
         if ($name === 'login') {
@@ -170,14 +182,14 @@ REGEX;
         $a = $node['attrs'];
         $body = trim($node['html']);
         $children = $node['children'];
-        $title = simpleStarEscape($a['title'] ?? '');
+        $title = self::inlineMarkdown($a['title'] ?? '');
         switch ($node['name']) {
             case 'button':
                 $color = $a['color'] ?? '';
                 $style = preg_match('/^(?:#[a-f0-9]{3}|#[a-f0-9]{6}|[a-z]{1,20})$/iD', $color) ? ' style="--ss-color:' . $color . '"' : '';
                 $icon = $a['icon'] ?? '';
                 if ($icon !== '') $icon = isset(simpleStarIcons()[$icon]) ? simpleStarIcon($icon, 16) : simpleStarEscape($icon);
-                $label = $icon . simpleStarEscape(html_entity_decode(strip_tags($body), ENT_QUOTES | ENT_HTML5));
+                $label = $icon . Common::stripTags($body, '<br><strong><b><em><i><del><s><code>');
                 $url = $a['url'] ?? '';
                 if (!simpleStarValidUrl($url) && !preg_match('/^mailto:[^\s]+$/iD', $url)) {
                     return '<span class="ss-button"' . $style . '>' . $label . '</span>';
@@ -235,9 +247,9 @@ REGEX;
     {
         $timeline = $name === 'timeline';
         $class = $timeline && ($a['type'] ?? '') === 'small' ? ' ss-small' : '';
-        $title = simpleStarEscape($a['title'] ?? ($timeline ? '时间线' : '计划表'));
+        $title = self::inlineMarkdown($a['title'] ?? ($timeline ? '时间线' : '计划表'));
         $out = '<section class="ss-' . $name . $class . '"><h3>' . $title . '</h3>';
-        if ($timeline && isset($a['start'])) $out .= '<small>' . simpleStarEscape($a['start']) . '</small>';
+        if ($timeline && isset($a['start'])) $out .= '<small>' . self::inlineMarkdown($a['start']) . '</small>';
         $out .= '<ol>';
         foreach ($children as $item) {
             $attrs = $item['attrs'];
@@ -247,7 +259,7 @@ REGEX;
                 $done = strtolower($attrs['check']) === 'true';
                 $out .= '<input type="checkbox" disabled aria-label="已完成"' . ($done ? ' checked' : '') . '>';
             }
-            $when = $date === '' ? '' : '<small>' . simpleStarEscape($date) . '</small>';
+            $when = $date === '' ? '' : '<small>' . self::inlineMarkdown($date) . '</small>';
             if ($timeline) $out .= $when;
             $out .= '<div>' . $item['html'] . ($timeline ? '' : $when) . '</div>';
             $progress = $timeline ? null : self::goalProgress($attrs);
@@ -256,7 +268,7 @@ REGEX;
             }
             $out .= '</li>';
         }
-        return $out . '</ol>' . ($timeline && isset($a['end']) ? '<small>' . simpleStarEscape($a['end']) . '</small>' : '') . '</section>';
+        return $out . '</ol>' . ($timeline && isset($a['end']) ? '<small>' . self::inlineMarkdown($a['end']) . '</small>' : '') . '</section>';
     }
 
     private static function tabs(array $tabs): string
@@ -275,7 +287,7 @@ REGEX;
             $key = $id . '-' . $i;
             $list .= '<button type="button" role="tab" id="' . $key . '" aria-controls="' . $key . '-panel"'
                 . ($active === $i ? ' aria-selected="true"' : ' aria-selected="false" tabindex="-1"') . '>'
-                . simpleStarEscape($tab['attrs']['name'] ?? ('标签页 ' . ($i + 1))) . '</button>';
+                . self::inlineMarkdown($tab['attrs']['name'] ?? ('标签页 ' . ($i + 1))) . '</button>';
             $panels .= '<div role="tabpanel" id="' . $key . '-panel" aria-labelledby="' . $key . '" tabindex="0"'
                 . ($active === $i ? '' : ' hidden') . '>' . $tab['html'] . '</div>';
         }

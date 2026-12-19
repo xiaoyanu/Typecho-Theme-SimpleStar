@@ -596,6 +596,7 @@ class Feed(SiteTest):
         expect(code.locator('.hljs-keyword').first).to_be_visible()
         expect(post.locator('details[open] summary')).to_have_text('默认展开')
         expect(post.locator('details:not([open]) summary')).to_have_text('默认收起')
+        expect(post.locator('details:not([open]) summary strong')).to_have_text('默认收起')
         collapse = post.locator('.ss-collapse').first
         for opened in (True, False):
             heights = collapse.evaluate("""async el => {
@@ -609,19 +610,24 @@ class Feed(SiteTest):
             expect(collapse).to_have_js_property('open', opened)
         expect(post.locator('.ss-button')).to_have_attribute('href', 'https://example.org/?a=1&b=2')
         expect(post.locator('.ss-button svg')).to_have_count(1)
+        expect(post.locator('.ss-button strong')).to_have_text('访问链接')
         expect(post.locator('.post-content video')).to_have_attribute('poster', '/usr/uploads/test/desk.webp')
         expect(post.locator('.ss-post')).to_contain_text('窗边的新工位')
         expect(post).not_to_contain_text('未来标题')
         expect(post.locator('.ss-album img')).to_have_count(3)
         expect(post.locator('.ss-goal li')).to_have_count(5)
+        expect(post.locator('.ss-goal > h3 strong')).to_have_text('今年的小目标')
         expect(post.locator('.ss-goal label')).to_have_text(['50%', '100%', '0%'])
         expect(post.locator('.ss-goal li').filter(has_text='每天锻炼30分钟').locator('progress')).to_have_attribute('value', '100')
         expect(post.locator('.ss-timeline li')).to_have_count(2)
+        expect(post.locator('.ss-timeline > h3 em')).to_have_text('大事记')
+        expect(post.locator('.ss-timeline > small').first.locator('strong')).to_have_text('开始')
         event = post.locator('.ss-timeline li').first
         self.assertGreater(event.locator('div').bounding_box()['y'], event.locator('small').bounding_box()['y'])
         self.assertNotEqual(event.evaluate("el => getComputedStyle(el, '::before').content"), 'none')
         expect(post.locator('.ss-scode')).to_have_css('border-left-width', '1px')
         expect(post.get_by_role('tabpanel')).to_have_text('标签内容二')
+        expect(post.get_by_role('tab', name='一').locator('strong')).to_have_text('一')
         post.get_by_role('tab', name='一').click()
         expect(post.get_by_role('tabpanel')).to_have_text('标签内容一')
         post.get_by_role('tab', name='一').press('ArrowRight')
