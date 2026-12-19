@@ -1016,7 +1016,7 @@ class Feed(SiteTest):
         self.assertEqual({assets[key] for key in ('scrollbar.css', 'emoji.css', 'emoji.js', 'icons.js', 'writer.css', 'writer.js', 'emoji.png')}, {stamp})
 
     def test_short_lines_fold_on_next_page(self):
-        self.find(".older .next").click()
+        self.find(".older .next").scroll_into_view_if_needed()
         summary = self.find("#post-6 .post-summary .copy")
         expect(summary).to_have_text("第一行\n第二行\n第三行\n第四行\n第五行\n第六行…")
         expect(self.find("#post-6")).not_to_contain_text("唯一线索")
@@ -1115,6 +1115,8 @@ class Feed(SiteTest):
         self.assertEqual((current_frame, current_profile), (frame, profile))
         self.assertLess(current_cover, cover)
         self.assertEqual(self.page.evaluate('scrollY'), 0)
+        self.find('.older .next').scroll_into_view_if_needed()
+        expect(self.find('.older .next')).to_have_count(0)
         self.find('.foot').scroll_into_view_if_needed()
         expect(self.find('.foot')).to_be_in_viewport(ratio=0.99)
         self.assertEqual(positions()[:2], [frame, profile])
@@ -1469,14 +1471,14 @@ class Feed(SiteTest):
             fallback.scroll_into_view_if_needed()
             expect(fallback.locator("img")).to_have_count(0)
             expect(fallback).to_have_text("小")
-            self.find(".older .next").click()
+            self.find(".older .next").scroll_into_view_if_needed()
             expect(self.find("#post-6 .face")).to_be_visible()
             for image in self.find(".face").all():
                 expect(image).to_have_attribute("src", "/usr/uploads/test/workspace.webp")
                 self.assertTrue(image.evaluate("el => el.offsetWidth === el.offsetHeight"))
             self.page.route("**/workspace.webp", lambda route: route.abort())
             self.page.reload(wait_until="domcontentloaded")
-            self.find(".older .next").click()
+            self.find(".older .next").scroll_into_view_if_needed()
             for selector in [".bio", "#post-3", "#post-6"]:
                 expect(self.find(selector + " .face")).to_have_attribute("src", re.compile(r"/media/avatar\.svg\?t=\d+$"))
         finally:
@@ -1635,11 +1637,12 @@ class Feed(SiteTest):
             with self.subTest(width=width):
                 self.page.set_viewport_size({"width": width, "height": height})
                 self.page.goto(HOME, wait_until="domcontentloaded")
-                link = self.find(".older .next")
-                link.evaluate("el => el.scrollIntoView({block:'end'})")
+                expect(self.find("#post-6")).to_have_count(0)
                 last = self.find("#post-5")
-                bottom = last.evaluate("el => el.getBoundingClientRect().bottom")
-                link.click()
+                bottom = last.evaluate("""el => {
+                    document.querySelector('.older .next').scrollIntoView({block:'end'});
+                    return el.getBoundingClientRect().bottom;
+                }""")
                 expect(self.find("#post-6")).to_be_attached()
                 new_bottom = last.evaluate("""async el => {
                     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -1647,10 +1650,61 @@ class Feed(SiteTest):
                 }""")
                 self.assertAlmostEqual(new_bottom, bottom, delta=1)
 
+    def test_older_posts_auto_load_each_page_once(self):
+        self.login("options-theme.php")
+        size = self.find('#editor [name="pageSize"]')
+        original = size.input_value()
+
+        def save(value):
+            self.find('#editor [aria-controls="display"]').click()
+            size.fill(value)
+            with self.page.expect_navigation():
+                self.find('#editor [type="submit"]').click()
+
+        # 管理员可看到私密文章，单独用访客页面验证三页公开动态。
+        reader = self.browser.new_page()
+        reader.on("pageerror", lambda error: self.errors.append(str(error)))
+        reader.route("https://gravatar.com/**", lambda route: route.fulfill(path=ROOT / "preview/media/cat.webp"))
+        try:
+            save("2")
+            requests = []
+
+            def record(req):
+                if "simplestar_fragment" in req.url:
+                    requests.append(urlsplit(req.url).path)
+
+            reader.on("request", record)
+            reader.goto(HOME, wait_until="domcontentloaded")
+            expect(reader.locator(".post")).to_have_count(2)
+            for count in (4, 6):
+                reader.locator(".older .next").scroll_into_view_if_needed()
+                expect(reader.locator(".post")).to_have_count(count)
+            expect(reader.locator(".older")).to_have_text("查看归档")
+            self.assertEqual(requests, ["/index.php/page/2/", "/index.php/page/3/"])
+        finally:
+            reader.close()
+            save(original)
+
+    def test_older_posts_auto_load_failure_allows_manual_retry(self):
+        self.page.route("**/page/2/?simplestar_fragment=1", lambda route: route.abort(), times=1)
+        link = self.find(".older .next")
+        link.scroll_into_view_if_needed()
+        expect(self.find(".older .load-error a")).to_have_attribute("href", link.get_attribute("href"))
+        link.click()
+        expect(self.find("#post-6")).to_be_attached()
+        expect(self.find(".older .load-error")).to_have_count(0)
+
+    def test_older_posts_without_intersection_observer(self):
+        self.page.add_init_script("window.IntersectionObserver = undefined")
+        self.page.reload(wait_until="domcontentloaded")
+        self.find(".older .next").click()
+        expect(self.find("#post-6")).to_be_attached()
+        self.assertEqual(self.page.url, HOME)
+
     def test_load_more_keeps_open_posts_and_uses_current_page_tokens(self):
         self.find("#post-4 .expand").click()
         expect(self.find("#post-4 strong")).to_be_visible()
-        self.find(".older .next").click()
+        self.find(".older .next").scroll_into_view_if_needed()
         expect(self.find("#post-6")).to_be_visible()
         self.assertEqual(self.page.url, HOME)
         expect(self.find("#post-4 strong")).to_be_visible()
@@ -1842,7 +1896,7 @@ class Feed(SiteTest):
         more.click()
         expect(self.find(".topics")).to_be_hidden()
         expect(self.find(".head .back")).to_have_text("全部文章")
-        self.find(".older .next").click()
+        self.find(".older .next").scroll_into_view_if_needed()
         expect(self.find(".post")).to_have_count(5)
         self.assertFalse(self.page.evaluate("document.documentElement.scrollWidth > innerWidth"))
 
@@ -2032,6 +2086,8 @@ class Feed(SiteTest):
             expect(self.find("#post-4 .post-content strong")).to_have_text("长文结尾")
             self.find("#post-4 .expand").click()
             expect(self.find("#post-4 .post-content")).not_to_be_visible()
+            self.find(".older .next").click()
+            expect(self.find("#post-6.row")).to_be_attached()
         finally:
             layout("stream")
 

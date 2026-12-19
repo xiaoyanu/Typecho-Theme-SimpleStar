@@ -210,10 +210,12 @@
     container.querySelectorAll('.post-summary,.post-content').forEach(prepareContent);
     shortPosts.forEach((body, i) => simpleStarWrapSummary(body, texts[i]));
   }
+  const observeFeed = simpleStarMotion.createFeedObserver(more);
   function mountPage() {
     pageLifetime?.abort();
     pageLifetime = new AbortController();
     simpleStarMotion.bindBackTop(page, pageLifetime.signal);
+    observeFeed(page);
     fallbackImages(page);
     const data = page.querySelector(':scope > #discussion-data');
     discussion = data && JSON.parse(data.textContent);
@@ -344,7 +346,7 @@
       const articles = [...content.children].filter(node => node.matches('article[data-post]'));
       const older = link.closest('.older');
       const next = content.querySelector('.older');
-      if (!articles.length || !next) throw new Error();
+      if (!next || !articles.some(article => !document.getElementById(article.id))) throw new Error();
       for (const article of articles) {
         if (document.getElementById(article.id)) continue;
         older.before(article);
@@ -357,6 +359,7 @@
       const prev = older.querySelector('.prev');
       if (prev) next.prepend(prev);
       older.replaceWith(next);
+      observeFeed(page);
     });
   }
 

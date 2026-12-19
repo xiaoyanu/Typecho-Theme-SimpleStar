@@ -107,6 +107,22 @@ const simpleStarMotion = (() => {
     });
     window.addEventListener('popstate', close);
   }
+  function createFeedObserver(load) {
+    if (!window.IntersectionObserver) return () => {};
+    // 默认视口会同时考虑双栏正文的裁剪和单栏页面的滚动。
+    const observer = new IntersectionObserver(entries => {
+      for (const {target, isIntersecting} of entries) {
+        if (!isIntersecting || !target.isConnected) continue;
+        observer.unobserve(target);
+        load(target);
+      }
+    });
+    return page => {
+      observer.disconnect();
+      const next = page.querySelector(':scope > .post + .older > :is(.next,[data-more])');
+      if (next) observer.observe(next);
+    };
+  }
   function bindBackTop(page, signal) {
     const button = document.getElementById('back-top');
     // 双栏只滚动正文，单栏滚动整个窗口。切换页面时一起解除旧监听。
@@ -158,5 +174,5 @@ const simpleStarMotion = (() => {
     };
     return close;
   }
-  return {disclose, toggleDetails, swap, stop, bindSidebar, bindBackTop, searchDialog};
+  return {disclose, toggleDetails, swap, stop, bindSidebar, bindBackTop, createFeedObserver, searchDialog};
 })();

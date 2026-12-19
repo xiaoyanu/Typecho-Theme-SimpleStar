@@ -326,14 +326,29 @@ function cover(){
 function homeIds(){
  return posts.map((_,i)=>i).filter(i=>!state.category||posts[i].cat===state.category);
 }
+function feedRows(ids,start){
+ const stream=state.mode==='stream';
+ const limit=state.limit;
+ return ids.slice(start,limit).map(i=>stream?story(i):row(i)).join('')+
+ `<div class="older">${ids.length>limit?`<button data-more>${stream?'更早的动态':'更多文章'} ${icon('down',16)}</button>`:`<button data-nav="archive">查看归档 ${icon('go',16)}</button>`}</div>`;
+}
 function home(){
  const ids=homeIds();
  const stream=state.mode==='stream',cap=state.category||(stream?'最近动态':'最近更新');
- const limit=state.limit;
  const meta=state.category?`<button class="back" data-nav="home">全部文章 ${icon('right',15)}</button>`:`<span class="count">共 ${ids.length} 篇文章</span>`;
- return (stream&&!state.category?cover():'')+`<header class="head"><h1>${cap}</h1>${meta}</header>`+
- ids.slice(0,limit).map(i=>stream?story(i):row(i)).join('')+
- `<div class="older">${ids.length>limit?`<button data-more>${stream?'更早的动态':'更多文章'} ${icon('down',16)}</button>`:`<button data-nav="archive">查看归档 ${icon('go',16)}</button>`}</div>`;
+ return (stream&&!state.category?cover():'')+`<header class="head"><h1>${cap}</h1>${meta}</header>`+feedRows(ids,0);
+}
+const observeFeed=simpleStarMotion.createFeedObserver(loadOlder);
+function loadOlder(button){
+ const start=state.limit;
+ state.limit+=settings.pageSize;
+ button.closest('.older').outerHTML=feedRows(homeIds(),start);
+ for(const post of [...page.querySelectorAll(':scope > article')].slice(start)){
+  if(post.matches('.post'))wrapPost(post);
+  mountInteractions(post);
+  post.classList.add('arriving');
+ }
+ observeFeed(page);
 }
 const searchDialog=document.querySelector('#search'),searchInput=searchDialog.querySelector('input');
 const closeSearch=simpleStarMotion.searchDialog(searchDialog);
@@ -430,15 +445,17 @@ function screenBody(){
   return title+`<article class="detail">${content}<button data-nav="home" class="back">${icon('prev',16)}回到首页</button></article>`;
  }
 }
+function wrapPost(post){
+ const i=Number(post.dataset.post);
+ if(!articles[i].folded)simpleStarWrapSummary(document.getElementById('body-'+i),articles[i].text);
+}
 function draw(){
  page.style.setProperty('--summary-lines',settings.lines);
  controls();page.innerHTML=screenBody();
  const site='阿屿的小栈',bio=settings.bio.trim();
  document.title=state.page==='home'&&!state.category?site+(bio?' · '+bio:''):page.querySelector('h1').textContent+' · '+site;
- for(const post of page.querySelectorAll('.post')){
-  const i=Number(post.dataset.post);
-  if(!articles[i].folded)simpleStarWrapSummary(document.getElementById('body-'+i),articles[i].text);
- }
+ page.querySelectorAll('.post').forEach(wrapPost);
+ observeFeed(page);
  const footer=document.createElement('footer');
  footer.className='foot';
  footer.append(ThemePreview.footer(settings));
@@ -484,12 +501,7 @@ document.addEventListener('click',e=>{
  if('image'in d||'video'in d){openGallery(el);return}
  if('expand'in d){toggleFull(el);return}
  if('row'in d){toggleRow(el);return}
- if('more'in d){
-  const start=state.limit;
-  state.limit+=settings.pageSize;draw();
-  [...page.querySelectorAll('[data-post]')].slice(start).forEach(post=>post.classList.add('arriving'));
-  return;
- }
+ if('more'in d){loadOlder(el);return}
  if('device'in d){state.phone=d.device==='phone';controls();return}
  if('mode'in d){state.mode=d.mode;if(state.page!=='home')resetHome();else state.limit=settings.pageSize}
  else if('nav'in d){resetHome();state.page=d.nav}
