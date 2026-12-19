@@ -15,7 +15,7 @@ foreach (['👩🏾‍💻', '👨‍👩‍👧‍👦', '🇨🇳', '☀️', 
 }
 check(simpleStarExcerpt("<p>一 &amp; 二</p><p>三<br>四</p>", 4) === ["一 & 二\n三…", true], 'HTML and whitespace');
 check(simpleStarExcerpt('甲[微笑][捂脸]乙', 3) === ['甲[微笑][捂脸]…', true], 'Keep complete SimpleStar emoji at the cutoff');
-check(simpleStarExcerpt('甲[微笑][阿鲁微笑]乙', 3) === ['甲[微笑][阿鲁微笑]…', true], 'Keep mixed emoji packs at the cutoff');
+check(simpleStarExcerpt('甲[微笑][阿鲁微笑][抖音aileaile]乙', 4) === ['甲[微笑][阿鲁微笑][抖音aileaile]…', true], 'Keep mixed emoji packs at the cutoff');
 check(simpleStarExcerpt('[阿鲁未知]', 2) === ['[阿…', true], 'Unknown Aru names stay literal');
 check(simpleStarExcerpt('[普通文字]', 2) === ['[普…', true], 'Only count known emoji labels as one glyph');
 check(simpleStarExcerpt('<style>body{}</style>正文<script>text</script>', 2) === ['正文', false], 'Visible text only');

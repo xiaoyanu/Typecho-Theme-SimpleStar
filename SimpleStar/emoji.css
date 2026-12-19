@@ -1,6 +1,7 @@
 [data-emoji-text]{display:inline-block;vertical-align:-.28em;width:1.43em;height:1.43em;margin-inline:1px;background-repeat:no-repeat;-webkit-user-select:none;user-select:none}
 .wechat-emoji{background-image:var(--emoji-image)}
 .aru-emoji{background-image:var(--aru-image)}
+.douyin-emoji{background-image:var(--douyin-image)}
 .emoji-grid [data-emoji-text]{width:26px;height:26px;pointer-events:none}
 :is(.emoji-list,#simplestar-emojis){grid-template-rows:auto minmax(0,1fr)}
 .emoji-packs{display:flex;gap:4px;border-bottom:1px solid var(--line,#e7e9eb);padding-bottom:5px;margin-bottom:4px}

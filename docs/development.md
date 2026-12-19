@@ -102,14 +102,15 @@ python tests/mail.py -v
 
 ## 替换文章和评论表情
 
-两套表情的原图分目录保存。网站按需加载各自的合成图，安装主题时无需上传原图或安装 Python。
+三套表情的原图分目录保存。网站按需加载各自的合成图，安装主题时无需上传原图或安装 Python。
 
 | 表情包 | PNG 原图 | 合成图 |
 | --- | --- | --- |
 | 微信（109 个） | [emoji/wechat/](../emoji/wechat/) | [media/emoji.png](../SimpleStar/media/emoji.png) |
 | 阿鲁（38 个） | [emoji/aru/](../emoji/aru/) | [media/aru.png](../SimpleStar/media/aru.png) |
+| 抖音（414 个） | [emoji/douyin/](../emoji/douyin/) | [media/douyin.png](../SimpleStar/media/douyin.png) |
 
-1. 保留原文件名，替换对应的透明 PNG。微信表情使用正方形原图，例如 `emoji/wechat/001_微笑.png`。阿鲁表情可以是长方形，例如 `emoji/aru/smile.png`，脚本会等比缩放并居中。
+1. 保留原文件名，替换对应的透明图片。微信表情使用正方形原图，例如 `emoji/wechat/001_微笑.png`。阿鲁和抖音表情可以是长方形，例如 `emoji/aru/smile.png` 或 `emoji/douyin/aileaile.png`，脚本会按文件内容识别 PNG 或 WebP，再等比缩放并居中。抖音表情使用带「抖音」前缀的原文件名作为方括号名称，例如 `[抖音aileaile]`。
 2. 在仓库根目录运行以下命令。首次使用时安装依赖，以后只需执行第二行。
 
    ```sh
@@ -119,7 +120,7 @@ python tests/mail.py -v
 
 3. 确认效果后，将修改的原图和对应的合成图一起提交。
 
-合成脚本和 PHP 摘要共用 [emoji.js](../SimpleStar/emoji.js) 中的 `catalog`，请保持这段数据符合 JSON 格式。微信按编号排列，阿鲁按文件名映射到带「阿鲁」前缀的名称。两套表情都按每行 10 张、每格 64 × 64 像素合成。脚本会核对两套原图后再更新文件。
+合成脚本和 PHP 摘要共用 [emoji.js](../SimpleStar/emoji.js) 中的 `catalog`，请保持这段数据符合 JSON 格式。微信按编号排列，阿鲁按文件名映射到带「阿鲁」前缀的名称。三套表情都按每行 10 张、每格 64 × 64 像素合成。脚本会核对三套原图后再更新文件。
 
 ## 打包与发布
 
