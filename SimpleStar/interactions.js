@@ -178,7 +178,7 @@ function simpleStarInteractions(options, signal) {
   }
   // 在评论和回复按钮打开新编辑器之前处理外部点击，保留当前点击目标的焦点。
   document.addEventListener('click', event => {
-    if (!editor || editor.form.contains(event.target) || event.target.closest('a.comment-avatar')) return;
+    if (!editor || event.target.closest('.composer-body,a.comment-avatar')) return;
     if (event.target.closest('.ellipsis,.action,.comment-tools,.comments-before') && editor.form.parentElement?.contains(event.target)) return;
     editor.close(false);
   }, {capture: true, signal});
@@ -206,7 +206,8 @@ function simpleStarInteractions(options, signal) {
     const form = node('form', 'composer');
     form.noValidate = true;
     form.method = 'post';
-    form.innerHTML = `
+    const body = node('div', 'composer-body');
+    body.innerHTML = `
       <div class="reply-target" hidden><span></span><button type="button">取消回复</button></div>
       <div class="comment-text" contenteditable="true" role="textbox" aria-label="评论内容" aria-multiline="true" aria-required="true"></div>
       <div class="visitor-fields" hidden>
@@ -221,6 +222,7 @@ function simpleStarInteractions(options, signal) {
         ${options.replyMail ? '<label class="reply-mail"><input type="checkbox" name="simplestar_notify" value="1">有回复时邮件通知我</label>' : ''}
         <button type="submit">发送</button>
       </div>`;
+    form.append(body);
     const text = form.querySelector('.comment-text');
     const send = form.querySelector('[type=submit]');
     const info = form.querySelector('.visitor-fields');

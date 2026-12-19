@@ -237,14 +237,14 @@ SimpleStar 直接使用 Typecho 的普通文章，不需要新增文章类型。
 
 ## 最新版本
 
-当前最新版本是 **0.3.12**。
+当前最新版本是 **0.3.13**。
 
-### 0.3.12 的主要变化
+### 0.3.13 的主要变化
 
-- 评论框点击空白处关闭时增加收缩淡出动画，动画结束后再移除评论框
-- 关闭评论框时继续保留未发送的草稿，切换到其他评论目标时不会残留旧编辑器
+- 修复点击空白处关闭评论框时，页面先停顿、再向上跳动的问题
+- 评论框连同边框和上方间距一起平滑收起，未发送的草稿仍会保留
 
-查看完整更新内容请前往 [SimpleStar 0.3.12 Release](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases/tag/0.3.12)。
+查看完整更新内容请前往 [SimpleStar 0.3.13 Release](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases/tag/0.3.13)。
 
 ## 在线预览
 

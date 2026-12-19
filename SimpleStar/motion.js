@@ -8,7 +8,7 @@ const simpleStarMotion = (() => {
   reduced.addEventListener('change', () => {
     if (reduced.matches) running.forEach(cancel => cancel());
   });
-  function resize(element, start, end, open, onFinish) {
+  function resize(element, start, end, open, onFinish, fill = 'none') {
     const done = () => {
       element.removeAttribute('inert');
       running.delete(element);
@@ -20,7 +20,7 @@ const simpleStarMotion = (() => {
       : [{height:start+'px', opacity:open ? .55 : 1, overflow:'clip'},
          {height:end+'px', opacity:element.inert ? 0 : 1, overflow:'clip'}];
     const animation = element.animate(frames, {
-      duration: open ? 240 : 165,
+      duration: open ? 240 : 165, fill,
       easing: 'cubic-bezier(.22,.75,.25,1)'
     });
     animation.onfinish = animation.oncancel = done;
@@ -69,7 +69,7 @@ const simpleStarMotion = (() => {
     const start = element.getBoundingClientRect().height;
     stop(element);
     element.inert = true;
-    resize(element, start, 0, false, onFinish);
+    resize(element, start, 0, false, onFinish, 'forwards');
   }
   function bindSidebar(sidebar) {
     let more;

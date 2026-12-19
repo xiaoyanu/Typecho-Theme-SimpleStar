@@ -541,7 +541,11 @@ class Feed(SiteTest):
         picker = self.find("#simplestar-emojis")
         for name in ("微笑", "捂脸", "阿鲁微笑", "抖音aileaile"):
             button.click()
-            expect(picker.locator(".wechat-emoji")).to_have_count(109)
+            if name == "抖音aileaile":
+                # 重新打开面板时保留上次选中的表情包。
+                expect(picker.locator(".aru-emoji")).to_have_count(38)
+            else:
+                expect(picker.locator(".wechat-emoji")).to_have_count(109)
             if name == "阿鲁微笑":
                 picker.get_by_role("button", name="阿鲁", exact=True).click()
                 expect(picker.locator(".aru-emoji")).to_have_count(38)
@@ -1033,6 +1037,12 @@ class Feed(SiteTest):
 
         self.page.on("request", record)
         self.page.reload(wait_until="domcontentloaded")
+        # 首页样本只含微信和阿鲁表情，切换评论面板后才会请求抖音合成图。
+        self.find("#post-3 .comment-row .says").first.click()
+        self.find("[data-emoji]").click()
+        with self.page.expect_request("**/media/douyin.png?*"):
+            self.find(".emoji-list").get_by_role("button", name="抖音", exact=True).click()
+        self.find(".bio").click(position={"x": 5, "y": 5})
         self.find("#post-3 [data-image]").first.click()
         expect(self.find(".pswp--open")).to_be_visible()
         self.page.keyboard.press("Escape")
@@ -1389,6 +1399,38 @@ class Feed(SiteTest):
         self.page.wait_for_function('scrollY === 0')
         expect(back_top).to_be_hidden()
         expect(self.find('.bio')).to_be_in_viewport()
+
+    def test_comment_close_collapses_all_space_before_removal(self):
+        self.page.emulate_media(reduced_motion="no-preference")
+        self.find("#post-3 .comment-row .says").first.click()
+        self.find(".comment-text").fill("保留这条草稿")
+        heights = self.find(".composer").evaluate("""async form => {
+            const post = form.closest('.post');
+            const height = () => post.getBoundingClientRect().height;
+            await Promise.all(form.getAnimations().map(a => a.finished));
+            const samples = [height()];
+            document.querySelector('.bio').click();
+            const closing = form.getAnimations().find(a => a.playState === 'running');
+            closing.pause();
+            for (const progress of [.5, .9, 1]) {
+                closing.currentTime = closing.effect.getTiming().duration * progress;
+                samples.push(height());
+            }
+            closing.finish();
+            await new Promise(resolve => closing.addEventListener('finish', resolve, {once:true}));
+            return [...samples, height()];
+        }""")
+        start, middle, late, end, removed = heights
+        self.assertGreater(start, middle)
+        self.assertGreater(middle, late)
+        self.assertAlmostEqual(late, removed, delta=2)
+        self.assertAlmostEqual(end, removed, delta=0.5)
+        expect(self.find(".composer")).to_have_count(0)
+        self.page.emulate_media(reduced_motion="reduce")
+        self.find("#post-3 .comment-row .says").first.click()
+        expect(self.find(".comment-text")).to_have_text("保留这条草稿")
+        self.find(".bio").click(position={"x": 5, "y": 5})
+        self.assertEqual(self.find(".composer").count(), 0)
 
     def test_whole_comment_replies_except_linked_avatar(self):
         rows = self.find("#post-3 .comment-row")

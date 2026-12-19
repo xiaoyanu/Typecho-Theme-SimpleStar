@@ -155,9 +155,11 @@ section#page:focus{outline:none}
 .comment-content p{text-wrap:pretty}
 .thread .says{white-space:pre-wrap}
 [data-area] [hidden]{display:none!important}
-.composer{container:composer / inline-size;position:relative;margin:10px 0 0;border:1px solid var(--line);border-radius:9px;padding:8px 10px 6px;background:var(--surface);--hint:#878f99;font-size:var(--comment-size);line-height:1.5}
-[data-appearance=dark] .composer{--hint:#adb5bd}
-.composer:focus-within{border-color:color-mix(in srgb,var(--muted) 28%,var(--line))}
+/* 外层连同上方间距一起收至零，内层保留边框和内边距。 */
+.composer{display:flow-root}
+.composer-body{container:composer / inline-size;position:relative;margin:10px 0 0;border:1px solid var(--line);border-radius:9px;padding:8px 10px 6px;background:var(--surface);--hint:#878f99;font-size:var(--comment-size);line-height:1.5}
+[data-appearance=dark] .composer-body{--hint:#adb5bd}
+.composer-body:focus-within{border-color:color-mix(in srgb,var(--muted) 28%,var(--line))}
 .comment-text{position:relative;min-height:3em;max-height:210px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text;outline:none}
 .comment-text[data-empty]::before{content:"评论";position:absolute;top:0;left:2px;color:var(--hint);pointer-events:none;user-select:none}
 .composer input::placeholder{color:var(--hint);opacity:1}
@@ -271,7 +273,7 @@ html:has(dialog[open]){overflow:hidden}
 article[data-post][tabindex="-1"]:focus,.comment-row[tabindex="-1"]:focus{outline:none}
 @media(prefers-reduced-motion:no-preference){
  :root{--ease-out:cubic-bezier(.22,.75,.25,1);--quick:.15s ease-out;--enter:.22s var(--ease-out)}
- body,#frame,#layout,aside,.head,.post,.foot,.topics,.cover,.comment-avatar,.thread,.comment-row,.composer,.visitor-fields input,.field,.row-body,.friends-intro,.friend-avatar{
+ body,#frame,#layout,aside,.head,.post,.foot,.topics,.cover,.comment-avatar,.thread,.comment-row,.composer-body,.visitor-fields input,.field,.row-body,.friends-intro,.friend-avatar{
   transition:background-color .22s,color .22s,border-color .22s,box-shadow .22s
  }
  #frame :is(a,button,.ellipsis span),.bio p,.copy,.details,.byline,.count,.comment-meta time,.friend small,.respond,.part{
