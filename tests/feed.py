@@ -299,7 +299,7 @@ class Feed(SiteTest):
     def test_article_title_links_to_detail_page(self):
         post = self.find("#post-3")
         title = post.locator(".article-title")
-        expect(title).to_have_text("家里的橘猫")
+        expect(title).to_have_text("窗边的新工位")
         self.assertEqual(title.get_attribute("href"), post.locator(".details a").first.get_attribute("href"))
         title.click()
         expect(self.find(".detail#post-3")).to_be_visible()
@@ -634,6 +634,25 @@ class Feed(SiteTest):
         expect(post.locator('pre .hljs-keyword').first).to_be_visible()
         post.locator('.details a').first.click()
         expect(self.find('.detail pre .hljs-keyword').first).to_be_visible()
+
+    def test_article_components_fit_single_lines_and_nested_panels(self):
+        self.page.goto(HOME + 'index.php/archives/4/', wait_until='domcontentloaded')
+        post = self.find('.post-content')
+        for width in (1280, 390, 320):
+            self.page.set_viewport_size({'width': width, 'height': 800})
+            for selector in ('.ss-button', '.ss-post', '.ss-collapse summary', '.ss-scode',
+                             '[role=tab]', '.ss-gate', '.ss-goal li', '.ss-timeline li'):
+                with self.subTest(width=width, component=selector):
+                    item = post.locator(selector).first
+                    height = item.bounding_box()['height']
+                    self.assertLessEqual(height, 42 if selector != '.ss-timeline li' else 54)
+                    if selector in ('.ss-button', '.ss-post', '.ss-collapse summary', '[role=tab]'):
+                        self.assertGreaterEqual(height, 32)
+                    self.assertTrue(item.evaluate('el => el.scrollWidth <= el.clientWidth'))
+            panel = post.get_by_role('tabpanel')
+            # 提示框独占标签页时，首尾不应再叠加块间距。
+            padding = panel.bounding_box()['height'] - panel.locator('.ss-scode').bounding_box()['height']
+            self.assertLessEqual(padding, 24)
 
     def test_goal_bars_line_up_with_different_percentages(self):
         self.page.goto(HOME + 'index.php/archives/4/', wait_until='domcontentloaded')
