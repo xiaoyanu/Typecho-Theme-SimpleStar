@@ -237,15 +237,14 @@ SimpleStar 直接使用 Typecho 的普通文章，不需要新增文章类型。
 
 ## 最新版本
 
-当前最新版本是 **0.3.11**。
+当前最新版本是 **0.3.12**。
 
-### 0.3.11 的主要变化
+### 0.3.12 的主要变化
 
-- 新增「抖音」表情包，文章和评论可在微信、阿鲁、抖音三套表情之间切换
-- 抖音表情共 414 个，支持在编辑器、评论、正文、摘要和归档中使用
-- 抖音表情原图支持按内容识别 PNG 和 WebP，并统一生成主题合成图
+- 评论框点击空白处关闭时增加收缩淡出动画，动画结束后再移除评论框
+- 关闭评论框时继续保留未发送的草稿，切换到其他评论目标时不会残留旧编辑器
 
-查看完整更新内容请前往 [SimpleStar 0.3.11 Release](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases/tag/0.3.11)。
+查看完整更新内容请前往 [SimpleStar 0.3.12 Release](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases/tag/0.3.12)。
 
 ## 在线预览
 

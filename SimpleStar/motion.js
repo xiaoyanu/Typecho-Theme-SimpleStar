@@ -65,6 +65,12 @@ const simpleStarMotion = (() => {
     }
     resize(panel, start, end, open);
   }
+  function remove(element, onFinish) {
+    const start = element.getBoundingClientRect().height;
+    stop(element);
+    element.inert = true;
+    resize(element, start, 0, false, onFinish);
+  }
   function bindSidebar(sidebar) {
     let more;
     function close() {
@@ -174,5 +180,5 @@ const simpleStarMotion = (() => {
     };
     return close;
   }
-  return {disclose, toggleDetails, swap, stop, bindSidebar, bindBackTop, createFeedObserver, searchDialog};
+  return {disclose, toggleDetails, remove, stop, bindSidebar, bindBackTop, createFeedObserver, swap, searchDialog};
 })();

@@ -1424,6 +1424,16 @@ class Feed(SiteTest):
         first.locator(".says").evaluate("el => {getSelection().selectAllChildren(el); el.click()}")
         expect(self.find(".composer")).to_have_count(0)
         self.page.evaluate("getSelection().removeAllRanges()")
+        self.find("#post-3 .ellipsis").click()
+        self.find("#post-3").get_by_text("评论", exact=True).click()
+        self.find(".comment-text").fill("点击空白处关闭")
+        self.find(".bio").click(position={"x": 5, "y": 5})
+        self.assertTrue(self.page.evaluate("""() => {
+            const form = document.querySelector('.composer');
+            return form && form.getAnimations().some(animation => animation.playState === 'running');
+        }"""))
+        self.page.wait_for_timeout(220)
+        expect(self.find(".composer")).to_have_count(0)
         second.locator("p b").click()
         expect(self.find(".reply-target span")).to_have_text("回复 阿屿")
         self.find(".comment-text").fill("给新同事留点空间。")

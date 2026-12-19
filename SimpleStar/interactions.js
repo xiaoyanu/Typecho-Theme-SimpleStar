@@ -197,7 +197,11 @@ function simpleStarInteractions(options, signal) {
   }, {signal});
 
   function compose(area, post, parent) {
-    editor?.close(false);
+    document.querySelectorAll('.composer[data-closing]').forEach(form => {
+      simpleStarMotion.stop(form);
+      form.remove();
+    });
+    editor?.close(false, true);
     parent ??= post.draftParent;
     const form = node('form', 'composer');
     form.noValidate = true;
@@ -315,10 +319,14 @@ function simpleStarInteractions(options, signal) {
       showEmoji(false);
       insert(format(button.firstElementChild.dataset.emojiText));
     };
-    function close(restoreFocus = true) {
+    function close(restoreFocus = true, immediate = false) {
       post.draftParent = post.draft?.trim() ? parent : null;
       if (!post.draft?.trim()) delete post.draftNotify;
-      form.remove();
+      if (immediate) form.remove();
+      else {
+        form.dataset.closing = '';
+        simpleStarMotion.remove(form, () => form.remove());
+      }
       editor = null;
       if (restoreFocus) area.querySelector('.ellipsis')?.focus({preventScroll:true});
     }
