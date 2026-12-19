@@ -61,7 +61,7 @@ if (!$rows->have()): ?>
                 </div>
             <?php endif; ?>
             <?php if ($summary): ?>
-                <div class="post-summary">
+                <div class="post-summary"<?= $summary['extra'] ? ' data-more-images' : '' ?>>
                     <?php if ($summary['text'] !== ''): ?><p class="copy"><?= simpleStarEscape($summary['text']) ?></p><?php endif; ?>
                     <?= $summary['media'] ?>
                 </div>

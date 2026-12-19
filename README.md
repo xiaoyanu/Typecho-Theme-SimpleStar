@@ -237,15 +237,15 @@ SimpleStar 直接使用 Typecho 的普通文章，不需要新增文章类型。
 
 ## 最新版本
 
-当前最新版本是 **0.3.9**。
+当前最新版本是 **0.3.10**。
 
-### 0.3.9 的主要变化
+### 0.3.10 的主要变化
 
-- 电脑和手机上的按钮、引用文章、提示框、收缩框和标签卡更紧凑
-- 计划表和时间线缩小了标题、行距和图标，手机上仍分行显示进度条
-- 减少组件嵌套时的重复留白，已有文章自动应用新样式
+- 朋友圈式列表中的单张配图按原比例缩小，横图和竖图都能看全，多张配图仍使用正方形缩略图
+- 文字和配图写在同一段、使用 Markdown 标题或点击「全文」时，配图遵循相同的展示规则
+- 计划表、时间线和收缩框的标题，以及标签名称和按钮文字支持行内 Markdown
 
-查看完整更新内容请前往 [SimpleStar 0.3.9 Release](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases/tag/0.3.9)。
+查看完整更新内容请前往 [SimpleStar 0.3.10 Release](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases/tag/0.3.10)。
 
 ## 在线预览
 

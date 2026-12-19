@@ -281,7 +281,7 @@ article[data-post][tabindex="-1"]:focus,.comment-row[tabindex="-1"]:focus{outlin
  .cover img,.face{transition:filter .25s,transform var(--enter)}
  #frame :is(nav a,nav button,.topics button,.topics a,.ellipsis,.respond button,.friend,.images button,[data-appearance]):active{scale:.97}
  @media(hover:hover){
-  .images button:hover img,a.pic:hover img{transform:scale(1.035)}
+  .images:not(.single-photo) button:hover img,a.pic:hover img{transform:scale(1.035)}
   .friend:hover svg{transform:translate(2px,-2px)}
   #hits .result:hover>svg{transform:translateX(3px)}
   .older :is(.next,[data-more]):hover svg{transform:translateY(2px)}
@@ -457,3 +457,6 @@ a.expand{text-decoration:none;width:fit-content;align-items:center;gap:6px}
 #frame .row-body[inert]{display:block!important}
 .detail mark{background:var(--match);color:inherit}
 .images button :is(img,video){width:100%;height:100%;object-fit:cover}
+.images.single-photo{display:block;width:fit-content;max-width:100%;--photo-size:clamp(144px,42vw,220px)}
+.images.single-photo button{display:block;aspect-ratio:auto;max-width:100%}
+.images.single-photo img{width:auto;height:auto;max-width:var(--photo-size);max-height:var(--photo-size);object-fit:contain}

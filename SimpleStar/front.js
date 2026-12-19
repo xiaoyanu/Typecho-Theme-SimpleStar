@@ -106,9 +106,38 @@
   }
 
   const mediaSelector = 'img[src],video[src],video:has(source[src])';
-  // 只将连续的独立媒体合并成九宫格，保留段落、图注、行内链接和作者的排版。
+  // Markdown 的普通换行会把配图留在文字段内。按原顺序拆开，保留链接和组件内部的图片。
+  function separatePhotos(body) {
+    for (const block of body.querySelectorAll(':scope > :is(p,h1,h2,h3,h4,h5,h6):has(> img[src])')) {
+      const nodes = [...block.childNodes];
+      if (block.nodeName === 'P' && nodes.every(node => node.matches?.(mediaSelector + ',br') ||
+          (node.nodeType === Node.TEXT_NODE && !node.textContent.trim()))) continue;
+      let part;
+      for (const node of nodes) {
+        if (node.matches?.('img[src]')) {
+          if (part?.lastChild?.nodeName === 'BR') part.lastChild.remove();
+          block.before(node);
+          part = null;
+          continue;
+        }
+        if (node.nodeType === Node.TEXT_NODE && !node.textContent.trim() &&
+            (!part || part.lastChild.nodeName === 'BR')) continue;
+        if (!part) {
+          if (node.nodeName === 'BR') continue;
+          part = block.cloneNode(false);
+          block.removeAttribute('id');
+          block.before(part);
+        }
+        part.append(node);
+      }
+      block.remove();
+    }
+  }
+
   function arrangeMedia(container) {
     for (const body of container.querySelectorAll('.post-summary,.post-content')) {
+      const stream = body.closest('.post');
+      if (stream) separatePhotos(body);
       let grid;
       for (const block of [...body.childNodes]) {
         if (block.nodeType === Node.TEXT_NODE && !block.textContent.trim()) continue;
@@ -125,6 +154,13 @@
         }
         grid.append(...media.map(thumbnail));
         block.remove();
+      }
+      // 统计整篇动态，避免分段的多图或只预览第一张的相册套用单图尺寸。
+      if (stream && !body.hasAttribute('data-more-images')) {
+        const tiles = body.querySelectorAll(':scope > .images > button');
+        if (tiles.length === 1 && tiles[0].hasAttribute('data-image')) {
+          tiles[0].parentElement.classList.add('single-photo');
+        }
       }
     }
   }
@@ -382,7 +418,7 @@
   function slide(item) {
     const media = originals.get(item) || item;
     const thumb = item.querySelector('img,video') || media;
-    const data = {element: item, thumbCropped: item !== media};
+    const data = {element: item, thumbCropped: item !== media && !item.closest('.single-photo')};
     if (media.tagName === 'VIDEO') {
       return {...data, type: 'video', videoSrc: media.currentSrc || media.src || media.querySelector('source')?.src,
         msrc: media.poster || 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=',

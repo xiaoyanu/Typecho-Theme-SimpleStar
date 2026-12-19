@@ -1053,10 +1053,61 @@ class Feed(SiteTest):
         summary = self.find("#post-6 .post-summary .copy")
         expect(summary).to_have_text("第一行\n第二行\n第三行\n第四行\n第五行\n第六行…")
         expect(self.find("#post-6")).not_to_contain_text("唯一线索")
+        self.check_single_photo(self.find("#post-6 .post-summary"), 16 / 9)
         self.find("#post-6 .expand").click()
         expect(self.find("#post-6 .post-content")).to_contain_text("唯一线索")
+        self.check_single_photo(self.find("#post-6 .post-content"), 16 / 9)
         self.find("#post-6 .expand").click()
         expect(summary).to_be_visible()
+        self.page.goto(HOME + "index.php/archives/6/", wait_until="domcontentloaded")
+        expect(self.find(".detail .post-content p > img[alt=桌面]")).to_be_visible()
+
+    def show_short_post(self, html):
+        fixture = re.sub(r'<div class="post-content"[^>]*>.*?</div>',
+                         '<div class="post-content" id="body-3">' + html + '</div>', self.initial, count=1, flags=re.S)
+        self.page.route(HOME, lambda route: route.fulfill(content_type="text/html; charset=utf-8", body=fixture), times=1)
+        self.page.reload(wait_until="domcontentloaded")
+        return self.find("#post-3 .post-content")
+
+    def check_single_photo(self, body, ratio):
+        photo = body.locator("img")
+        photo.scroll_into_view_if_needed()
+        photo.evaluate("img => img.decode()")
+        box = photo.bounding_box()
+        self.assertLessEqual(max(box["width"], box["height"]), 250)
+        self.assertAlmostEqual(box["width"] / box["height"], ratio, delta=0.01)
+        tile = body.locator("[data-image]")
+        expect(tile).to_have_count(1)
+        bounds = tile.bounding_box()
+        for side in ("width", "height"):
+            self.assertAlmostEqual(bounds[side], box[side], delta=1)
+
+    def test_single_photo_keeps_ratio_with_or_without_markdown(self):
+        landscape = '<img src="/usr/uploads/test/desk.webp" alt="横图">'
+        portrait = """<img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='450' height='800'/%3E" alt="竖图">"""
+        for html, ratio in [(f"<p>母亲节快乐<br>{landscape}</p>", 16 / 9),
+                            (f"<h1>母亲节快乐</h1><p>{landscape}</p>", 16 / 9),
+                            (f"<p><strong>母亲节快乐</strong>{portrait}</p>", 9 / 16),
+                            ('<p>母亲节快乐</p><p><img src="/usr/uploads/test/cat.webp"></p>', 1)]:
+            with self.subTest(html=html):
+                body = self.show_short_post(html)
+                expect(body).to_contain_text("母亲节快乐")
+                for width in (1280, 390, 320):
+                    self.page.set_viewport_size({"width": width, "height": 800})
+                    self.check_single_photo(body, ratio)
+        body.locator("img").click()
+        expect(self.find(".pswp--open")).to_be_visible()
+
+    def test_multiple_photos_use_square_tiles_across_paragraphs(self):
+        photo = '<img src="/usr/uploads/test/desk.webp">'
+        for html in (f"<p>旅行<br>{photo}<br>{photo}</p>", f"<p>{photo}</p><p>旅行</p><p>{photo}</p>"):
+            with self.subTest(html=html):
+                body = self.show_short_post(html)
+                expect(body.locator("img")).to_have_count(2)
+                for image in body.locator("img").all():
+                    box = image.bounding_box()
+                    self.assertAlmostEqual(box["width"], box["height"], delta=1)
+                expect(body.locator("[data-image]")).to_have_count(2)
 
     def test_wrapped_heading_and_blank_lines_count_in_rich_text(self):
         # 两段短文都不足 100 字，分别因标题较大、连续换行而超过六行。
@@ -1064,10 +1115,7 @@ class Feed(SiteTest):
                  "<p>甲<br><br><br><br><br><br>乙</p>"]
         for html in posts:
             with self.subTest(html=html):
-                fixture = re.sub(r'<div class="post-content"[^>]*>.*?</div>',
-                                 '<div class="post-content" id="body-3">' + html + '</div>', self.initial, count=1, flags=re.S)
-                self.page.route(HOME, lambda route: route.fulfill(content_type="text/html; charset=utf-8", body=fixture), times=1)
-                self.page.reload(wait_until="domcontentloaded")
+                self.show_short_post(html)
                 expect(self.find("#post-3 .expand")).to_be_visible()
                 self.find("#post-3 .expand").click()
                 expect(self.find("#post-3 .post-content")).to_be_visible()
@@ -1299,7 +1347,7 @@ class Feed(SiteTest):
         self.assertTrue(fragment.value.ok)
         expect(self.find("#post-3 .row-body .images button")).to_have_count(3, timeout=10000)
         self.find("#post-4 .textrow").click()
-        expect(self.find("#post-4 .post-content strong")).to_have_text("长文结尾")
+        expect(self.find("#post-4 .post-content > p > strong")).to_have_text("长文结尾")
         self.comment("#post-4", "切换页面后评论")
         sidebar.get_by_text("关于").click()
         expect(self.find(".detail#post-2")).to_be_visible()
@@ -1309,7 +1357,7 @@ class Feed(SiteTest):
         expect(self.find(".head h1")).to_have_text("开发札记")
         expect(self.find("#post-3 .ellipsis")).to_have_count(1)
         self.find("#post-4 .expand").click()
-        expect(self.find("#post-4 .post-content strong")).to_have_text("长文结尾")
+        expect(self.find("#post-4 .post-content > p > strong")).to_have_text("长文结尾")
         sidebar.get_by_text("友人帐").click()
         expect(self.find(".friend")).to_be_visible()
         self.assertTrue(sidebar.evaluate("el => el === window.originalSidebar"))
@@ -1551,11 +1599,11 @@ class Feed(SiteTest):
         requests = []
         self.page.on("request", lambda req: requests.append(req.url) if req.resource_type == "fetch" else None)
         button.click()
-        expect(self.find("#post-4 strong")).to_have_text("长文结尾")
+        expect(self.find("#post-4 .post-content > p > strong")).to_have_text("长文结尾")
         button.click()
-        expect(self.find("#post-4 strong")).not_to_be_visible()
+        expect(self.find("#post-4 .post-content > p > strong")).not_to_be_visible()
         button.click()
-        expect(self.find("#post-4 strong")).to_be_visible()
+        expect(self.find("#post-4 .post-content > p > strong")).to_be_visible()
         self.assertEqual(len(requests), 1)
         self.find("#post-5 .expand").click()
         expect(self.find("#post-5 .post-content img")).to_have_count(10)
@@ -1567,13 +1615,13 @@ class Feed(SiteTest):
         self.find("#post-4 .expand").click()
         expect(self.find("#post-4 .load-error a")).to_be_visible()
         self.find("#post-4 .expand").click()
-        expect(self.find("#post-4 strong")).to_have_text("长文结尾")
+        expect(self.find("#post-4 .post-content > p > strong")).to_have_text("长文结尾")
         expect(self.find("#post-4 .load-error")).to_have_count(0)
         browser = self.browser.new_page(java_script_enabled=False)
         try:
             browser.goto(HOME, wait_until="domcontentloaded")
             browser.locator("#post-4 .expand").click()
-            expect(browser.locator(".detail .post-content strong")).to_have_text("长文结尾")
+            expect(browser.locator(".detail .post-content > p > strong")).to_have_text("长文结尾")
             browser.goto(HOME + "?simplestar_archive=1")
             browser.locator("#post-6 .textrow").click()
             expect(browser.locator(".detail .post-content")).to_contain_text("唯一线索")
@@ -1736,11 +1784,11 @@ class Feed(SiteTest):
 
     def test_load_more_keeps_open_posts_and_uses_current_page_tokens(self):
         self.find("#post-4 .expand").click()
-        expect(self.find("#post-4 strong")).to_be_visible()
+        expect(self.find("#post-4 .post-content > p > strong")).to_be_visible()
         self.find(".older .next").scroll_into_view_if_needed()
         expect(self.find("#post-6")).to_be_visible()
         self.assertEqual(self.page.url, HOME)
-        expect(self.find("#post-4 strong")).to_be_visible()
+        expect(self.find("#post-4 .post-content > p > strong")).to_be_visible()
         expect(self.find(".older")).to_contain_text("查看归档")
         self.find("#post-6 .ellipsis").click()
         self.find("#post-6 [data-like]").click()
@@ -2116,7 +2164,7 @@ class Feed(SiteTest):
             expect(self.find(".row > .result")).to_have_count(3)
             expect(self.find("#post-3 .byline")).to_contain_text("开发札记")
             self.find("#post-4 > .result").click()
-            expect(self.find("#post-4 .post-content strong")).to_have_text("长文结尾")
+            expect(self.find("#post-4 .post-content > p > strong")).to_have_text("长文结尾")
             self.find("#post-4 .expand").click()
             expect(self.find("#post-4 .post-content")).not_to_be_visible()
             self.find(".older .next").click()
