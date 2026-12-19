@@ -94,6 +94,10 @@ section#page:focus{outline:none}
 .post{display:grid;grid-template-columns:var(--ava) minmax(0,1fr);gap:clamp(11px,1.65cqi,14px);padding:var(--pad) 0;border-bottom:1px solid var(--line)}
 .pic{align-self:start;align-items:flex-start;overflow:hidden;border-radius:8px}
 .who{color:var(--link);font-size:var(--name);font-weight:650;line-height:1.35;letter-spacing:.03em;width:fit-content}
+.post-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-width:0}
+.post-head .who{flex:none}
+.article-title{min-width:0;max-width:58%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#a5adb5;font-size:var(--sub);font-weight:450;line-height:1.45;letter-spacing:.015em;text-align:right;text-decoration:none}
+[data-appearance=dark] .article-title{color:#929aa0}
 .body{min-width:0}
 .copy,.fulltext{white-space:pre-line;overflow-wrap:anywhere;line-height:1.78;font-size:var(--size);letter-spacing:.015em;color:var(--fg);margin:5px 0 0}
 .copy{line-break:strict;text-wrap:pretty}
@@ -413,6 +417,7 @@ nav a,.older a,.details a,a.back{display:inline-flex;align-items:center;text-dec
 .details a{min-height:42px;gap:6px;overflow-wrap:anywhere}
 .details a:first-child{color:var(--muted);flex-shrink:0}
 .details a:hover,.back:hover,.older a:hover,.who:hover{color:var(--brand)}
+.article-title:hover{color:var(--link)}
 .row>a,.result>span,.textrow>span{min-width:0;overflow-wrap:anywhere}
 .row>a{color:var(--fg);text-decoration:none;cursor:pointer}
 .row>a:hover,.row>a:focus-visible{color:var(--link)}

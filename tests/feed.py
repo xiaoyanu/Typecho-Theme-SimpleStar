@@ -296,6 +296,14 @@ class Touch(SiteTest):
 
 
 class Feed(SiteTest):
+    def test_article_title_links_to_detail_page(self):
+        post = self.find("#post-3")
+        title = post.locator(".article-title")
+        expect(title).to_have_text("家里的橘猫")
+        self.assertEqual(title.get_attribute("href"), post.locator(".details a").first.get_attribute("href"))
+        title.click()
+        expect(self.find(".detail#post-3")).to_be_visible()
+
     def test_desktop_first_screen_fits_media_and_comments(self):
         self.page.set_viewport_size({"width": 1366, "height": 768})
         expect(self.find("#post-3 .comment-row").last).to_be_in_viewport(ratio=0.99)

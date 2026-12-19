@@ -178,6 +178,7 @@ textarea:focus-visible{outline:2px solid #4b778d}
 .samplePost:before{content:"";background:var(--block);border-radius:5px;height:20px}
 .samplePost.compact{display:block;padding:11px 0}
 .samplePost.compact:before{display:none}
+.sample-title{float:right;max-width:58%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--hint);font-size:11px;font-style:normal}
 .bars{display:grid;gap:5px;margin-top:5px}
 .bars i{display:block;background:var(--block);height:6px;border-radius:3px}
 .bars i:last-child{width:65%}

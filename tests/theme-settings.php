@@ -59,6 +59,7 @@ $settings = array_replace($defaults, [
     'footerLeft' => '© 2020–{year} [{site}]({url})',
     'footerRight' => null,
     'cover' => null,
+    'showTitle' => '0',
     'showCover' => '0',
     'mode' => 'dark',
     'assetSource' => 'cdn',
@@ -96,6 +97,7 @@ switch ($argv[1]) {
         check(simpleStarReadOption($current) === $defaults, 'Activation defaults');
         check(($defaults['commentOrder'] ?? '') === 'asc' && ($defaults['commentLimit'] ?? '') === '5', 'Default comment order and batch size');
         check($defaults['assetSource'] === 'local', 'Assets default to local');
+        check(($defaults['showTitle'] ?? '') === '1', 'Article titles are shown by default');
         check(($defaults['footerLeft'] ?? null) === '© {year} {site}' && $defaults['footerRight'] === 'Powered by {typecho}', 'Default footer');
         check($defaults['friends'] === '[]' && simpleStarValidFriends('[]'), 'Friends default to empty');
         check($defaults['friendsIntro'] === '' && $defaults['cdnCore'] === '', 'Friends notice and CDN overrides default to empty');
@@ -183,6 +185,7 @@ switch ($argv[1]) {
         check(Options::alloc()->lines === '3', 'Restored summary line limit');
         check(Options::alloc()->commentLimit === '12' && Options::alloc()->commentOrder === 'desc', 'Restored comment preferences');
         check(Options::alloc()->assetSource === 'cdn', 'Restored CDN setting');
+        check(Options::alloc()->showTitle === '0', 'Restored article title setting');
         check(Options::alloc()->cdnCore === $settings['cdnCore'] && Options::alloc()->cdnVideo === $settings['cdnVideo'], 'Restored custom CDN URLs');
         check(Options::alloc()->cdnHighlight === $settings['cdnHighlight'], 'Restored highlight library URL');
         check(Options::alloc()->friendsIntro === $settings['friendsIntro'], 'Restored friends Markdown');

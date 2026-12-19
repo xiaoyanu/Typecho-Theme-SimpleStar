@@ -49,11 +49,16 @@ if (!$rows->have()): ?>
                     <span class="pic"><?= $avatar ?></span>
                 <?php endif; ?>
                 <div class="body">
-                <?php if ($about !== null): ?>
-                    <a href="<?= simpleStarEscape($about) ?>" class="who"><?= $author ?></a>
-                <?php else: ?>
-                    <span class="who"><?= $author ?></span>
-                <?php endif; ?>
+                <div class="post-head">
+                    <?php if ($about !== null): ?>
+                        <a href="<?= simpleStarEscape($about) ?>" class="who"><?= $author ?></a>
+                    <?php else: ?>
+                        <span class="who"><?= $author ?></span>
+                    <?php endif; ?>
+                    <?php if ($settings['showTitle'] === '1'): ?>
+                        <a href="<?= $permalink ?>" class="article-title" title="<?= $title ?>"><?= $title ?></a>
+                    <?php endif; ?>
+                </div>
             <?php endif; ?>
             <?php if ($summary): ?>
                 <div class="post-summary">

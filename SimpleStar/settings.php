@@ -99,6 +99,7 @@ function simpleStarAddSettings(Form $form): void
         'mode' => ['默认外观', ['light' => '日间', 'dark' => '夜间', 'auto' => '跟随系统']],
         'assetSource' => ['加速服务', ['local' => '本地', 'cdn' => 'CDN 加速 / 自定义']],
         'layout' => ['首页布局', ['stream' => '朋友圈式', 'list' => '紧凑列表']],
+        'showTitle' => ['文章标题', ['1' => '显示', '0' => '隐藏']],
         'showCover' => ['朋友圈封面', ['1' => '开启', '0' => '关闭']],
         'commentOrder' => ['评论展现方式', ['asc' => '优先展示更早的', 'desc' => '优先展示最新的']],
     ] as $name => [$label, $choices]) {
@@ -171,7 +172,7 @@ function simpleStarCopySettings(Form $form, bool $restore): void
     $fields = $form->getInputs();
     // 只补齐旧版没有的字段，避免把损坏或不完整的备份当成有效配置。
     if (is_array($values)) {
-        $newFields = ['lines', 'commentOrder', 'commentLimit', 'customCss', 'headerCode', 'footerCode'];
+        $newFields = ['lines', 'commentOrder', 'commentLimit', 'customCss', 'headerCode', 'footerCode', 'showTitle'];
         $values += array_intersect_key(simpleStarDefaults(), array_flip($newFields));
     }
     if (($restore && !is_int($data['time'] ?? null)) || !is_array($values)
