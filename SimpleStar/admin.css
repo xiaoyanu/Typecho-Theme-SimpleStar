@@ -7,7 +7,8 @@ button,input,textarea{font:inherit;color:inherit}
 button{display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;border:1px solid var(--line);background:#fff;padding:8px 14px;min-height:40px;border-radius:8px;white-space:nowrap}
 button:hover{background:#f2f4f5}
 button:disabled{opacity:.55;cursor:default}
-button:focus-visible,input:focus-visible,label:not(.text):has(input:focus-visible){outline:2px solid #4b778d;outline-offset:2px}
+button:focus-visible,input:focus-visible,
+.options label:has(input:focus-visible),.numbers span:focus-within{outline:2px solid #4b778d;outline-offset:2px}
 svg{width:18px;height:18px;display:block;flex:none}
 header,footer,.line,.tools,.mast{display:flex;align-items:center;justify-content:space-between;gap:10px}
 header{padding:12px 24px;color:#e4e9ed;background:#25292c;font-size:13px}
