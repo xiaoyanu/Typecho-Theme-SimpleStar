@@ -232,16 +232,14 @@ SimpleStar 直接使用 Typecho 的普通文章，不需要新增文章类型。
 
 ## 最新版本
 
-当前最新版本是 **0.3.15**。
+当前最新版本是 **0.3.16**。
 
-### 0.3.15 的主要变化
+### 0.3.16 的主要变化
 
-- 在撰写页「主题组件 → 音乐」中插入网易云音乐或 QQ 音乐的单曲和歌单，支持同步歌词、封面取色和播放模式切换
-- 配套插件新增「音乐服务」，可设置音质、缓存时间和平台 Cookie。旧站升级后，请先保存一次插件设置以注册音乐接口
-- 「设置外观 → 加速服务」支持分别配置 APlayer 和 MetingJS 的 CDN 地址
-- 修复主题设置中数字输入框聚焦时边框包住标题的问题
+- 修复音乐波形随播放滚动的问题。波形固定展示整首歌的音量起伏，播放和拖动时只改变已播放部分的颜色
+- 歌单切歌时切换到对应曲目的波形。平台限制跨域读取时，仍可使用普通进度条播放和拖动
 
-查看[插入音乐指南](docs/guide.md#插入音乐)和 [SimpleStar 0.3.15 Release](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases/tag/0.3.15)。
+查看[插入音乐指南](docs/guide.md#插入音乐)和 [SimpleStar 0.3.16 Release](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases/tag/0.3.16)。
 
 ## 在线预览
 

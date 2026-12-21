@@ -237,7 +237,7 @@
   .ss-music .volume-panel[inert], .ss-music .queue-body[inert] {transition:opacity .2s,transform .2s,grid-template-rows .3s,visibility 0s .3s}
   .ss-music .aplayer-lrc-contents {transition:transform .28s ease-out}
   .ss-music .aplayer-lrc p {transition:opacity .2s}
-  .ss-music .bars i {transition:height .4s,background-color .24s}
+  .ss-music .bars i {transition:background-color .24s}
   .ss-music.playing .song[aria-current=true] i {animation:ss-music-level .45s ease-in-out infinite alternate}
   .ss-music.playing .song[aria-current=true] i:nth-child(2) {animation-delay:-.36s}
   .ss-music.playing .song[aria-current=true] i:last-child {animation-delay:-.18s}

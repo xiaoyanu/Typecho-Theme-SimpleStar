@@ -67,42 +67,26 @@ function icon(name, size = 19) {
   return `<svg data-icon="${name}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">${icons[name]}</svg>`;
 }
 
-// 在播放流上取样，避免为绘制波形再次请求整首音频。
-function bindWaveform(audio, bars, signal) {
-  if (!audio.captureStream || !window.AudioContext) return;
-  let context, stream, timer;
-  function stop() {
-    clearInterval(timer);
-    stream?.getTracks().forEach(track => track.stop());
-    context?.close();
-    context = stream = null;
-  }
-  audio.addEventListener('playing', () => {
-    if (context || !audio.crossOrigin) return;
-    try {
-      stream = audio.captureStream();
-      context = new AudioContext();
-      const analyser = context.createAnalyser();
-      context.createMediaStreamSource(stream).connect(analyser);
-      const samples = new Float32Array(analyser.fftSize);
-      timer = setInterval(() => {
-        if (!bars.firstChild) return;
-        analyser.getFloatTimeDomainData(samples);
-        let power = 0;
-        for (const sample of samples) power += sample * sample;
-        const height = Math.min(100, 14 + 230 * Math.sqrt(power / samples.length));
-        for (let bar = bars.firstChild; bar.nextSibling; bar = bar.nextSibling) {
-          bar.style.height = bar.nextSibling.style.height;
-        }
-        bars.lastChild.style.height = height + '%';
-      }, 120);
-    } catch {
-      stop();
+// 按整首歌的时间轴保存各段平均功率，调整宽度时只需合并相邻段。
+async function analyseWaveform(blob, signal) {
+  const data = await blob.arrayBuffer();
+  if (signal.aborted) return;
+  const context = new OfflineAudioContext(1, 1, 8000);
+  const audio = await context.decodeAudioData(data);
+  if (signal.aborted) return;
+  const power = new Float32Array(Math.min(512, audio.length));
+  for (let channel = 0; channel < audio.numberOfChannels; channel++) {
+    const samples = audio.getChannelData(channel);
+    let start = 0;
+    for (let i = 0; i < power.length; i++) {
+      const end = Math.floor((i + 1) * samples.length / power.length);
+      let sum = 0;
+      for (let j = start; j < end; j++) sum += samples[j] * samples[j];
+      power[i] += sum / (end - start);
+      start = end;
     }
-  }, {signal});
-  audio.addEventListener('pause', stop, {signal});
-  audio.addEventListener('emptied', stop, {signal});
-  signal.addEventListener('abort', stop);
+  }
+  return power;
 }
 
 function clock(seconds) {
@@ -310,8 +294,8 @@ function bindPlayer(track, player, source, signal) {
   const lyrics = part('.lyrics');
   const jacket = part('.jacket');
   const credits = part('.credits');
-  bindWaveform(audio, bars, signal);
-  let song = songs[0];
+  let song;
+  let waveRequest;
   bindVolume(track, player, signal);
   bindPlaybackMode(track, player);
   if (track.dataset.type === 'playlist') bindPlaylist(track, player, songs, signal);
@@ -331,7 +315,53 @@ function bindPlayer(track, player, source, signal) {
     const count = Math.floor(bars.clientWidth / 5);
     while (bars.childElementCount > count) bars.lastChild.remove();
     while (bars.childElementCount < count) bars.appendChild(document.createElement('i'));
+    if (song.waveform && count) {
+      const power = song.waveform;
+      const levels = new Float32Array(count);
+      for (let i = 0; i < count; i++) {
+        const start = Math.floor(i * power.length / count);
+        const end = Math.max(start + 1, Math.floor((i + 1) * power.length / count));
+        let sum = 0;
+        for (let j = start; j < end; j++) sum += power[j];
+        levels[i] = Math.sqrt(sum / (end - start));
+      }
+      const maximum = Math.max(...levels) || 1;
+      levels.forEach((level, i) => {
+        bars.children[i].style.height = Math.max(12, level / maximum * 100) + '%';
+      });
+    }
     updateTime();
+  }
+  function releaseAudio() {
+    waveRequest?.abort();
+    if (song?.blobUrl) {
+      URL.revokeObjectURL(song.blobUrl);
+      delete song.blobUrl;
+    }
+  }
+  async function loadWaveform(current) {
+    if (current.waveform || !window.OfflineAudioContext) return;
+    waveRequest = new AbortController();
+    const {signal} = waveRequest;
+    try {
+      const response = await fetch(current.url, {signal});
+      if (!response.ok) throw new Error();
+      const blob = await response.blob();
+      if (signal.aborted) return;
+      // 已经开始串流或拖动时保留当前音源，避免播放位置跳回开头。
+      if (audio.paused && audio.readyState === audio.HAVE_NOTHING && !audio.currentTime && !audio.error) {
+        current.blobUrl = URL.createObjectURL(blob);
+        audio.src = current.blobUrl;
+        audio.preload = 'metadata';
+      }
+      const waveform = await analyseWaveform(blob, signal);
+      if (signal.aborted) return;
+      current.waveform = waveform;
+      drawWave();
+    } catch {
+      // 平台限制跨域读取或浏览器无法解码时，仍可直接播放和拖动进度。
+      if (!signal.aborted) audio.preload = 'metadata';
+    }
   }
   function updateLyrics() {
     const lines = player.lrc.current;
@@ -354,12 +384,15 @@ function bindPlayer(track, player, source, signal) {
     track.style.setProperty('--cover-secondary', colors?.[1] || '');
   }
   function showSong(index) {
-    const changed = song !== songs[index];
-    song = songs[index];
-    if (changed) {
+    if (signal.aborted || index !== player.list.index) return;
+    const changed = song && song !== songs[index];
+    if (song !== songs[index]) {
+      releaseAudio();
+      song = songs[index];
       bars.replaceChildren();
-      track.classList.add('colored');
+      loadWaveform(song);
     }
+    if (changed) track.classList.add('colored');
     jacket.href = source;
     part('output').hidden = true;
     updateCover(song.cover);
@@ -394,6 +427,7 @@ function bindPlayer(track, player, source, signal) {
   const lyricChanges = new MutationObserver(updateLyrics);
   lyricChanges.observe(player.template.lrc, {childList:true});
   signal.addEventListener('abort', () => {
+    releaseAudio();
     resize.disconnect();
     lyricChanges.disconnect();
   });
@@ -407,10 +441,10 @@ function bindPlayer(track, player, source, signal) {
   audio.addEventListener('error', event => {
     event.stopImmediatePropagation();
     if (signal.aborted) return;
-    // 部分 CDN 允许播放，但不允许跨域读取采样。
-    if (audio.crossOrigin) {
-      audio.removeAttribute('crossorigin');
-      audio.load();
+    if (song.blobUrl && audio.src === song.blobUrl) {
+      URL.revokeObjectURL(song.blobUrl);
+      delete song.blobUrl;
+      audio.src = song.url;
       if (!player.paused) player.play();
       return;
     }
@@ -481,11 +515,11 @@ async function registerPlayer(loadLibrary) {
         const songs = await response.json();
         if (signal.aborted || !this.isConnected) return;
         if (!songs.length) throw new Error();
-        if (HTMLMediaElement.prototype.captureStream && window.AudioContext) {
+        if (window.OfflineAudioContext) {
           this.config.customAudioType = {
             normal(audio, song) {
-              audio.crossOrigin = 'anonymous';
-              audio.src = song.url;
+              audio.preload = song.waveform || song.blobUrl ? 'metadata' : 'none';
+              audio.src = song.blobUrl || song.url;
             }
           };
         }

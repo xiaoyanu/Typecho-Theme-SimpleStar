@@ -1,8 +1,10 @@
 """Against the disposable Typecho site installed by test-feed.sh only."""
 import hashlib
+import io
 import os
 import re
 import unittest
+import wave
 import xml.etree.ElementTree as ET
 from contextlib import contextmanager
 from pathlib import Path
@@ -603,6 +605,51 @@ class Feed(SiteTest):
         post.locator(".textrow").click()
         expect(post.locator(".row-body .post-content .wechat-emoji")).to_have_count(2)
         expect(post.locator(".row-body .post-content .aru-emoji")).to_have_count(1)
+
+    def test_music_waveform(self):
+        # 两首 8 秒的测试音频，前后半段的强弱相反。无需访问外部音乐平台。
+        def audio(route):
+            quiet = bytes([124, 132] * 8)
+            loud = bytes([40, 216] * 8)
+            halves = [quiet, loud] if route.request.url.endswith('1.wav') else [loud, quiet]
+            data = io.BytesIO()
+            with wave.open(data, 'wb') as wav:
+                wav.setparams((1, 1, 8000, 0, 'NONE', ''))
+                wav.writeframes(b''.join(part * 2000 for part in halves))
+            route.fulfill(content_type='audio/wav', body=data.getvalue())
+
+        url = HOME + 'index.php/archives/6/'
+        page = self.page.request.get(url).text()
+        player = '<div class="ss-music" data-type="playlist" data-api="/tracks"><a class="source" href="/">音乐</a></div>'
+        self.page.route(url, lambda route: route.fulfill(content_type='text/html; charset=utf-8',
+                        body=page.replace('id="body-6">', 'id="body-6">' + player)))
+        self.page.route('**/tracks', lambda route: route.fulfill(json=[
+            dict(title=str(i), url=HOME + f'wave{i}.wav', lrc=HOME + 'empty.lrc') for i in (1, 2)]))
+        self.page.route('**/wave*.wav', audio)
+        self.page.route('**/empty.lrc', lambda route: route.fulfill(body=''))
+        self.page.goto(url)
+        track = self.find('.ss-music')
+        bars = track.locator('.bars i')
+
+        def heights():
+            return bars.evaluate_all('nodes => nodes.map(bar => bar.style.height)')
+
+        expect(track.locator('.duration')).to_have_text('0:08')
+        expect(bars.first).to_have_attribute('style', re.compile('height:'))
+        initial = heights()
+        self.assertLess(float(initial[0][:-1]), float(initial[-1][:-1]))
+        track.locator('.toggle').click()
+        expect(track.locator('.elapsed')).to_have_text('0:01')
+        self.assertEqual(heights(), initial)
+        track.locator('.toggle').click()
+        track.locator('.waveform input').fill('6')
+        expect(track.locator('.bars i.played')).to_have_count((len(initial) * 3 + 3) // 4)
+        self.assertEqual(heights(), initial)
+        track.locator('.next').click()
+        expect(track.locator('.credits strong')).to_have_text('2')
+        expect(bars.first).to_have_attribute('style', re.compile('height:'))
+        second = heights()
+        self.assertGreater(float(second[0][:-1]), float(second[-1][:-1]))
 
     def test_article_components(self):
         post = self.find('#post-4')
