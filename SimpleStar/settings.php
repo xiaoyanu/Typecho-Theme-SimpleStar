@@ -108,13 +108,15 @@ function simpleStarAddSettings(Form $form): void
         $form->addInput($item->addRule('required', "请选择{$label}。")
             ->addRule('enum', "请选择{$label}。", array_keys($choices)));
     }
-    $form->getInput('assetSource')->description('选择媒体预览和代码高亮库的加载来源。使用 CDN 时可逐项自定义，留空使用 jsDelivr 默认地址。');
+    $form->getInput('assetSource')->description('选择媒体预览、代码高亮和音乐播放器的加载来源。使用 CDN 时可逐项自定义，留空使用 jsDelivr 默认地址。');
     foreach ([
         'cdnCore' => ['PhotoSwipe 核心库', 'https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/photoswipe.esm.min.js'],
         'cdnLightbox' => ['PhotoSwipe 灯箱库', 'https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/photoswipe-lightbox.esm.min.js'],
         'cdnVideo' => ['PhotoSwipe 视频插件', 'https://cdn.jsdelivr.net/npm/photoswipe-video-plugin@1.0.2/dist/photoswipe-video-plugin.esm.min.js'],
         'cdnCss' => ['PhotoSwipe 样式表', 'https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/photoswipe.css'],
         'cdnHighlight' => ['Highlight.js 代码高亮', 'https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.11.1/highlight.min.js'],
+        'cdnAPlayer' => ['APlayer 播放器', 'https://cdn.jsdelivr.net/npm/aplayer@1.10.1/dist/APlayer.min.js'],
+        'cdnMeting' => ['MetingJS 音乐组件', 'https://cdn.jsdelivr.net/npm/meting@2.0.2/dist/Meting.min.js'],
     ] as $name => [$label, $defaultUrl]) {
         $item = new Text($name, null, '', $label . '<br><code style="overflow-wrap:anywhere">'
             . htmlspecialchars($defaultUrl, ENT_QUOTES, 'UTF-8') . '</code>');
@@ -173,7 +175,8 @@ function simpleStarCopySettings(Form $form, bool $restore): void
     $fields = $form->getInputs();
     // 只补齐旧版没有的字段，避免把损坏或不完整的备份当成有效配置。
     if (is_array($values)) {
-        $newFields = ['lines', 'commentOrder', 'commentLimit', 'customCss', 'headerCode', 'footerCode', 'showTitle', 'autoPage'];
+        $newFields = ['lines', 'commentOrder', 'commentLimit', 'customCss', 'headerCode', 'footerCode', 'showTitle', 'autoPage',
+            'cdnAPlayer', 'cdnMeting'];
         $values += array_intersect_key(simpleStarDefaults(), array_flip($newFields));
     }
     if (($restore && !is_int($data['time'] ?? null)) || !is_array($values)

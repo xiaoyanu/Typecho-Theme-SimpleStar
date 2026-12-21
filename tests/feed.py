@@ -192,7 +192,7 @@ class Touch(SiteTest):
         self.find('#editor [aria-controls="assets"]').tap()
         self.check_inputs('#assets [name="gravatarMirror"]', 1)
         self.find('#editor [name="assetSource"][value="cdn"]').check()
-        self.check_inputs("#cdnUrls input", 5)
+        self.check_inputs("#cdnUrls input", 7)
         self.find('#editor [aria-controls="code"]').tap()
         self.check_inputs("#code textarea", 3)
         self.find('#editor [aria-controls="friends"]').tap()
@@ -789,8 +789,8 @@ class Feed(SiteTest):
             self.assertEqual(menu.bounding_box()['width'], panel_width)
             bar = self.find('#wmd-button-bar').bounding_box()
             self.assertGreaterEqual(menu.bounding_box()['y'], bar['y'] + bar['height'])
-            expect(menu.get_by_role('button')).to_have_count(11)
-            expect(menu.locator('button svg')).to_have_count(11)
+            expect(menu.get_by_role('button')).to_have_count(12)
+            expect(menu.locator('button svg')).to_have_count(12)
             self.page.keyboard.press('Escape')
             expect(menu).to_be_hidden()
             expect(components).to_be_focused()
@@ -923,6 +923,13 @@ class Feed(SiteTest):
         dialog.get_by_label('封面地址').fill('https://example.org/poster.webp')
         submit.click()
         expect(field).to_have_value('[video url="https://example.org/video.mp4" pic="https://example.org/poster.webp"]')
+
+        field.fill('https://music.163.com/playlist?id=5451934030')
+        field.select_text()
+        choose('音乐')
+        dialog.get_by_label('歌单标题').fill('阅读')
+        submit.click()
+        expect(field).to_have_value('[music url="https://music.163.com/playlist?id=5451934030" title="阅读"]')
 
         field.fill('4')
         field.select_text()
@@ -2116,8 +2123,8 @@ class Feed(SiteTest):
         field = lambda key: self.find(f'[name="filter[{key}]"]')
         action = lambda key, value: self.find(f'[name="filter[{key}Action]"][value={value}]')
         expect(tab("filter")).to_have_attribute("aria-selected", "true")
-        expect(form.locator('[role=radiogroup]')).to_have_count(13)
-        expect(form.locator('input[type=radio]')).to_have_count(52)
+        expect(form.locator('#ss-filter [role=radiogroup]')).to_have_count(13)
+        expect(form.locator('#ss-filter input[type=radio]')).to_have_count(52)
         expect(form.locator('input[value=none]:checked')).to_have_count(13)
         expect(self.find('#ss-count')).to_have_text('已启用 0 / 13')
         for name, value in dict(ip='0.0.0.0', nickMin='1', nickMax='15', bodyMin='5', bodyMax='200',
@@ -2125,7 +2132,7 @@ class Feed(SiteTest):
             expect(field(name)).to_have_value(value)
         for width in (320, 360, 390, 480, 620, 768, 1024, 1280):
             self.page.set_viewport_size({"width": width, "height": 890})
-            for group in ('filter', 'visitor', 'nickname', 'comment', 'words', 'notify', 'smtp', 'map'):
+            for group in ('filter', 'visitor', 'nickname', 'comment', 'words', 'notify', 'smtp', 'music', 'map'):
                 tab(group).click()
                 self.assertTrue(form.evaluate("""f => [f, ...f.querySelectorAll('button, [role=tablist], .ss-choice span, .ss-choice')]
                     .every(el => el.scrollWidth <= el.clientWidth + 1) && f.getBoundingClientRect().right <= innerWidth"""),

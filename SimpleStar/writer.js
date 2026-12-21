@@ -34,6 +34,8 @@ const simpleStarWriter = (() => {
       '<label title="自定义颜色">' + svg(simpleStarIcons.palette) +
       '<input type="color" name="color" aria-label="自定义颜色" value="#405d73"></label></div></div></div>' +
       '<label class="ss-check"><input name="blank" type="checkbox" checked>在新窗口打开</label>',
+    music: '<label>单曲或歌单链接<input name="url" type="url" placeholder="网易云音乐或 QQ 音乐" required></label>' +
+      '<label>歌单标题<input name="title" placeholder="选填，默认使用原歌单名"></label>',
     video: '<label>视频地址' + url + '</label><label>封面地址<input name="pic" inputmode="url" placeholder="选填"></label>',
     post: '<label>引用文章<input name="cid" placeholder="搜索最近文章或输入文章 ID" pattern="[1-9][0-9]*" required></label>',
     hide: content,
@@ -170,6 +172,7 @@ const simpleStarWriter = (() => {
     switch (name) {
       case 'button':
         return shortcode(name, {color:data.color, icon:data.icon, url:data.url, target:data.blank ? '_blank' : '_self'}, data.body);
+      case 'music':
       case 'video':
       case 'post': return shortcode(name, data);
       case 'collapse': return shortcode(name, {title:data.title, status:data.status}, data.body);
@@ -212,7 +215,7 @@ const simpleStarWriter = (() => {
     if (body) body.value = selection;
     if (name === 'button') buttonFields(general);
     if (name === 'goal' || name === 'timeline') general.querySelector('[name=title]').value = label;
-    if (name === 'video') form.elements.url.value = selection.trim();
+    if (name === 'video' || name === 'music') form.elements.url.value = selection.trim();
     if (name === 'post') postFields(general, selection.trim());
 
     function updateRows() {
@@ -362,7 +365,8 @@ const simpleStarWriter = (() => {
     });
     const components = picker('component', '主题组件', simpleStarIcons.blocks, panel => {
       const items = {
-        button: ['按钮', 'mouse-pointer-click'], video: ['视频', 'video'], post: ['引用文章', 'file-text'],
+        button: ['按钮', 'mouse-pointer-click'], video: ['视频', 'video'], music: ['音乐', 'music'],
+        post: ['引用文章', 'file-text'],
         album: ['相册', 'images'], hide: ['回复可见', 'message-circle-reply'], login: ['登录可见', 'lock-keyhole'],
         collapse: ['收缩框', 'chevrons-down-up'], goal: ['计划表', 'list-checks'], timeline: ['时间线', 'calendar-clock'],
         scode: ['提示框', 'info'], tabs: ['标签卡', 'panels-top-left']

@@ -28,7 +28,7 @@ SimpleStar 是一款为 **Typecho 1.3+** 设计的简洁型博客主题。
 SimpleStar 由两部分组成。
 
 - **SimpleStar** 是主题，负责页面布局、文章展示、搜索、归档、评论界面和阅读交互。
-- **SimpleStarPlugin** 是配套插件，负责点赞、评论过滤、邮件提醒和 XML Sitemap 等站点功能。
+- **SimpleStarPlugin** 是配套插件，负责点赞、评论过滤、邮件提醒、音乐服务和 XML Sitemap 等站点功能。
 
 > 主题和配套插件需要使用相同版本，并一起安装。
 
@@ -203,6 +203,7 @@ SimpleStar 直接使用 Typecho 的普通文章，不需要新增文章类型。
 
 - 日常动态和短篇随笔
 - 图片、相册和视频
+- 网易云音乐和 QQ 音乐的单曲与歌单
 - Markdown 文章
 - 长篇教程和技术文章
 - 文章评论和嵌套回复
@@ -223,6 +224,7 @@ SimpleStar 直接使用 Typecho 的普通文章，不需要新增文章类型。
 - 侧栏页面和文章分类
 - 友人帐
 - 评论展现方式和评论折叠数量
+- 评论头像镜像和前台公共库的 CDN 地址
 - 自定义 CSS
 - Header 和 Footer 自定义代码
 
@@ -230,14 +232,16 @@ SimpleStar 直接使用 Typecho 的普通文章，不需要新增文章类型。
 
 ## 最新版本
 
-当前最新版本是 **0.3.14**。
+当前最新版本是 **0.3.15**。
 
-### 0.3.14 的主要变化
+### 0.3.15 的主要变化
 
-- 朋友圈式布局新增「文章自动翻页」开关，默认关闭。可在「外观与文章 → 文章列表」中开启
-- 页脚右侧默认显示 Theme by [SimpleStar](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar)，升级时保留已保存的页脚内容
+- 在撰写页「主题组件 → 音乐」中插入网易云音乐或 QQ 音乐的单曲和歌单，支持同步歌词、封面取色和播放模式切换
+- 配套插件新增「音乐服务」，可设置音质、缓存时间和平台 Cookie。旧站升级后，请先保存一次插件设置以注册音乐接口
+- 「设置外观 → 加速服务」支持分别配置 APlayer 和 MetingJS 的 CDN 地址
+- 修复主题设置中数字输入框聚焦时边框包住标题的问题
 
-查看完整更新内容请前往 [SimpleStar 0.3.14 Release](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases/tag/0.3.14)。
+查看[插入音乐指南](docs/guide.md#插入音乐)和 [SimpleStar 0.3.15 Release](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases/tag/0.3.15)。
 
 ## 在线预览
 

@@ -318,15 +318,38 @@ class Mail(SiteTest):
         self.assertEqual(self.sql(f'SELECT COUNT(*) FROM demo_simplestar_comment_mail WHERE coid={first}'), '0')
         self.guest.close()
 
+    def test_music_settings(self):
+        self.login(ADMIN)
+        self.find('#ss-tab-music').click()
+        cookie = self.find('[name="music[netease]"]')
+        value = 'test_pref=music-settings'
+        query = "SELECT value FROM demo_options WHERE name='plugin:SimpleStarPlugin'"
+        cookie.fill(value)
+        self.save()
+        saved = json.loads(self.sql(query))['music']['netease']
+        self.assertTrue(saved)
+        self.assertNotIn(value, self.sql(query))
+        self.page.reload(wait_until='domcontentloaded')
+        self.find('#ss-tab-music').click()
+        expect(cookie).to_have_value('')
+        self.assertNotIn(value, self.page.content())
+        self.assertNotIn(saved, self.page.content())
+        self.save()
+        self.assertEqual(json.loads(self.sql(query))['music']['netease'], saved)
+        self.find('[name="music[clear][netease]"]').check()
+        self.save()
+        self.assertEqual(json.loads(self.sql(query))['music']['netease'], '')
+
     def test_upgrade(self):
         # Reproduce the old activation without mail configuration, hooks or tables.
         self.sql("UPDATE demo_options SET value='0' WHERE name='commentsRequireModeration'")
         self.sql("DELETE FROM demo_options WHERE name='plugin:SimpleStarPlugin'")
-        self.sql("UPDATE demo_options SET value=json_remove(value, '$.simplestar-reminder') WHERE name='actionTable'")
+        self.sql("UPDATE demo_options SET value=json_remove(value, '$.simplestar-reminder', '$.simplestar-music') WHERE name='actionTable'")
         self.sql("UPDATE demo_options SET value=json_remove(value, '$.0', '$.simplestar-sitemap') WHERE name='routingTable'")
         previous = json.dumps({'activated': {'SimpleStarPlugin': []}, 'handles': []})
         self.sql(f"UPDATE demo_options SET value='{previous}' WHERE name='plugins'")
         self.sql('DROP TABLE demo_simplestar_comment_mail')
+        self.sql('DROP TABLE demo_simplestar_music')
         sitemap = HOME + 'index.php/sitemap.xml'
         before = self.page.request.get(sitemap)
         self.assertEqual(before.status, 200)
@@ -334,6 +357,8 @@ class Mail(SiteTest):
         self.setup_mail()
         expect(self.find('#ss-sitemap input')).to_be_checked()
         self.save()
+        self.assertIn('simplestar-music', json.loads(self.sql("SELECT value FROM demo_options WHERE name='actionTable'")))
+        self.assertEqual(self.sql('SELECT count(*) FROM demo_simplestar_music'), '0')
         after = self.page.request.get(sitemap)
         self.assertEqual(after.status, 200)
         self.assertIn('application/xml', after.headers['content-type'])

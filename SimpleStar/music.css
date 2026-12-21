@@ -1,0 +1,249 @@
+@property --ss-cover-glow {
+  syntax:"<color>";
+  inherits:false;
+  initial-value:#f0f0f0;
+}
+.ss-music {
+  --cover-main:#83858a;
+  --cover-secondary:var(--cover-main);
+  --ink:oklch(from var(--cover-main) .35 min(c, .055) h);
+  --accent:oklch(from var(--cover-main) .49 min(calc(c * 1.9), .115) h);
+  --wave:oklch(from var(--cover-main) .77 min(calc(c * 1.4), .075) h);
+  --tint:oklch(from var(--cover-main) .945 min(c, .045) h);
+  --ss-cover-glow:oklch(from var(--cover-secondary) .925 min(calc(c * 1.2), .06) h);
+  container:player / inline-size;
+  margin:20px 0;
+  border-radius:14px;
+  background:linear-gradient(110deg,var(--ss-cover-glow),transparent 72%),var(--tint);
+  color:var(--ink);
+}
+[data-appearance=dark] .ss-music {
+  --ink:oklch(from var(--cover-main) .95 min(c, .025) h);
+  --accent:oklch(from var(--cover-main) .82 min(calc(c * 1.9), .11) h);
+  --wave:oklch(from var(--cover-main) .49 min(calc(c * 1.4), .07) h);
+  --tint:oklch(from var(--cover-main) .29 min(c, .045) h);
+  --ss-cover-glow:oklch(from var(--cover-secondary) .34 min(calc(c * 1.2), .06) h);
+}
+.ss-music.blurred-cover {position:relative;isolation:isolate}
+.ss-music.blurred-cover::before {
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:var(--cover-image) center/cover;opacity:.25;
+  filter:blur(22px) saturate(1.6);clip-path:inset(0 round 14px);
+  pointer-events:none;
+}
+.ss-music .deck {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  align-items:center;
+  gap:9px clamp(15px,4cqi,26px);
+  padding:18px 22px 18px 18px;
+}
+.ss-music .sleeve {
+  position:relative;
+  width:clamp(70px,16cqi,102px);
+  aspect-ratio:1;
+  margin-right:clamp(16px,5cqi,32px);
+}
+.ss-music .sleeve::before, .ss-music .jacket {position:absolute;box-shadow:0 3px 7px #2a1d3226}
+.ss-music .sleeve::before {
+  content:"";
+  inset:3% -28% 3% 34%;
+  border-radius:50%;
+  background:radial-gradient(circle,#eee 2%,#bd90a5 3% 26%,transparent 27%),
+    repeating-radial-gradient(circle,transparent 0 2px,#ffffff20 2px 3px),
+    conic-gradient(#17161d,#56505c 14%,#19181d 23%,#26242f 32%,#595761 40%,#17161d 55%,#56505c 68%,#19181d 78%,#26242f 90%,#17161d);
+  translate:-9% 0;
+}
+.ss-music.playing .sleeve::before {translate:8% 0;animation-play-state:running}
+.ss-music .jacket {inset:0;background-position:64% center;background-size:cover;border-radius:8px}
+.ss-music .controls, .ss-music .credits {min-width:0}
+.ss-music .ss-track-head, .ss-music .timeline, .ss-music .audio-tools, .ss-music .transport, .ss-music .volume-panel, .ss-music .queue-toggle, .ss-music .song {display:flex;align-items:center}
+.ss-music .ss-track-head, .ss-music .timeline {gap:10px}
+.ss-music .credits {flex:1}
+.ss-music .credits strong, .ss-music .credits span {display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.ss-music .credits strong {font-size:18px;letter-spacing:.04em;line-height:1.45}
+.ss-music .credits span {font-size:13px;opacity:.8;margin-top:2px}
+.ss-music .audio-tools, .ss-music .transport {gap:3px}
+.ss-music button {color:var(--accent)}
+.ss-music .round {width:35px;height:35px;border-radius:50%}
+.ss-music .round:is([aria-pressed=true],[aria-expanded=true]), #frame .ss-music .round:not(.toggle):hover {
+  background:color-mix(in srgb,var(--accent) 12%,transparent);
+  color:var(--ink);
+}
+.ss-music .audio-tools {position:relative}
+.ss-music .volume-panel {
+  position:absolute;z-index:2;bottom:calc(100% + 6px);right:0;
+  width:196px;padding:5px 10px 5px 4px;gap:5px;
+  color:var(--fg);background:var(--surface);border:1px solid var(--line);
+  border-radius:12px;box-shadow:0 5px 22px #19172724;
+  transform-origin:50% bottom;
+}
+.ss-music .volume-panel[inert] {visibility:hidden;opacity:0;transform:translateY(6px) scale(.93)}
+.ss-music .volume-panel.below {bottom:auto;top:calc(100% + 6px);transform-origin:center top}
+.ss-music .volume-panel input {flex:1;width:0;min-width:0;height:32px;accent-color:var(--accent);cursor:pointer;margin:0}
+.ss-music .volume-value {font-size:12px;font-variant-numeric:tabular-nums;width:5ch;text-align:right}
+#frame .ss-music .mode[aria-pressed=true] {background:var(--accent);color:var(--surface)}
+.ss-music .lyrics {height:32px;overflow:hidden;text-align:center;font-size:13px;margin-top:8px}
+.ss-music .lyrics[aria-hidden=true] .aplayer-lrc {display:none}
+.ss-music .lyrics[aria-hidden=true]::after {
+  content:"";display:block;width:64px;height:1px;margin:16px auto 0;background:currentColor;opacity:.2;
+}
+/* APlayer 滚动歌词时每行平移 16px。 */
+.ss-music .aplayer-lrc p {
+  line-height:16px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.68;
+}
+.ss-music .aplayer-lrc p.aplayer-lrc-current {opacity:1;font-weight:600}
+#frame .ss-music .toggle {width:44px;height:44px;background:var(--accent);color:#fff}
+#frame .ss-music .toggle:hover {filter:brightness(1.12)}
+.ss-music .transport svg {fill:currentColor}
+.ss-music .toggle [data-icon=play] {margin-left:2px}
+[data-appearance=dark] #frame .ss-music .toggle {color:#242330}
+.ss-music .timeline {margin-top:9px;line-height:1;font-size:12px;font-variant-numeric:tabular-nums}
+.ss-music .waveform {position:relative;display:flex;align-items:center;flex:1;height:34px}
+.ss-music .bars {width:100%;height:29px;display:flex;align-items:center;justify-content:space-between}
+.ss-music .bars i {width:3px;height:20%;border-radius:3px;background:var(--wave)}
+.ss-music .bars i.played {background:var(--accent)}
+.ss-music .waveform input {position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.ss-music .waveform:has(:focus-visible) {outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+.ss-music output {display:block;font-size:13px;padding:0 16px 12px}
+.ss-music .source {display:block;text-align:center;font-size:13px;padding:0 12px 14px}
+.ss-music [hidden] {display:none}
+.ss-music .queue {margin:0 16px;border-top:1px solid color-mix(in srgb,var(--accent) 18%,transparent)}
+.ss-music .queue-toggle {width:100%;min-height:46px;gap:8px;color:var(--ink);font-size:14px}
+.ss-music .queue-toggle strong {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.ss-music .queue-toggle svg, .ss-music .queue-toggle span {flex-shrink:0}
+.ss-music .queue-toggle span {margin-left:auto;font-size:12px;opacity:.8}
+.ss-music .queue-toggle[aria-expanded=true] svg:last-child {rotate:180deg}
+.ss-music .queue-body {display:grid;grid-template-rows:1fr}
+.ss-music .queue-body[inert] {grid-template-rows:0fr;opacity:0;visibility:hidden}
+.ss-music .songs {overflow:auto;min-height:0;max-height:250px}
+@media (forced-colors:none) {
+  .ss-music .songs {
+    --thumb:color-mix(in srgb,var(--accent) 32%,transparent);
+    padding-inline-end:5px;
+    margin-inline-end:-9px;
+  }
+  .ss-music .songs:hover {--thumb:color-mix(in srgb,var(--accent) 55%,transparent)}
+  .ss-music .songs::-webkit-scrollbar-track {background:transparent;box-shadow:none}
+  .ss-music .songs::-webkit-scrollbar-thumb {background:var(--thumb);box-shadow:none}
+  .ss-music .songs::-webkit-scrollbar-thumb:hover {background:var(--accent)}
+  @supports not selector(::-webkit-scrollbar) {
+    .ss-music .songs {scrollbar-color:var(--thumb) transparent}
+  }
+}
+.ss-music .song {
+  width:100%;display:grid;grid-template-columns:28px 34px minmax(0,1fr) minmax(0,30%) auto;gap:12px;
+  min-height:50px;padding:6px 12px;border-radius:9px;color:var(--ink);font-size:14px;
+}
+.ss-music .song:last-child {margin-bottom:12px}
+#frame .ss-music .song:hover {background:color-mix(in srgb,var(--surface) 42%,transparent);color:var(--ink)}
+#frame .ss-music .song[aria-current=true] {background:color-mix(in srgb,var(--surface) 72%,transparent);color:var(--accent)}
+.ss-music .thumb {width:34px;height:34px;border-radius:5px;background-position:64% center;background-size:cover}
+.ss-music .song b, .ss-music .song small {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ss-music .song b {font-weight:500;text-align:left}
+.ss-music .song small {text-align:right}
+.ss-music .song[aria-current=true] b {font-weight:700}
+.ss-music .song small, .ss-music .song time, .ss-music .position {font-size:12px;font-variant-numeric:tabular-nums;opacity:.8}
+.ss-music .song time {width:5ch;text-align:right}
+.ss-music .position {text-align:center}
+.ss-music .song[aria-current=true] .position {display:flex;gap:2px;align-items:center;justify-content:center;font-size:0;opacity:1}
+.ss-music .position i {display:none;width:3px;height:14px;border-radius:3px;background:currentColor}
+.ss-music .song[aria-current=true] i {display:block}
+.ss-music .position i:first-child {scale:1 .5}
+.ss-music .position i:last-child {scale:1 .75}
+.ss-music .skeleton {
+  --placeholder:color-mix(in srgb,var(--ink) 16%,transparent);
+  --faint:color-mix(in srgb,var(--ink) 10%,transparent);
+}
+.ss-music .skeleton .sleeve::before, .ss-music .skeleton .jacket {box-shadow:none;background:var(--placeholder)}
+.ss-music .skeleton .jacket {background:color-mix(in srgb,var(--ink) 18%,var(--tint))}
+.ss-music .skeleton .credits > * {display:grid;align-items:center;height:1lh}
+.ss-music .skeleton .credits > *::before, .ss-music .skeleton .lyrics::before, .ss-music .skeleton .lyrics::after {
+  content:"";display:block;border-radius:8px;background:var(--placeholder);
+}
+.ss-music .skeleton .credits strong::before {width:min(72%,144px);height:14px}
+.ss-music .skeleton .credits span::before {width:min(48%,88px);height:10px;background:var(--faint)}
+.ss-music .skeleton .round::before {content:"";width:18px;height:18px;border-radius:50%;background:var(--placeholder)}
+#frame .ss-music .skeleton .toggle {background:var(--placeholder)}
+.ss-music .skeleton .toggle::before {content:none}
+.ss-music .skeleton .timeline span, .ss-music .skeleton .queue-toggle > * {
+  font-size:0;width:29px;height:9px;border-radius:8px;background:var(--placeholder);
+}
+.ss-music .skeleton .waveform {min-width:0}
+.ss-music .skeleton .bars {overflow:hidden;gap:2px}
+.ss-music .skeleton .bars i {flex:none;height:34%;background:var(--placeholder)}
+.ss-music .skeleton .bars i:nth-child(2n) {height:62%}
+.ss-music .skeleton .bars i:nth-child(3n) {height:44%}
+.ss-music .skeleton .bars i:nth-child(5n) {height:82%}
+.ss-music .skeleton .bars i:nth-child(7n) {height:24%}
+.ss-music .skeleton .lyrics::before {width:min(46%,175px);height:9px;margin:3px auto 6px}
+.ss-music .skeleton .lyrics::after {width:min(34%,130px);height:9px;margin:auto;background:var(--faint)}
+.ss-music .skeleton .queue-toggle strong {width:min(52%,180px);height:12px}
+.ss-music .skeleton .songs {overflow:hidden}
+.ss-music .skeleton .song > * {height:10px;background:var(--faint);border-radius:6px}
+.ss-music .skeleton .song .thumb {height:auto;aspect-ratio:1;background:var(--placeholder)}
+.ss-music .skeleton .position {width:15px;justify-self:center}
+.ss-music .skeleton .song b {width:min(75%,124px);background:var(--placeholder)}
+.ss-music .skeleton .song:nth-child(even) b {width:min(55%,90px)}
+.ss-music .skeleton .song small {width:min(80%,68px);justify-self:end}
+@container player (max-width:545px) {
+  .ss-music .deck {grid-template-columns:auto minmax(0,1fr) auto;padding:14px;gap:5px 13px}
+  .ss-music .controls, .ss-music .ss-track-head {display:contents}
+  .ss-music .sleeve {width:60px;margin-right:17px}
+  .ss-music .credits strong {font-size:16px}
+  .ss-music .credits span {font-size:12px;margin:0}
+  .ss-music .transport {grid-row:1;grid-column:3;gap:0}
+  #frame .ss-music .toggle {width:38px;height:38px}
+  .ss-music .round {width:32px;height:34px}
+  .ss-music .timeline {grid-column:1/-1;margin:4px 0 0;font-size:11px;height:29px;gap:6px}
+  .ss-music .bars {height:22px}
+  .ss-music .audio-tools {grid-column:1/-1;justify-content:center;gap:12px;grid-row:4}
+  .ss-music .lyrics {grid-row:3;grid-column:1/-1;min-width:0;margin:0}
+  .ss-music .volume-panel {right:auto;left:50%;translate:-50% 0}
+  .ss-music .queue {margin:0 12px}
+  .ss-music .song {gap:8px;padding-inline:6px}
+}
+@container player (max-width:370px) {
+  .ss-music .deck {gap:5px 9px}
+  .ss-music .sleeve {width:48px;margin-right:14px}
+  .ss-music .credits strong {font-size:15px}
+  .ss-music .transport .round {width:28px}
+}
+@container player (max-width:295px) {
+  .ss-music .deck {padding:12px}
+  .ss-music .song {grid-template-columns:24px 30px minmax(0,1fr) auto;gap:6px}
+  .ss-music .song small {display:none}
+  .ss-music .credits strong {font-size:14px}
+  .ss-music .thumb {width:30px;height:30px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  @keyframes ss-music-shimmer {to {mask-position:-25% 0}}
+  .ss-music .skeleton {
+    mask:linear-gradient(105deg,#000 35%,#0006 50%,#000 65%) 125% 0/200% 100%;
+    animation:ss-music-shimmer 1.8s ease-in-out infinite;
+  }
+  @keyframes ss-music-spin {to {transform:rotate(360deg)}}
+  @keyframes ss-music-level {from {scale:1 .3} to {scale:1 1.1}}
+  @keyframes ss-music-reveal {from {opacity:0;transform:translateY(6px)} to {opacity:1;transform:translateY(0)}}
+  .ss-music.colored {transition:--ss-cover-glow .45s,background-color .45s,color .3s}
+  .ss-music .sleeve::before {animation:ss-music-spin 6s linear infinite paused;transition:translate .42s ease-out}
+  .ss-music .jacket {transition:rotate .4s,scale .4s}
+  .ss-music.playing .jacket {rotate:-3deg;scale:1.03}
+  #frame .ss-music button {transition:scale .18s,color .25s,background-color .25s,filter .2s}
+  .ss-music button:active {scale:.96}
+  .ss-music .toggle svg, .ss-music .volume-trigger svg, .ss-music .mode svg {animation:ss-music-reveal .22s ease-out}
+  .ss-music .queue-toggle svg:last-child {transition:rotate .3s ease}
+  .ss-music .volume-panel, .ss-music .queue-body {transition:opacity .2s,transform .2s,grid-template-rows .3s}
+  .ss-music .volume-panel[inert], .ss-music .queue-body[inert] {transition:opacity .2s,transform .2s,grid-template-rows .3s,visibility 0s .3s}
+  .ss-music .aplayer-lrc-contents {transition:transform .28s ease-out}
+  .ss-music .aplayer-lrc p {transition:opacity .2s}
+  .ss-music .bars i {transition:height .4s,background-color .24s}
+  .ss-music.playing .song[aria-current=true] i {animation:ss-music-level .45s ease-in-out infinite alternate}
+  .ss-music.playing .song[aria-current=true] i:nth-child(2) {animation-delay:-.36s}
+  .ss-music.playing .song[aria-current=true] i:last-child {animation-delay:-.18s}
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  #frame .ss-music .round:hover {scale:1.09}
+  .ss-music .song:hover b {translate:3px 0}
+  .ss-music .song b {transition:translate .2s}
+}

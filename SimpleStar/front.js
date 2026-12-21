@@ -164,7 +164,7 @@
       }
     }
   }
-  function loadHighlighter(url) {
+  function loadScript(url, readLibrary) {
     return new Promise(resolve => {
       const script = document.createElement('script');
       const timeout = setTimeout(() => finish(null), 3500);
@@ -174,27 +174,37 @@
         resolve(library);
       }
       script.src = url;
-      script.onload = () => finish(typeof window.hljs?.highlightElement === 'function' ? window.hljs : null);
+      script.onload = () => finish(readLibrary());
       script.onerror = () => finish(null);
       document.head.append(script);
     });
   }
 
-  async function getHighlighter() {
+  async function loadLibrary(key, file, readLibrary) {
     if (source === 'cdn') {
-      const url = overrides.cdnHighlight || (typeof simpleStarGallery === 'function' && simpleStarGallery.defaults.cdnHighlight);
-      const library = url && await loadHighlighter(url);
+      const url = overrides[key] || (typeof simpleStarGallery === 'function' && simpleStarGallery.defaults[key]);
+      const library = url && await loadScript(url, readLibrary);
       if (library) return library;
     }
-    return loadHighlighter(new URL('vendor/highlight.min.js' + scriptUrl.search, scriptUrl));
+    return loadScript(new URL('vendor/' + file + scriptUrl.search, scriptUrl), readLibrary);
   }
 
+  let musicModule;
   function prepareContent(body) {
+    const tracks = body.querySelectorAll('.ss-music[data-api]');
+    if (tracks.length) {
+      const signal = pageLifetime.signal;
+      musicModule ||= import(new URL('music.js' + scriptUrl.search, scriptUrl));
+      musicModule.then(module => {
+        if (!signal.aborted) module.mount(tracks, signal, loadLibrary);
+      }).catch(() => { musicModule = null; });
+    }
     simpleStarEmoji.render(body);
     const blocks = body.querySelectorAll('pre > code:not([data-highlighted])');
     if (!blocks.length) return;
     // 首次遇到代码块才请求脚本，多篇文章共用一次加载。
-    highlighter ||= getHighlighter();
+    highlighter ||= loadLibrary('cdnHighlight', 'highlight.min.js', () =>
+      typeof window.hljs?.highlightElement === 'function' ? window.hljs : null);
     highlighter.then(hljs => {
       if (!hljs) return;
       for (const code of blocks) {
@@ -211,13 +221,16 @@
       button.tabIndex = active ? 0 : -1;
       const panel = group.querySelector(':scope > [id="' + button.getAttribute('aria-controls') + '"]');
       panel.hidden = !active;
-      if (!active) panel.querySelectorAll('video').forEach(video => video.pause());
+      if (!active) panel.querySelectorAll('video, .ss-music ss-meting').forEach(media => media.pause());
     }
   }
   frame.addEventListener('click', event => {
     const summary = event.target.closest('.ss-collapse > summary');
     if (summary) {
       event.preventDefault();
+      if (summary.parentElement.open) {
+        summary.parentElement.querySelectorAll('.ss-music ss-meting').forEach(media => media.pause());
+      }
       simpleStarMotion.toggleDetails(summary);
       return;
     }
@@ -331,7 +344,7 @@
         link.innerHTML = open ? '收起' : link.dataset.label;
       } else simpleStarMotion.disclose(link, body, open);
       if (!open) {
-        body.querySelectorAll('video').forEach(video => video.pause());
+        body.querySelectorAll('video, .ss-music ss-meting').forEach(media => media.pause());
         link.focus({preventScroll: true});
         if (link.getBoundingClientRect().bottom < Math.max(0, page.getBoundingClientRect().top)) {
           article.scrollIntoView({block: 'start'});

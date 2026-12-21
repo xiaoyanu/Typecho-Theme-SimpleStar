@@ -8,7 +8,7 @@ function simpleStarExceedsLines(body) {
   while (nodes.nextNode()) {
     const node = nodes.currentNode;
     if (node.nodeName !== 'BR' && !node.dataset?.emojiText && (node.nodeType !== Node.TEXT_NODE || !node.data.trim())) continue;
-    if (node.parentElement.closest('.images,video,audio,script,style')) continue;
+    if (node.parentElement.closest('.images,video,audio,script,style,.ss-music')) continue;
     range.selectNode(node);
     for (const rect of range.getClientRects()) {
       if (!rect.height || rect.top < bottom) continue;
@@ -52,7 +52,7 @@ function simpleStarWrapSummary(body, text) {
     const open = body.hidden;
     simpleStarMotion.swap(open ? summary : body, open ? body : summary, () => show(open), open);
     if (!body.hidden) return;
-    body.querySelectorAll('video').forEach(video => video.pause());
+    body.querySelectorAll('video, .ss-music ss-meting').forEach(media => media.pause());
     const page = body.closest('#page');
     if (button.getBoundingClientRect().bottom < Math.max(0, page.getBoundingClientRect().top)) {
       body.closest('article').scrollIntoView({block: 'start'});

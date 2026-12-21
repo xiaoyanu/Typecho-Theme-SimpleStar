@@ -21,7 +21,8 @@ $icon = static function (string $name) use ($icons) {
 };
 $tabs = [
     'filter' => ['评论过滤', 'shield-check'], 'notify' => ['邮件通知', 'bell'],
-    'smtp' => ['发信设置', 'mail'], 'map' => ['站点地图', 'network'],
+    'smtp' => ['发信设置', 'mail'], 'music' => ['音乐服务', 'music'],
+    'map' => ['站点地图', 'network'],
 ];
 $groups = ['visitor' => '访客信息', 'nickname' => '昵称', 'comment' => '评论内容', 'words' => '词汇'];
 $rules = [
@@ -151,6 +152,37 @@ $tab = static function (string $key, string $label, string $symbol = '') use ($i
     <div id="ss-map-link">
         站点地图地址
         <a href="<?= $sitemapUrl ?>" target="_blank" rel="noopener"><?= $sitemapUrl ?></a>
+    </div>
+</section>
+<section id="ss-music" role="tabpanel" aria-labelledby="ss-tab-music" hidden>
+    <label class="ss-switch">
+        <span><strong>文章音乐播放器</strong><small>在撰写页插入网易云音乐或 QQ 音乐的单曲、歌单链接。关闭后显示原链接。</small></span>
+        <input type="checkbox" role="switch" name="music[enabled]" value="1" <?= $music['enabled'] ? 'checked' : '' ?>>
+    </label>
+    <div class="ss-fields">
+        <div>
+            <label id="ss-quality">优先音质（kbps）</label>
+            <div class="ss-choice" role="radiogroup" aria-labelledby="ss-quality">
+                <?php foreach (MusicSettings::QUALITY as $quality): ?>
+                <label><input type="radio" name="music[quality]" value="<?= $quality ?>"
+                    <?= $music['quality'] === $quality ? 'checked' : '' ?>><span><?= $quality ?></span></label>
+                <?php endforeach ?>
+            </div>
+        </div>
+        <label>歌曲信息缓存（分钟）<input type="number" name="music[ttl]" min="1" max="1440" value="<?= $escape($music['ttl']) ?>"></label>
+    </div>
+    <div class="ss-note"><?php $icon('info') ?>音频由浏览器直接从音乐平台播放。本站只缓存歌曲信息、歌单、歌词和临时播放地址，播放地址最多保留 2 分钟。</div>
+    <?php foreach (MusicSettings::PLATFORMS as $key => $name): ?>
+    <div class="ss-test">
+        <label><?= $name ?> Cookie<input type="password" autocomplete="new-password" name="music[<?= $key ?>]" maxlength="8192"
+            placeholder="<?= $music[$key] ? '已设置，留空保留原值' : '选填，加密保存' ?>"></label>
+        <button type="button" data-music="<?= $key ?>"><?php $icon('radio') ?>测试连接</button>
+    </div>
+    <label class="ss-clear" <?= $music[$key] ? '' : 'hidden' ?>><input type="checkbox" name="music[clear][<?= $key ?>]" value="1">清除已保存的 Cookie</label>
+    <?php endforeach ?>
+    <div class="ss-heading">
+        <small role="status" id="ss-music-status">用当前配置测试，无需先保存。</small>
+        <button type="button" data-music="clear"><?php $icon('trash-2') ?>清除缓存</button>
     </div>
 </section>
 <small id="ss-save-status" role="status"></small>

@@ -140,4 +140,6 @@ python release.py
 
 图标使用 [Lucide](../SimpleStar/lucide-LICENSE.txt)，图片预览使用 [PhotoSwipe](../SimpleStar/vendor/photoswipe-LICENSE.txt)。各自的授权声明随主题分发。
 
+文章播放器按需加载 MetingJS 2.0.2 和 APlayer 1.10.1，MIT 许可随脚本分发。插件的 [Meting.php](../plugins/SimpleStarPlugin/Meting.php) 精简自 [Meting PHP 1.5.11](https://github.com/metowolf/Meting/tree/ad15f482e7a1b62a2c2424d43a4f93fb0c1cd4c4)，保留网易云音乐与 QQ 音乐所需接口及 [MIT 许可证](../plugins/SimpleStarPlugin/vendor/meting/LICENSE)。
+
 SMTP 发信使用 [PHPMailer 7.5.0](https://github.com/PHPMailer/PHPMailer/tree/1e4667f4341d9c084a5ab1f1cb8399f99f5a6741)。插件随包提供 `PHPMailer.php`、`SMTP.php`、`Exception.php` 和 [LGPL 2.1 许可证](../plugins/SimpleStarPlugin/vendor/phpmailer/LICENSE)。三个 PHP 文件的命名空间改为 `TypechoPlugin\SimpleStarPlugin\PHPMailer`，避免与其他插件加载的版本冲突。安装站点无需额外运行 Composer。

@@ -13,7 +13,7 @@ use Widget\User;
 
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
-// Typecho 按配置名逐项回填，三个表单项共用同一个选项卡布局。
+// Typecho 按配置名逐项回填，各表单项共用同一个选项卡布局。
 final class PluginSettings extends Element
 {
     public function input(?string $name = null, ?array $options = null): ?Layout
@@ -32,6 +32,7 @@ final class PluginSettings extends Element
         $settings = $this->getParent()->getValues();
         $options = Options::alloc();
         $filter = array_filter((array) $settings['filter'], 'is_scalar') + CommentFilter::defaults();
+        $music = MusicSettings::get();
         $sitemap = $settings['sitemap'] === ['enabled'];
         $values = array_filter((array) $settings['mail'], 'is_scalar') + [
             'host' => '', 'port' => 465, 'sender' => '', 'login' => '',
@@ -46,6 +47,7 @@ final class PluginSettings extends Element
         // 由 Typecho 的 plugins-edit 完成管理员和来源令牌校验。
         $options = Options::alloc();
         $test = isset($_POST['simplestar_test']);
+        $action = $_POST['simplestar_music'] ?? '';
         $ok = false;
         $invalid = null;
         $ranges = [];
@@ -53,11 +55,15 @@ final class PluginSettings extends Element
             if (!Plugin::isReady() || !Request::getInstance()->isPost() || !User::alloc()->pass('administrator', true)) {
                 throw new DomainException('请先启用同版 SimpleStar 主题和插件。');
             }
-            if (!$test) {
-                $filter = CommentFilter::validate($settings['filter'], $invalid);
-            }
-            $values = self::validateMail($settings['mail'], $test, $invalid);
-            if ($test) {
+            if ($action === 'clear') {
+                Music::install();
+                Music::clearCache();
+                $message = '音乐缓存已清除。';
+            } elseif ($action !== '') {
+                $music = MusicSettings::validate($settings['music'] ?? [], $invalid);
+                $message = MusicSettings::test($music, $action);
+            } elseif ($test) {
+                $values = self::validateMail($settings['mail'], true, $invalid);
                 $to = $_POST['testTo'] ?? '';
                 if (!is_string($to) || !filter_var(trim($to), FILTER_VALIDATE_EMAIL)) {
                     throw new DomainException('请填写有效的测试收件邮箱。');
@@ -65,12 +71,17 @@ final class PluginSettings extends Element
                 MailTransport::send($values, trim($to), MailTemplate::test($values, trim($to)));
                 $message = '测试邮件已提交给 SMTP 服务器，请检查收件箱和垃圾邮件。';
             } else {
+                $filter = CommentFilter::validate($settings['filter'], $invalid);
+                $values = self::validateMail($settings['mail'], false, $invalid);
+                $music = MusicSettings::validate($settings['music'] ?? [], $invalid);
                 Plugin::upgradeComments();
+                Music::install();
                 Sitemap::install();
                 Edit::configPlugin('SimpleStarPlugin', [
                     'filter' => $filter,
                     'sitemap' => $settings['sitemap'] === ['enabled'] ? ['enabled'] : [],
                     'mail' => $values,
+                    'music' => $music,
                 ]);
                 $ranges = array_intersect_key($filter, CommentFilter::RANGES);
                 $message = '插件设置已保存。';
@@ -83,7 +94,7 @@ final class PluginSettings extends Element
             error_log('SimpleStar configuration: ' . get_class($error));
         }
 
-        if ($test || isset($_POST['simplestar_ajax'])) {
+        if ($test || $action !== '' || isset($_POST['simplestar_ajax'])) {
             $options->response->setHeader('Cache-Control', 'no-store')->throwJson(compact('ok', 'message', 'invalid', 'ranges'));
         }
         if (!$ok) {

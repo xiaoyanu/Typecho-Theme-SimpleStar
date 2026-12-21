@@ -21,11 +21,11 @@ if (!defined('__TYPECHO_ROOT_DIR__')) {
 }
 
 /**
- * SimpleStar 主题的必备插件，提供文章和独立页面点赞、评论过滤、评论邮件通知、发信测试和站点地图。请先上传同版主题，再启用插件和主题。
+ * SimpleStar 主题的必备插件，提供文章和独立页面点赞、评论过滤、评论邮件通知、发信测试、站点地图和音乐服务。请先上传同版主题，再启用插件和主题。
  *
  * @package SimpleStar 配套插件
  * @author 周星星
- * @version 0.3.14
+ * @version 0.3.15
  * @link https://github.com/xiaoyanu/Typecho-Theme-SimpleStar
  * @since 1.3.0
  */
@@ -51,6 +51,8 @@ class Plugin implements PluginInterface
             return '请先将同版 SimpleStar 主题完整上传到 usr/themes/SimpleStar/。';
         }
         if (!is_readable(__DIR__ . '/Like.php') || !class_exists(Like::class) || !is_readable(__DIR__ . '/Sitemap.php')
+            || !is_readable(__DIR__ . '/Music.php') || !is_readable(__DIR__ . '/Meting.php')
+            || !is_readable(__DIR__ . '/MusicSettings.php') || !is_readable(__DIR__ . '/Secret.php')
             || !is_readable(__DIR__ . '/CommentFilter.php')
             || !is_readable(__DIR__ . '/CommentMail.php') || !is_readable(__DIR__ . '/PluginSettings.php')) {
             return 'SimpleStarPlugin 文件不完整，请重新上传同版配套插件。';
@@ -85,6 +87,7 @@ class Plugin implements PluginInterface
             PRIMARY KEY (cid, visitor)
         )$charset", Db::WRITE);
         Helper::addAction(self::ACTION, Like::class);
+        Music::install();
         CommentMail::install();
         self::registerCommentHooks();
         Sitemap::install();
@@ -123,6 +126,7 @@ class Plugin implements PluginInterface
             throw new PluginException('SimpleStar 正在使用此插件。请先备份主题配置并切换到其他主题，再停用插件。');
         }
         Helper::removeAction(self::ACTION);
+        Helper::removeAction(Music::ACTION);
         Helper::removeAction(CommentMail::ACTION);
         Helper::removeRoute(Sitemap::ROUTE);
     }
@@ -137,6 +141,7 @@ class Plugin implements PluginInterface
         $form->setAttribute('id', 'simplestar-settings')->setAttribute('novalidate', 'novalidate');
         $form->addInput(new PluginSettings('filter', null, []));
         $form->addInput(new PluginSettings('mail', null, []));
+        $form->addInput(new PluginSettings('music', null, []));
         $form->addInput(new PluginSettings('sitemap', null, ['enabled']));
     }
 

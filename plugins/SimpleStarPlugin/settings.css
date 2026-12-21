@@ -29,7 +29,7 @@
 #simplestar-settings :is(.ss-top,.ss-categories,.ss-line,.ss-switch,.ss-heading) {display:flex; align-items:center; justify-content:space-between; gap:12px}
 #simplestar-settings [role=tablist] {display:flex; min-width:0}
 #simplestar-settings .ss-top b {font:700 18px/1 Georgia,serif; letter-spacing:-.5px}
-#simplestar-settings .ss-top [role=tablist] {gap:clamp(15px,4cqi,36px)}
+#simplestar-settings .ss-top [role=tablist] {gap:clamp(12px,3cqi,28px)}
 #simplestar-settings .ss-top button {min-height:53px; color:var(--dim); position:relative}
 #simplestar-settings .ss-top [aria-selected=true] {color:var(--ink); font-weight:650}
 #simplestar-settings .ss-top [aria-selected=true]::after {content:""; position:absolute; inset:auto 0 -1px; height:2px; background:currentColor}
@@ -88,17 +88,31 @@
 #simplestar-settings #ss-test-status {padding-bottom:21px}
 #simplestar-settings #ss-save-status {flex:1; margin:0}
 #simplestar-settings .typecho-option-submit, #simplestar-settings .typecho-option-submit li {margin:0; padding:0; list-style:none}
-#simplestar-settings :is(#ss-undo,#ss-test,[type=submit]) {font-size:13.5px; height:auto; min-height:40px; padding:8px 16px; border:1px solid var(--line); border-radius:8px}
+#simplestar-settings :is(#ss-undo,#ss-test,[data-music],[type=submit]) {font-size:13.5px; height:auto; min-height:40px; padding:8px 16px; border:1px solid var(--line); border-radius:8px}
 #simplestar-settings [type=submit].btn {background:var(--primary); border-color:var(--primary); color:var(--contrast)}
 @media (hover:hover) {
     #simplestar-settings [role=tab]:hover, #simplestar-settings .ss-choice label:hover span {color:var(--ink)}
-    #simplestar-settings :is(#ss-test,#ss-undo):not(:disabled):hover {background:var(--soft); border-color:var(--dim)}
+    #simplestar-settings :is(#ss-test,#ss-undo,[data-music]):not(:disabled):hover {background:var(--soft); border-color:var(--dim)}
     #simplestar-settings [type=submit]:hover {filter:brightness(1.12)}
     #simplestar-settings #ss-go-smtp:hover {text-decoration:underline; text-underline-offset:4px}
 }
-@container ss-settings (max-width:595px) {
+#simplestar-settings #ss-music .ss-fields {grid-template-columns:repeat(2,minmax(0,1fr)); align-items:end; padding-bottom:14px}
+#simplestar-settings #ss-music .ss-choice {width:100%; grid-template-columns:repeat(3,1fr); margin-top:6px}
+#simplestar-settings #ss-music .ss-test {padding-bottom:15px}
+#simplestar-settings #ss-music .ss-clear {display:flex; align-items:center; gap:6px; padding-bottom:14px; font-size:13px}
+#simplestar-settings #ss-music button {flex:none}
+@container ss-settings (max-width:680px) {
     #simplestar-settings .ss-top b {display:none}
     #simplestar-settings .ss-top [role=tablist] {width:100%; justify-content:space-between; gap:4px}
+}
+@container ss-settings (max-width:450px) {
+    #simplestar-settings .ss-top svg {display:none}
+}
+@container ss-settings (max-width:310px) {
+    #simplestar-settings .ss-top [role=tablist] {display:grid; grid-template-columns:repeat(3,1fr)}
+    #simplestar-settings #ss-music .ss-fields {grid-template-columns:1fr}
+}
+@container ss-settings (max-width:595px) {
     #simplestar-settings .ss-categories [role=tablist] {flex:1; max-width:390px}
     #simplestar-settings .ss-categories button {flex:1; padding-inline:7px}
     #simplestar-settings .ss-line {align-items:flex-start; gap:9px; flex-direction:column}
@@ -129,7 +143,6 @@
     #simplestar-settings [type=submit] {width:100%}
 }
 @container ss-settings (max-width:374px) {
-    #simplestar-settings .ss-top svg {display:none}
     #simplestar-settings .ss-choice span {font-size:12.5px}
     #simplestar-settings .ss-categories button {padding-inline:4px; font-size:12px}
 }

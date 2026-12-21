@@ -23,10 +23,13 @@ class ReleaseTest(unittest.TestCase):
                 subprocess.run([sys.executable, "release.py"], cwd=work, check=True, capture_output=True)
                 package, = (work / "dist").glob("SimpleStar-*.zip")
                 with ZipFile(package) as archive:
+                    for name in ("music.js", "music.css", "vendor/Meting.min.js", "vendor/APlayer.min.js"):
+                        self.assertEqual(archive.read("SimpleStar/" + name), (work / "SimpleStar" / name).read_bytes())
                     stamps.append(int(archive.read("SimpleStar/build.txt")))
                 plugin, = (work / "dist").glob("SimpleStarPlugin-*.zip")
                 with ZipFile(plugin) as archive:
                     for name in ("CommentFilter.php", "CommentMail.php", "PluginSettings.php", "MailTemplate.php", "MailTransport.php",
+                                 "Music.php", "MusicSettings.php", "Meting.php", "Secret.php", "vendor/meting/LICENSE",
                                  "Reminder.php", "Sitemap.php", "letter.php", "settings.php", "settings.css", "settings.js",
                                  "vendor/phpmailer/PHPMailer.php", "vendor/phpmailer/SMTP.php",
                                  "vendor/phpmailer/Exception.php", "vendor/phpmailer/LICENSE"):

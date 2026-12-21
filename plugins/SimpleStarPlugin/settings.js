@@ -5,6 +5,8 @@
   const recipient = form.querySelector('#ss-test-to');
   const testStatus = form.querySelector('#ss-test-status');
   const saveStatus = form.querySelector('#ss-save-status');
+  const musicStatus = form.querySelector('#ss-music-status');
+  const musicHint = musicStatus.textContent;
   const undo = form.querySelector('#ss-undo');
   const ip = form.elements.namedItem('filter[ip]');
   const inputs = [...form.querySelectorAll('input[name], textarea[name]')];
@@ -73,7 +75,7 @@
     hint.querySelector('span').textContent = mode;
     form.querySelector('#ss-owner').hidden = !field('new').checked && !field('pending').checked;
     form.querySelector('#ss-map-link').hidden = !form.querySelector('#ss-sitemap input').checked;
-    const count = form.querySelectorAll('.ss-choice input:checked:not([value=none])').length;
+    const count = form.querySelectorAll('#ss-filter .ss-choice input:checked:not([value=none])').length;
     form.querySelector('#ss-count b').textContent = count;
     form.querySelector('#ss-count').classList.toggle('on', count > 0);
     undo.disabled = !read().some((value, index) => value !== saved[index]);
@@ -89,6 +91,8 @@
       saveStatus.textContent = undo.disabled ? '' : '有未保存的修改';
       delete saveStatus.dataset.ok;
     }
+    musicStatus.textContent = musicHint;
+    delete musicStatus.dataset.ok;
     testStatus.textContent = initialHint;
     delete testStatus.dataset.ok;
   });
@@ -100,6 +104,8 @@
     customRecipient = false;
     ipError();
     recipient.value = field('owner').value;
+    musicStatus.textContent = musicHint;
+    delete musicStatus.dataset.ok;
     testStatus.textContent = initialHint;
     delete testStatus.dataset.ok;
     saveStatus.textContent = '已撤销本次修改';
@@ -107,9 +113,10 @@
     update();
   };
 
-  async function submit(isTest) {
+  async function submit(action = '') {
+    const isTest = action === 'mail';
     if (busy) return;
-    if (!isTest) {
+    if (!action) {
       const invalid = validateLengths();
       if (invalid) {
         saveStatus.dataset.ok = 'false';
@@ -118,18 +125,21 @@
         return;
       }
     }
-    const status = isTest ? testStatus : saveStatus;
+    const status = isTest ? testStatus : action ? musicStatus : saveStatus;
     const data = new FormData(form);
     data.set('simplestar_ajax', '1');
     if (isTest) {
       data.set('simplestar_test', '1');
       data.set('testTo', recipient.value.trim());
+    } else if (action) {
+      data.set('simplestar_music', action);
     }
     const controls = form.querySelectorAll('input, textarea, button');
     busy = true;
     controls.forEach(input => input.disabled = true);
     delete status.dataset.ok;
     status.textContent = isTest ? '正在发送测试邮件…' : '正在保存…';
+    if (status === musicStatus) status.textContent = action === 'clear' ? '正在清除…' : '正在测试…';
     let errorField;
     try {
       const res = await fetch(form.action, {method:'POST', body:data, credentials:'same-origin'});
@@ -140,10 +150,19 @@
       if (!result.ok) {
         if (result.invalid) errorField = form.elements.namedItem(result.invalid);
         if (errorField === ip) ipError(result.message);
-      } else if (!isTest) {
+      } else if (!action) {
         for (const [key, value] of Object.entries(result.ranges)) form.elements.namedItem('filter[' + key + ']').value = value;
         field('password').value = '';
         field('password').placeholder = field('host').value.trim() ? '已设置，留空保留原值' : '按服务商要求填写';
+        for (const button of form.querySelectorAll('#ss-music .ss-test button')) {
+          const input = button.closest('.ss-test').querySelector('input');
+          const clear = form.elements.namedItem('music[clear][' + button.dataset.music + ']');
+          const empty = clear.checked || (!input.value.trim() && clear.parentElement.hidden);
+          clear.parentElement.hidden = empty;
+          clear.checked = false;
+          input.value = '';
+          input.placeholder = empty ? '选填，加密保存' : '已设置，留空保留原值';
+        }
         saved = read();
       }
     } catch {
@@ -160,10 +179,13 @@
   form.addEventListener('submit', event => {
     event.preventDefault();
     event.stopImmediatePropagation();
-    submit(false);
+    submit();
   }, true);
-  test.onclick = () => submit(true);
+  for (const button of form.querySelectorAll('[data-music]')) {
+    button.onclick = () => submit(button.dataset.music);
+  }
+  test.onclick = () => submit('mail');
   recipient.onkeydown = event => {
-    if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); submit(true); }
+    if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); submit('mail'); }
   };
 })();

@@ -93,6 +93,8 @@ MD;
         $options->cdnVideo = '';
         $options->cdnCss = 'https://fast.example.org/gallery.css';
         $options->cdnHighlight = 'https://fast.example.org/highlight.min.js?v=11&min=1';
+        $options->cdnAPlayer = 'https://fast.example.org/APlayer.min.js?v=1';
+        $options->cdnMeting = 'https://fast.example.org/Meting.min.js?v=2';
     }
     $options->commentsRequireMail = false;
     $options->commentsRequireUrl = true;
@@ -196,7 +198,9 @@ $cdn = request('http://localhost/', null, 'cdn');
 check(preg_match('~data-source="cdn" data-cdn="([^"]+)"~', $cdn, $matches) === 1, 'Pass overrides to the gallery');
 check(json_decode(html_entity_decode($matches[1], ENT_QUOTES, 'UTF-8'), true) === [
     'cdnCore' => 'https://fast.example.org/core.esm.js?v=4&min=1', 'cdnCss' => 'https://fast.example.org/gallery.css',
-    'cdnHighlight' => 'https://fast.example.org/highlight.min.js?v=11&min=1'
+    'cdnHighlight' => 'https://fast.example.org/highlight.min.js?v=11&min=1',
+    'cdnAPlayer' => 'https://fast.example.org/APlayer.min.js?v=1',
+    'cdnMeting' => 'https://fast.example.org/Meting.min.js?v=2'
 ], 'Pass only non-empty overrides and preserve query strings');
 check(strpos(request('http://localhost/', null, 'local'), 'fast.example.org') === false, 'Local mode keeps inactive CDN URLs private');
 $url = feed()['posts'][1]['commentUrl'];
@@ -247,6 +251,7 @@ check(strpos(request($native, ['mail' => ''] + $fields, 'native'), '邮箱') !==
 check(request($native, $fields, 'native') === '', 'Native route accepts missing URL');
 check(count(feed()['posts'][1]['comments']) === 5, 'Native comment was published');
 require __DIR__ . '/filters.php';
+require __DIR__ . '/music.php';
 $db->query($db->update('table.contents')->rows(['allowComment' => 0])->where('cid = ?', 1));
 check(!comment($url, $fields)['ok'] && feed()['posts'][1]['commentUrl'] === null, 'Closed post');
 $db->query($db->update('table.contents')->rows(['password' => 'private'])->where('cid = ?', 1));

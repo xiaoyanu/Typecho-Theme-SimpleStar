@@ -69,6 +69,8 @@ $settings = array_replace($defaults, [
     'cdnVideo' => 'https://fast.example.org/video.esm.js',
     'cdnCss' => 'https://fast.example.org/photoswipe.css',
     'cdnHighlight' => 'https://fast.example.org/highlight.min.js?v=11',
+    'cdnAPlayer' => 'https://fast.example.org/APlayer.min.js?v=1',
+    'cdnMeting' => 'https://fast.example.org/Meting.min.js?v=2',
     'friendsIntro' => "## 申请友链\n\n请先阅读[友链要求](https://example.org/rules)。",
     'customCss' => '.bio > strong { color: #124; }',
     'headerCode' => '<script async src="https://example.org/stats.js?a=1&b=2"></script>',
@@ -170,8 +172,10 @@ switch ($argv[1]) {
         check(simpleStarReadOption($current) === $settings, 'Invalid friend email leaves settings intact');
         submitSettings(['cdnVideo' => 'javascript:alert(1)'] + $settings);
         check(simpleStarReadOption($current) === $settings, 'Invalid CDN URL leaves settings intact');
-        submitSettings(['cdnHighlight' => '/missing-host.js'] + $settings);
-        check(simpleStarReadOption($current) === $settings, 'Reject invalid highlight library URL');
+        foreach (['cdnHighlight', 'cdnAPlayer', 'cdnMeting'] as $name) {
+            submitSettings([$name => '/missing-host.js'] + $settings);
+            check(simpleStarReadOption($current) === $settings, "Reject invalid URL for $name");
+        }
         break;
     case 'inactive':
         check(simpleStarReadOption($current) === null, 'Typecho removed the inactive settings');
@@ -210,6 +214,8 @@ switch ($argv[1]) {
         check(strpos($html, 'lucide.dev/icons/') !== false && strpos($html, '恢复配置') !== false
             && strpos($html, 'photoswipe@5.4.4/dist/photoswipe.esm.min.js') !== false
             && strpos($html, '@highlightjs/cdn-assets@11.11.1/highlight.min.js') !== false
+            && strpos($html, 'aplayer@1.10.1/dist/APlayer.min.js') !== false
+            && strpos($html, 'meting@2.0.2/dist/Meting.min.js') !== false
             && strpos($html, 'hyperdown.js') !== false && strpos($html, 'purify.js') !== false
             && strpos($html, 'gallery.js') !== false && strpos($html, 'gallery.js') < strpos($html, 'settings.js'),
             'Settings panel, Markdown preview and CDN defaults');
@@ -233,6 +239,7 @@ switch ($argv[1]) {
         check(simpleStarReadOption($current) === $settings, 'Incomplete snapshot must not clear saved friends');
         $legacy = $settings;
         unset($legacy['lines'], $legacy['commentOrder'], $legacy['commentLimit'], $legacy['autoPage']);
+        unset($legacy['cdnAPlayer'], $legacy['cdnMeting']);
         unset($legacy['customCss'], $legacy['headerCode'], $legacy['footerCode']);
         $db->query($db->update('table.options')->rows(['value' => json_encode(['settings' => $legacy, 'time' => time()])])
             ->where('name = ?', $backup));

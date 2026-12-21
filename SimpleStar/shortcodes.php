@@ -4,6 +4,8 @@ use Typecho\Cookie;
 use Typecho\Common;
 use Typecho\Date;
 use Typecho\Db;
+use TypechoPlugin\SimpleStarPlugin\Music;
+use TypechoPlugin\SimpleStarPlugin\MusicSettings;
 use TypechoPlugin\SimpleStarPlugin\Plugin;
 use Widget\Base\Contents;
 use Widget\Options;
@@ -20,7 +22,7 @@ final class SimpleStarShortcodes
 |(`+)[^\n]*?\2(*SKIP)(*F)
 |<(pre|code|script|style|textarea)\b[^>]*>[\s\S]*?</\3\s*>(*SKIP)(*F)
 |</?[a-z][^<>\n]*>(*SKIP)(*F)
-|(?<![\\!])\[(/?)(button|video|post|album|hide|login|collapse|goal|timeline|item|scode|tabs|tab)([ \t][^\]\r\n]*)?\](?!\(|:)
+|(?<![\\!])\[(/?)(button|video|music|post|album|hide|login|collapse|goal|timeline|item|scode|tabs|tab)([ \t][^\]\r\n]*)?\](?!\(|:)
 %imx
 REGEX;
 
@@ -104,7 +106,7 @@ REGEX;
                 continue;
             }
             [$name, $closing, $attrs, $literal] = $markers[$part];
-            if (!$closing && in_array($name, ['video', 'post', 'hide', 'login'], true)) {
+            if (!$closing && in_array($name, ['video', 'music', 'post', 'hide', 'login'], true)) {
                 $node['html'] .= self::single($name, $attrs, $post);
             } elseif (!$closing) {
                 $stack[] = $node;
@@ -158,6 +160,21 @@ REGEX;
         if ($name === 'hide') {
             $hint = $post->allow('comment') ? '<button type="button" data-reply>评论通过后查看</button>' : '评论通过后可见';
             return '<div class="ss-gate" data-locked>' . simpleStarIcon('message-circle', 16) . $hint . '</div>';
+        }
+        if ($name === 'music') {
+            $url = trim($a['url'] ?? '');
+            $link = Music::parseLink($url);
+            if (!$link) return '<p class="ss-unavailable">请填写网易云音乐或 QQ 音乐的单曲或歌单链接</p>';
+            [$server, $type, $id] = $link;
+            $platform = MusicSettings::PLATFORMS[$server];
+            $source = '<a class="source" href="' . simpleStarEscape($url) . '" target="_blank" rel="noopener noreferrer">在' . $platform . '收听 ↗</a>';
+            if (!MusicSettings::get()['enabled'] || !isset(Options::alloc()->actionTable[Music::ACTION])
+                || $post->password || $post->status !== 'publish') return $source;
+            $api = Music::link($post->cid, $post->modified, $server, $type, $id);
+            $label = $platform . ($type === 'song' ? '单曲' : '歌单');
+            return '<div class="ss-music" role="group" aria-label="' . $label . '" data-type="' . $type
+                . '" data-title="' . simpleStarEscape(trim($a['title'] ?? '')) . '" data-api="' . simpleStarEscape($api) . '">'
+                . $source . '</div>';
         }
         if ($name === 'video') {
             if (!simpleStarValidUrl($a['url'] ?? '')) return '<p class="ss-unavailable">请填写视频地址</p>';
