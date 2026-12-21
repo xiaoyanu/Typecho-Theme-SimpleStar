@@ -3,7 +3,7 @@ const ThemePreview=(()=>{
  const key='simplestar.preview.settings';
  const defaults={
   author:'阿屿',bio:'写代码，也写生活。',blogAvatar:'',gravatarMirror:'',
-  footerLeft:'© {year} {site}',footerRight:'Powered by {typecho}',
+  footerLeft:'© {year} {site}',footerRight:'Theme by [SimpleStar](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar)',
   customCss:'',headerCode:'',footerCode:'',
   sidebar:[{label:'关于',icon:'user-round',cid:2},{label:'内容分类',icon:'tags',categories:true}],
   friends:[
@@ -16,7 +16,7 @@ const ThemePreview=(()=>{
   ],
   friendsIntro:'## 友链申请\n\n欢迎交换友情链接，请先介绍一下你的网站。',
   commentOrder:'asc',commentLimit:5,
-  mode:'light',assetSource:'local',cdnCore:'',cdnLightbox:'',cdnVideo:'',cdnCss:'',cdnHighlight:'',layout:'stream',showTitle:true,showCover:true,cover:'',pageSize:3,characters:100,lines:6,images:9
+  mode:'light',assetSource:'local',cdnCore:'',cdnLightbox:'',cdnVideo:'',cdnCss:'',cdnHighlight:'',layout:'stream',showTitle:true,showCover:true,cover:'',autoPage:false,pageSize:3,characters:100,lines:6,images:9
  };
  function validUrl(value){
   if(typeof value!=='string'||!value||/[\s\\]/.test(value))return false;

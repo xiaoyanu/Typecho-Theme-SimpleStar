@@ -320,7 +320,7 @@ function body(k){
  return s+'</div>';
 }
 function site(k){
- const title=looks[k][4],footer=`<footer><span>© 2026 ${title}</span><span>Powered by Typecho</span></footer>`;
+ const title=looks[k][4],footer=`<footer><span>© 2026 ${title}</span><span>Theme by <a href="https://github.com/xiaoyanu/Typecho-Theme-SimpleStar">SimpleStar</a></span></footer>`;
  let head=`<header class="head"><button data-page="home" class="brand">${k==='B'?title+'<span class="stamp">随笔</span>':marks[k]+title}</button>${nav(k)}</header>`,content=body(k);
  if(k==='D')return `<div class="site D"><div class="split"><aside><div class="person">${marks.D}<h2>${title}</h2><p>写代码，也写生活。</p></div>${nav(k)}<div class="tags"><small>文章分类</small>${cats(k)}</div></aside><div class="main">${content+footer}</div></div></div>`;
  if(k==='C')return `<div class="site C"><div class="top"><div class="wrap">${head}</div></div><div class="wrap"><div class="columns"><div>${content}</div><aside class="widgets"><div class="widget"><h4>文章分类</h4>${cats(k)}</div><div class="widget"><h4>最近文章</h4>${[0,1,2,3].map(i=>'<button class="recent" data-post="'+i+'">'+articles[i][2]+'</button>').join('')}</div></aside></div>${footer}</div></div>`;

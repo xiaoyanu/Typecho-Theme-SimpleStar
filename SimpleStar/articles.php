@@ -86,7 +86,7 @@ if (!$rows->have()): ?>
 <?php if ($single || $this->is('archive', '404')): ?>
     <a class="back" href="<?= $home ?>"><?= simpleStarIcon('arrow-left', 16) ?>回到首页</a>
 <?php elseif (!$archive && $this->have()): ?>
-    <div class="older">
+    <div class="older"<?= $stream && $settings['autoPage'] === '1' ? ' data-auto-page' : '' ?>>
         <?php $this->pageLink('上一页', 'prev'); ?>
         <?php if ($this->getCurrentPage() < $this->getTotalPage()): ?>
             <?php $this->pageLink(($stream ? '更早的动态' : '更多文章') . simpleStarIcon('chevron-down', 16), 'next'); ?>

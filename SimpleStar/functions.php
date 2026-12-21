@@ -87,7 +87,7 @@ function simpleStarDefaults(): array
         'bio' => '写代码，也写生活。',
         'blogAvatar' => '',
         'footerLeft' => '© {year} {site}',
-        'footerRight' => 'Powered by {typecho}',
+        'footerRight' => 'Theme by [SimpleStar](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar)',
         'sidebar' => <<<'JSON'
 [
   {"label":"关于","icon":"user-round","cid":2},
@@ -104,6 +104,7 @@ JSON,
         'layout' => 'stream',
         'showTitle' => '1',
         'showCover' => '1',
+        'autoPage' => '0',
         'commentOrder' => 'asc',
         'cdnCore' => '',
         'cdnLightbox' => '',

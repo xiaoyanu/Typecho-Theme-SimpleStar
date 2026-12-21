@@ -125,7 +125,7 @@ const simpleStarMotion = (() => {
     });
     return page => {
       observer.disconnect();
-      const next = page.querySelector(':scope > .post + .older > :is(.next,[data-more])');
+      const next = page.querySelector(':scope > .older[data-auto-page] > :is(.next,[data-more])');
       if (next) observer.observe(next);
     };
   }

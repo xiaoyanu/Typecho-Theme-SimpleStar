@@ -134,6 +134,10 @@ template.innerHTML=`
  </div>
  <div class="line"><h2><label for="showTitle">文章标题</label></h2><input class="toggle" type="checkbox" role="switch" id="showTitle" name="showTitle"></div>
  <p>开启后，文章标题显示在作者名右侧，点击标题可打开独立文章页面。</p>
+ <div id="autoPageTools">
+  <div class="line"><h2><label for="autoPage">文章自动翻页</label></h2><input class="toggle" type="checkbox" role="switch" id="autoPage" name="autoPage" aria-describedby="autoPageHelp"></div>
+  <p id="autoPageHelp">开启后，滚动到「更早的动态」时自动加载下一页。</p>
+ </div>
  <div class="numbers">
   <label>每页显示<span><input type="number" name="pageSize" min="1" required>篇</span></label>
   <label>预览图片上限<span><input type="number" name="images" min="1" max="9" required>张</span></label>
@@ -262,6 +266,7 @@ const form=container.querySelector('#editor'),fields=form.elements;
 const summaryKeys=['characters','lines','images'];
 const cdnKeys=Object.keys(simpleStarGallery.defaults);
 const codeKeys=['customCss','headerCode','footerCode'];
+const toggleKeys=['showTitle','showCover','autoPage'];
 for(const key of cdnKeys){
  const url=simpleStarGallery.defaults[key],split=url.lastIndexOf('/')+1;
  fields[key].previousElementSibling.append(url.slice(0,split),document.createElement('wbr'),url.slice(split));
@@ -270,8 +275,7 @@ function fromTypecho(){
  const values=Object.fromEntries(new FormData(nativeForm));
  try{values.sidebar=JSON.parse(values.sidebar)}catch{values.sidebar=[]}
  values.friends=ThemePreview.validateFriends(JSON.parse(values.friends||'[]'));
- values.showTitle=values.showTitle==='1';
- values.showCover=values.showCover==='1';
+ for(const key of toggleKeys)values[key]=values[key]==='1';
  for(const k of ['pageSize','commentLimit',...summaryKeys])values[k]=Number(values[k]);
  return values;
 }
@@ -585,6 +589,7 @@ function render(){
  fields.author.setCustomValidity(fields.author.value.trim()?'':'请填写博主名称。');
  fields.pageSize.setCustomValidity(Number.isSafeInteger(fields.pageSize.valueAsNumber)&&fields.pageSize.valueAsNumber>0?'':'每页篇数请填写正整数。');
  $('summary').hidden=!stream;
+ $('autoPageTools').hidden=!stream;
  fields.images.closest('label').hidden=!stream;
  for(const name of summaryKeys)fields[name].disabled=!stream;
  $('cdnUrls').hidden=fields.assetSource.value!=='cdn';
@@ -647,8 +652,7 @@ function render(){
 }
 function restore(){
  for(const name of ['mode','assetSource',...cdnKeys,'layout','author','bio','blogAvatar','gravatarMirror','footerLeft','footerRight','friendsIntro',...codeKeys,...summaryKeys,'pageSize','cover','commentOrder','commentLimit'])fields[name].value=saved[name]??'';
-  fields.showTitle.checked=saved.showTitle;
- fields.showCover.checked=saved.showCover;
+ for(const key of toggleKeys)fields[key].checked=saved[key];
  fields.sidebar.value=live?nativeForm.elements.sidebar.value:JSON.stringify(saved.sidebar,null,2);
  friendList.replaceChildren();
  for(const friend of saved.friends||[])addFriend(friend);
@@ -687,10 +691,11 @@ form.onsubmit=e=>{
   author:fields.author.value.trim(),bio:fields.bio.value.trim(),sidebar:menu,friendsIntro:fields.friendsIntro.value.trim(),
   blogAvatar:fields.blogAvatar.value.trim(),gravatarMirror:fields.gravatarMirror.value.trim(),
   footerLeft:fields.footerLeft.value.trim(),footerRight:fields.footerRight.value.trim(),
-  mode:fields.mode.value,assetSource:fields.assetSource.value,layout:fields.layout.value,showTitle:fields.showTitle.checked,showCover:fields.showCover.checked,
+  mode:fields.mode.value,assetSource:fields.assetSource.value,layout:fields.layout.value,
   commentOrder:fields.commentOrder.value,commentLimit:fields.commentLimit.valueAsNumber,
   cover:fields.cover.value.trim(),pageSize:fields.pageSize.valueAsNumber
  };
+ for(const key of toggleKeys)next[key]=fields[key].checked;
  for(const key of codeKeys)next[key]=fields[key].value;
  for(const key of cdnKeys){
   const field=fields[key];
@@ -709,7 +714,8 @@ form.onsubmit=e=>{
   next[name]=field.valueAsNumber;
  }
  if(live){
-  const payload={...next,showTitle:next.showTitle?'1':'0',showCover:next.showCover?'1':'0',sidebar:fields.sidebar.value,friends:JSON.stringify(next.friends)};
+  const payload={...next,sidebar:fields.sidebar.value,friends:JSON.stringify(next.friends)};
+  for(const key of toggleKeys)payload[key]=next[key]?'1':'0';
   for(const [name,value] of Object.entries(payload))nativeForm.elements[name].value=value;
   nativeForm.submit();
   return;
@@ -753,10 +759,10 @@ function confirmOperation(action){
   }
   try{
    if(restoring){
-    const {lines,commentOrder,commentLimit,customCss,headerCode,footerCode,showTitle}=ThemePreview.defaults;
-    const next={lines,commentOrder,commentLimit,customCss,headerCode,footerCode,showTitle,...snapshot.settings};
+    const {lines,commentOrder,commentLimit,customCss,headerCode,footerCode,showTitle,autoPage}=ThemePreview.defaults;
+    const next={lines,commentOrder,commentLimit,customCss,headerCode,footerCode,showTitle,autoPage,...snapshot.settings};
     if(!['asc','desc'].includes(next.commentOrder)||!Number.isInteger(next.commentLimit)||next.commentLimit<1||next.commentLimit>100)throw new Error();
-    if(typeof next.showTitle!=='boolean')throw new Error();
+    if(toggleKeys.some(key=>typeof next[key]!=='boolean'))throw new Error();
     ThemePreview.validateSidebar(next.sidebar);
     ThemePreview.validateFriends(next.friends);
     if(!['local','cdn'].includes(next.assetSource)||typeof next.friendsIntro!=='string'||

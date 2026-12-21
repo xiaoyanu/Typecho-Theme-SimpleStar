@@ -48,7 +48,7 @@ SimpleStar 由两部分组成。
   </tr>
   <tr>
     <td><h3>📖 原地展开长文</h3><p>点击「全文」即可在当前文章中加载完整内容，不需要跳转页面。</p></td>
-    <td><h3>⬇️ 自动加载旧动态</h3><p>滚动到「更早的动态」后自动加载下一页，阅读过程更加连贯。</p></td>
+    <td><h3>⬇️ 文章自动翻页</h3><p>默认点击「更早的动态」加载下一页，也可在主题设置中开启自动翻页。</p></td>
   </tr>
   <tr>
     <td><h3>🔍 搜索与归档</h3><p>支持按标题、正文和分类搜索，也可以按年份查找历史文章。</p></td>
@@ -237,14 +237,14 @@ SimpleStar 直接使用 Typecho 的普通文章，不需要新增文章类型。
 
 ## 最新版本
 
-当前最新版本是 **0.3.13**。
+当前最新版本是 **0.3.14**。
 
-### 0.3.13 的主要变化
+### 0.3.14 的主要变化
 
-- 修复点击空白处关闭评论框时，页面先停顿、再向上跳动的问题
-- 评论框连同边框和上方间距一起平滑收起，未发送的草稿仍会保留
+- 朋友圈式布局新增「文章自动翻页」开关，默认关闭。可在「外观与文章 → 文章列表」中开启
+- 页脚右侧默认显示 Theme by [SimpleStar](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar)，升级时保留已保存的页脚内容
 
-查看完整更新内容请前往 [SimpleStar 0.3.13 Release](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases/tag/0.3.13)。
+查看完整更新内容请前往 [SimpleStar 0.3.14 Release](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases/tag/0.3.14)。
 
 ## 在线预览
 

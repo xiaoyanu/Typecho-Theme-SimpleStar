@@ -328,9 +328,10 @@ function homeIds(){
 }
 function feedRows(ids,start){
  const stream=state.mode==='stream';
+ const autoPage=stream&&settings.autoPage?' data-auto-page':'';
  const limit=state.limit;
  return ids.slice(start,limit).map(i=>stream?story(i):row(i)).join('')+
- `<div class="older">${ids.length>limit?`<button data-more>${stream?'更早的动态':'更多文章'} ${icon('down',16)}</button>`:`<button data-nav="archive">查看归档 ${icon('go',16)}</button>`}</div>`;
+ `<div class="older"${autoPage}>${ids.length>limit?`<button data-more>${stream?'更早的动态':'更多文章'} ${icon('down',16)}</button>`:`<button data-nav="archive">查看归档 ${icon('go',16)}</button>`}</div>`;
 }
 function home(){
  const ids=homeIds();
