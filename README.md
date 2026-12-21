@@ -6,13 +6,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases"><img src="https://img.shields.io/github/v/release/xiaoyanu/Typecho-Theme-SimpleStar?style=flat-square&label=最新版本" alt="最新版本"></a>
-  <a href="https://img.shields.io/github/downloads/xiaoyanu/Typecho-Theme-SimpleStar/total?style=flat-square&label=下载次数"><img src="https://img.shields.io/github/downloads/xiaoyanu/Typecho-Theme-SimpleStar/total?style=flat-square&label=下载次数" alt="下载次数"></a>
-  <a href="https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/stargazers"><img src="https://img.shields.io/github/stars/xiaoyanu/Typecho-Theme-SimpleStar?style=flat-square&label=Stars" alt="Stars"></a>
-  <a href="https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/issues"><img src="https://img.shields.io/github/issues/xiaoyanu/Typecho-Theme-SimpleStar?style=flat-square&label=Issues" alt="Issues"></a>
-</p>
-
-<p align="center">
   <a href="#快速开始">快速开始</a> ·
   <a href="#功能亮点">功能亮点</a> ·
   <a href="#配套插件">配套插件</a> ·
