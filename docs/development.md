@@ -14,13 +14,21 @@
 | [tests](../tests/) | Typecho 集成测试和 Playwright 浏览器用例 |
 | [emoji](../emoji/) | 表情原图和合成脚本 |
 
-启用插件时，`Plugin::installationError()` 检查主题文件和双方版本，此时允许站点仍在使用其他主题。新增插件接口或钩子时，执行前调用 `Plugin::isReady()` 确认配套主题和插件都在使用中。Typecho 切换主题后仍会保留已启用插件的注册信息。
+### 配套插件自动升级
+
+首次启用时，`Plugin::installationError()` 检查文件和版本，此时允许站点仍在使用其他主题。Typecho 持久化插件回调和初始配置后，插件记录安装版本。切换主题后 Typecho 仍会保留插件注册信息，新增接口或钩子应先调用 `Plugin::isReady()`。
+
+覆盖升级时，前台主题初始化、主题设置、插件设置和已有插件接口共用 [Plugin.php](../plugins/SimpleStarPlugin/Plugin.php) 的 `ensureInstalled()`。只有同版主题和插件均启用时才升级。结构版本 `simplestar_schema` 随 Typecho 的站点选项一起读取，已是当前版本时不额外查表或写库。旧站没有该选项时按版本 0 处理。
+
+新增表、字段、接口、路由或持久化钩子时，递增 `Plugin::SCHEMA`。建表和接口注册放在 `install()`，已有表的字段变更应显式编写可重复执行的迁移。评论回调由 `HOOKS` 统一声明，升级时分别补齐持久化配置和当前请求的回调，避免把临时闭包写入数据库。全部成功后才记录版本。失败时记录 PHP 错误并在下次访问重试。
+
+[music.php](../tests/music.php) 随 `test-discussion.sh` 验证旧站首个访客请求、数据库写入失败后的重试和升级完成后的普通访问。[mail.py](../tests/mail.py) 验证从站点地图或插件设置进入时的升级、旧配置保留和回调去重。
 
 ### 插件设置和评论过滤
 
-[PluginSettings.php](../plugins/SimpleStarPlugin/PluginSettings.php) 在 Typecho 插件表单中注册 `filter`、`mail` 和 `sitemap` 三项，统一渲染到 [settings.php](../plugins/SimpleStarPlugin/settings.php)。保存与试发沿用 Typecho 的管理员权限和来源令牌校验。保存前校验过滤规则和 SMTP 配置，试发只读取邮件相关字段。配置存放在 `plugin:SimpleStarPlugin`，前台不接收过滤词表和发信账号。
+[PluginSettings.php](../plugins/SimpleStarPlugin/PluginSettings.php) 处理 Typecho 插件表单中的 `filter`、`mail`、`music` 和 `sitemap` 四项，统一渲染到 [settings.php](../plugins/SimpleStarPlugin/settings.php)。保存与试发沿用 Typecho 的管理员权限和来源令牌校验。保存前校验过滤规则、SMTP 和音乐配置，试发只读取邮件相关字段。配置存放在 `plugin:SimpleStarPlugin`，前台不接收过滤词表和发信账号。
 
-[CommentFilter.php](../plugins/SimpleStarPlugin/CommentFilter.php) 通过 `Widget\Feedback::comment` 在原生校验之后、写入之前处理首页、文章页和原生表单的评论。待审核和垃圾评论沿用 Typecho 状态。拒绝时抛出 `Typecho\Widget\Exception`，异步表单保留草稿。后台手动回复和已有评论不经过此钩子。旧站首次保存时，`Plugin::upgradeComments()` 重新注册本插件的全套评论钩子，保留其他插件的回调。过滤功能无需新建表。
+[CommentFilter.php](../plugins/SimpleStarPlugin/CommentFilter.php) 通过 `Widget\Feedback::comment` 在原生校验之后、写入之前处理首页、文章页和原生表单的评论。待审核和垃圾评论沿用 Typecho 状态。拒绝时抛出 `Typecho\Widget\Exception`，异步表单保留草稿。后台手动回复和已有评论不经过此钩子。过滤功能无需新建表。
 
 [filters.php](../tests/filters.php) 随 `test-discussion.sh` 运行，覆盖 13 条规则、原生路由、四种动作和冲突处理。浏览器用例 `Feed.test_filter_settings` 检查选项卡、窄屏布局、撤销、跨页校验、保存回填和拒绝后的草稿。
 
@@ -28,7 +36,7 @@
 
 - `mail` 保存 SMTP 配置与通知开关。试发使用当前表单值，收件地址仅在该次请求中使用。前台只接收 `replyMail` 开关。
 - [MailTransport.php](../plugins/SimpleStarPlugin/MailTransport.php) 使用 PHP OpenSSL 和 Typecho 站点密钥，以 AES-256-GCM 加密保存授权码。更换站点密钥后需要重新填写授权码。保管数据库备份时请注意，Typecho 的站点密钥也在数据库中。
-- [CommentMail.php](../plugins/SimpleStarPlugin/CommentMail.php) 在启用插件时创建 `表前缀 + simplestar_comment_mail`，以评论 ID 为主键。`subscription` 绑定评论 ID 和邮箱的签名，`enabled` 表示是否订阅。`owner_sent` 和 `reply_sent` 分别标记站长通知和读者通知，待审核与通过审核共用站长标记。旧版插件首次保存时补建表、注册钩子和提醒入口，不补发历史评论。
+- [CommentMail.php](../plugins/SimpleStarPlugin/CommentMail.php) 在启用或升级插件时创建 `表前缀 + simplestar_comment_mail`，以评论 ID 为主键。`subscription` 绑定评论 ID 和邮箱的签名，`enabled` 表示是否订阅。`owner_sent` 和 `reply_sent` 分别标记站长通知和读者通知，待审核与通过审核共用站长标记。升级不会补发历史评论。
 - 前台留言和后台回复触发 `finishComment`，后台审核的 `mark` 则发生在数据库更新前。插件在请求结束时重读评论与文章状态，按收件人去重后发信。支持 `fastcgi_finish_request` 时先返回响应，其他环境可能需要等待 SMTP。投递失败记录评论 ID 和简短错误，不回滚评论。后台单条删除通过 `finishDelete` 清理订阅。
 - [Reminder.php](../plugins/SimpleStarPlugin/Reminder.php) 校验签名和评论当前邮箱。GET 只展示确认页，POST 修改单条订阅，避免邮件预取导致误退订。[MailTemplate.php](../plugins/SimpleStarPlugin/MailTemplate.php) 和 [letter.php](../plugins/SimpleStarPlugin/letter.php) 生成 HTML 与纯文本正文，插图和默认头像均为内嵌 SVG。
 

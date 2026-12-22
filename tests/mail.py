@@ -342,6 +342,7 @@ class Mail(SiteTest):
 
     def test_upgrade(self):
         # Reproduce the old activation without mail configuration, hooks or tables.
+        self.sql("DELETE FROM demo_options WHERE name='simplestar_schema'")
         self.sql("UPDATE demo_options SET value='0' WHERE name='commentsRequireModeration'")
         self.sql("DELETE FROM demo_options WHERE name='plugin:SimpleStarPlugin'")
         self.sql("UPDATE demo_options SET value=json_remove(value, '$.simplestar-reminder', '$.simplestar-music') WHERE name='actionTable'")
@@ -354,16 +355,20 @@ class Mail(SiteTest):
         before = self.page.request.get(sitemap)
         self.assertEqual(before.status, 200)
         self.assertIn('application/xml', before.headers['content-type'])
+        actions = json.loads(self.sql("SELECT value FROM demo_options WHERE name='actionTable'"))
+        self.assertIn('simplestar-music', actions)
+        self.assertIn('simplestar-reminder', actions)
+        self.assertEqual(self.sql('SELECT count(*) FROM demo_simplestar_music'), '0')
+        self.assertEqual(self.sql('SELECT count(*) FROM demo_simplestar_comment_mail'), '0')
+        self.assertIn('simplestar-sitemap', json.loads(self.sql("SELECT value FROM demo_options WHERE name='routingTable'")))
+        self.assertEqual(self.sql("SELECT count(*) FROM demo_options WHERE name='plugin:SimpleStarPlugin'"), '0')
         self.setup_mail()
         expect(self.find('#ss-sitemap input')).to_be_checked()
         self.save()
-        self.assertIn('simplestar-music', json.loads(self.sql("SELECT value FROM demo_options WHERE name='actionTable'")))
-        self.assertEqual(self.sql('SELECT count(*) FROM demo_simplestar_music'), '0')
         after = self.page.request.get(sitemap)
         self.assertEqual(after.status, 200)
         self.assertIn('application/xml', after.headers['content-type'])
         self.assertEqual(after.body(), before.body())
-        self.assertIn('simplestar-sitemap', json.loads(self.sql("SELECT value FROM demo_options WHERE name='routingTable'")))
         self.page.reload(wait_until='domcontentloaded')
         self.save()
         self.guest = self.browser.new_page()
@@ -393,9 +398,12 @@ class Mail(SiteTest):
         old['handles'].pop(key)
         old['activated']['Other'] = {'handles': {'Other:hook': ['trim']}}
         old['handles']['Other:hook'] = ['trim']
+        self.sql("DELETE FROM demo_options WHERE name='simplestar_schema'")
         for name, value in [('plugins', old), ('plugin:SimpleStarPlugin', saved)]:
             self.sql(f"UPDATE demo_options SET value='{json.dumps(value)}' WHERE name='{name}'")
         self.page.reload(wait_until='domcontentloaded')
+        self.assertEqual(json.loads(self.sql(settings)), saved)
+        self.assertIn(key, json.loads(self.sql(plugins))['activated']['SimpleStarPlugin']['handles'])
         expect(self.find('#ss-count')).to_have_text('已启用 0 / 13')
         expect(self.find('#ss-sitemap input')).not_to_be_checked()
         self.assertNotIn(saved['mail']['password'], self.page.content())

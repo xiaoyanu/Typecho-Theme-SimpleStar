@@ -56,7 +56,6 @@ final class PluginSettings extends Element
                 throw new DomainException('请先启用同版 SimpleStar 主题和插件。');
             }
             if ($action === 'clear') {
-                Music::install();
                 Music::clearCache();
                 $message = '音乐缓存已清除。';
             } elseif ($action !== '') {
@@ -74,9 +73,6 @@ final class PluginSettings extends Element
                 $filter = CommentFilter::validate($settings['filter'], $invalid);
                 $values = self::validateMail($settings['mail'], false, $invalid);
                 $music = MusicSettings::validate($settings['music'] ?? [], $invalid);
-                Plugin::upgradeComments();
-                Music::install();
-                Sitemap::install();
                 Edit::configPlugin('SimpleStarPlugin', [
                     'filter' => $filter,
                     'sitemap' => $settings['sitemap'] === ['enabled'] ? ['enabled'] : [],

@@ -2,6 +2,7 @@
 
 namespace TypechoPlugin\SimpleStarPlugin;
 
+use Typecho\Common;
 use Typecho\Cookie;
 use Typecho\Db;
 use Typecho\Db\Query;
@@ -10,6 +11,7 @@ use Typecho\Plugin\Exception as PluginException;
 use Typecho\Plugin\PluginInterface;
 use Typecho\Widget\Helper\Form;
 use Utils\Helper;
+use Widget\Comments\Edit as CommentEdit;
 use Widget\Feedback;
 use Widget\Options;
 use Widget\Plugins\Edit as PluginEdit;
@@ -25,7 +27,7 @@ if (!defined('__TYPECHO_ROOT_DIR__')) {
  *
  * @package SimpleStar 配套插件
  * @author 周星星
- * @version 0.3.16
+ * @version 0.3.17
  * @link https://github.com/xiaoyanu/Typecho-Theme-SimpleStar
  * @since 1.3.0
  */
@@ -35,6 +37,19 @@ class Plugin implements PluginInterface
     private const SUFFIX = 'simplestar_likes';
     public const TABLE = 'table.' . self::SUFFIX;
     private const COOKIE = 'simplestar_visitor';
+    // 仅在表结构、接口、路由或持久化钩子变化时递增，独立于发布版本。
+    private const SCHEMA = 1;
+    private const HOOKS = [
+        Feedback::class => [
+            'finishComment' => [CommentMail::class, 'created'],
+            'comment' => [CommentFilter::class, 'filter'],
+        ],
+        CommentEdit::class => [
+            'finishComment' => [CommentMail::class, 'created'],
+            'mark' => [CommentMail::class, 'mark'],
+            'finishDelete' => [CommentMail::class, 'deleted'],
+        ],
+    ];
 
     private static function version(string $entry): string
     {
@@ -54,7 +69,8 @@ class Plugin implements PluginInterface
             || !is_readable(__DIR__ . '/Music.php') || !is_readable(__DIR__ . '/Meting.php')
             || !is_readable(__DIR__ . '/MusicSettings.php') || !is_readable(__DIR__ . '/Secret.php')
             || !is_readable(__DIR__ . '/CommentFilter.php')
-            || !is_readable(__DIR__ . '/CommentMail.php') || !is_readable(__DIR__ . '/PluginSettings.php')) {
+            || !is_readable(__DIR__ . '/CommentMail.php') || !is_readable(__DIR__ . '/Reminder.php')
+            || !is_readable(__DIR__ . '/PluginSettings.php')) {
             return 'SimpleStarPlugin 文件不完整，请重新上传同版配套插件。';
         }
         $version = self::version($theme . 'index.php');
@@ -68,7 +84,30 @@ class Plugin implements PluginInterface
     public static function isReady(): bool
     {
         return Options::alloc()->theme === 'SimpleStar' && Plugins::exists('SimpleStarPlugin')
-            && self::installationError() === null;
+            && self::ensureInstalled() === null;
+    }
+
+    public static function ensureInstalled(): ?string
+    {
+        if ($error = self::installationError()) return $error;
+        $options = Options::alloc();
+        if ($options->theme !== 'SimpleStar' || !Plugins::exists('SimpleStarPlugin')
+            || (int) ($options->simplestar_schema ?? 0) >= self::SCHEMA) return null;
+
+        try {
+            self::install();
+            // 只持久化站点注册的回调。当前请求可能还挂有主题或其他插件的临时闭包。
+            $saved = self::withHooks($options->plugins);
+            if ($saved !== $options->plugins) {
+                Helper::setOption('plugins', $saved);
+                Plugins::init(self::withHooks(Plugins::export()));
+            }
+            self::recordSchema();
+        } catch (\Throwable $error) {
+            error_log('SimpleStar upgrade: ' . $error->getMessage());
+            return '配套插件自动升级失败，请检查数据库权限和 PHP 错误日志。修复后刷新即可重试。';
+        }
+        return null;
     }
 
     public static function activate()
@@ -76,6 +115,19 @@ class Plugin implements PluginInterface
         if ($error = self::installationError()) {
             throw new PluginException($error);
         }
+        self::install();
+        foreach (self::HOOKS as $widget => $hooks) {
+            foreach ($hooks as $name => $callback) {
+                Plugins::factory($widget)->$name = $callback;
+            }
+        }
+        if (Options::alloc()->theme !== 'SimpleStar') {
+            return '配套插件已启用，请到「控制台 → 外观」启用 SimpleStar 主题。';
+        }
+    }
+
+    private static function install(): void
+    {
         $db = Db::get();
         $table = $db->getAdapter()->quoteColumn($db->getPrefix() . self::SUFFIX);
         $charset = $db->getAdapter()->getDriver() === 'mysql' ? ' DEFAULT CHARSET=utf8mb4' : '';
@@ -86,38 +138,46 @@ class Plugin implements PluginInterface
             created BIGINT NOT NULL,
             PRIMARY KEY (cid, visitor)
         )$charset", Db::WRITE);
-        Helper::addAction(self::ACTION, Like::class);
-        Music::install();
-        CommentMail::install();
-        self::registerCommentHooks();
+        Music::installTable();
+        CommentMail::installTable();
+        // 在缓存和订阅表就绪后，一次写入全部接口并同步当前请求的 Options。
+        $actions = Options::alloc()->actionTable;
+        $updated = array_replace($actions, [
+            self::ACTION => Like::class,
+            Music::ACTION => Music::class,
+            CommentMail::ACTION => Reminder::class,
+        ]);
+        if ($updated !== $actions) Helper::setOption('actionTable', $updated);
         Sitemap::install();
-        if (Options::alloc()->theme !== 'SimpleStar') {
-            return '配套插件已启用，请到「控制台 → 外观」启用 SimpleStar 主题。';
-        }
     }
 
-    private static function registerCommentHooks(): void
+    private static function withHooks(array $plugins): array
     {
-        CommentMail::registerHooks();
-        Plugins::factory(Feedback::class)->comment = [CommentFilter::class, 'filter'];
-    }
-
-    public static function upgradeComments(): void
-    {
-        // 旧站可能尚无邮件功能，或已安装邮件功能但没有评论过滤。
-        $handles = Plugins::export()['activated']['SimpleStarPlugin']['handles'] ?? [];
-        if (!isset(Options::alloc()->actionTable[CommentMail::ACTION])) {
-            CommentMail::install();
-        } else {
-            foreach ($handles as $callbacks) {
-                if (in_array([CommentFilter::class, 'filter'], $callbacks, true)) return;
+        $own = &$plugins['activated']['SimpleStarPlugin']['handles'];
+        foreach (self::HOOKS as $widget => $hooks) {
+            foreach ($hooks as $name => $callback) {
+                $key = Common::nativeClassName($widget) . ':' . $name;
+                if (!in_array($callback, $own[$key] ?? [], true)) $own[$key][] = $callback;
+                if (!in_array($callback, $plugins['handles'][$key] ?? [], true)) {
+                    $plugins['handles'][$key][] = $callback;
+                }
             }
         }
-        // activate 会替换本插件的钩子记录，先移除旧回调，再完整注册一次。
-        Plugins::deactivate('SimpleStarPlugin');
-        self::registerCommentHooks();
-        Plugins::activate('SimpleStarPlugin');
-        Helper::setOption('plugins', Plugins::export());
+        return $plugins;
+    }
+
+    private static function recordSchema(): void
+    {
+        // 并发首次访问可能同时完成升级。版本单独保存，避免回写用户设置。
+        $db = Db::get();
+        $insert = $db->insert('table.options')->rows([
+            'name' => 'simplestar_schema', 'user' => 0, 'value' => (string) self::SCHEMA,
+        ]);
+        $conflict = $db->getAdapter()->getDriver() === 'mysql'
+            ? ' ON DUPLICATE KEY UPDATE value = ' . self::SCHEMA
+            : ' ON CONFLICT ("name", "user") DO UPDATE SET "value" = excluded."value"';
+        $db->query($insert->prepare((string) $insert) . $conflict, Db::WRITE);
+        Options::alloc()->simplestar_schema = self::SCHEMA;
     }
 
     public static function deactivate()
@@ -129,6 +189,8 @@ class Plugin implements PluginInterface
         Helper::removeAction(Music::ACTION);
         Helper::removeAction(CommentMail::ACTION);
         Helper::removeRoute(Sitemap::ROUTE);
+        $db = Db::get();
+        $db->query($db->delete('table.options')->where('name = ?', 'simplestar_schema')->where('user = ?', 0));
     }
 
     public static function config(Form $form)
@@ -149,6 +211,8 @@ class Plugin implements PluginInterface
     {
         if ($isInit) {
             PluginEdit::configPlugin('SimpleStarPlugin', $settings);
+            // Typecho 在这一步之前已持久化 activate() 注册的钩子。
+            self::recordSchema();
             return;
         }
         PluginSettings::submit($settings);

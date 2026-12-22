@@ -192,6 +192,8 @@ https://example.com/index.php/sitemap.xml
 
 > 主题和插件的版本号必须一致。版本不一致时，前台会暂时返回 HTTP 503。
 
+已启用两者的站点可以直接覆盖同版文件。首次访问前台时，插件会自动完成升级并保留原有设置，无需重新保存。详见[更新现有安装](docs/guide.md#更新现有安装)。
+
 ### 3. 开始写作
 
 SimpleStar 直接使用 Typecho 的普通文章，不需要新增文章类型。
@@ -232,14 +234,14 @@ SimpleStar 直接使用 Typecho 的普通文章，不需要新增文章类型。
 
 ## 最新版本
 
-当前最新版本是 **0.3.16**。
+当前最新版本是 **0.3.17**。
 
-### 0.3.16 的主要变化
+### 0.3.17 的主要变化
 
-- 修复音乐波形随播放滚动的问题。波形固定展示整首歌的音量起伏，播放和拖动时只改变已播放部分的颜色
-- 歌单切歌时切换到对应曲目的波形。平台限制跨域读取时，仍可使用普通进度条播放和拖动
+- 已启用主题和插件的站点覆盖更新后，首次访问会自动补齐数据表、接口和评论处理功能，保留原有配置和数据
+- 修复旧站升级后音乐组件只显示收听链接的问题，无需进入插件设置手动保存
 
-查看[插入音乐指南](docs/guide.md#插入音乐)和 [SimpleStar 0.3.16 Release](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases/tag/0.3.16)。
+查看[更新现有安装](docs/guide.md#更新现有安装)和 [SimpleStar 0.3.17 Release](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases/tag/0.3.17)。
 
 ## 在线预览
 

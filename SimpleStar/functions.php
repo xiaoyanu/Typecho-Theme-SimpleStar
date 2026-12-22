@@ -34,10 +34,10 @@ function simpleStarPluginError(): ?string
     if (!\Typecho\Plugin::exists('SimpleStarPlugin')) {
         return '请先到「控制台 → 插件」启用 SimpleStar 配套插件（SimpleStarPlugin）。';
     }
-    if (!is_callable([SimpleStarPlugin::class, 'installationError'])) {
+    if (!is_callable([SimpleStarPlugin::class, 'ensureInstalled'])) {
         return 'SimpleStarPlugin 无法加载，请重新上传同版配套插件。';
     }
-    return SimpleStarPlugin::installationError();
+    return SimpleStarPlugin::ensureInstalled();
 }
 
 function themeInit($archive)
@@ -56,7 +56,7 @@ function themeInit($archive)
             . '<main style="max-width:32rem;margin:18vh auto;padding:1rem;font:1rem/1.7 system-ui;overflow-wrap:anywhere">'
             . '<p>' . $message . '</p>' . htmlspecialchars($hint, ENT_QUOTES, 'UTF-8') . '</main></html>');
     }
-    // 旧站首次保存插件设置前，Typecho 的 404 处理器已预设 HTML 响应头。
+    // 首次请求就是站点地图时，Typecho 已按升级前的路由进入 404 处理器。
     if ($archive->is('archive', '404') && $archive->request->getPathInfo() === Sitemap::PATH
         && !\Typecho\Router::get(Sitemap::ROUTE)) {
         header_remove('Content-Type');

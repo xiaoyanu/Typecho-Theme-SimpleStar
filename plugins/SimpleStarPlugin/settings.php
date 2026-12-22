@@ -5,7 +5,7 @@ if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
 $escape = static fn($value) => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $url = $escape(rtrim($options->pluginUrl, '/') . '/SimpleStarPlugin/');
-if ($error = Plugin::installationError()) {
+if ($error = Plugin::ensureInstalled()) {
     echo '<p>', $escape($error), '</p>';
     return;
 }

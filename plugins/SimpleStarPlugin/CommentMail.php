@@ -3,8 +3,6 @@
 namespace TypechoPlugin\SimpleStarPlugin;
 
 use Typecho\Db;
-use Typecho\Plugin as Plugins;
-use Utils\Helper;
 use Widget\Base\Contents;
 use Widget\Comments\Edit;
 use Widget\Feedback;
@@ -18,7 +16,7 @@ final class CommentMail
     private const SUFFIX = 'simplestar_comment_mail';
     public const TABLE = 'table.' . self::SUFFIX;
 
-    public static function install(): void
+    public static function installTable(): void
     {
         $db = Db::get();
         $table = $db->getAdapter()->quoteColumn($db->getPrefix() . self::SUFFIX);
@@ -29,16 +27,6 @@ final class CommentMail
             owner_sent SMALLINT NOT NULL DEFAULT 0,
             reply_sent SMALLINT NOT NULL DEFAULT 0
         )", Db::WRITE);
-        Helper::addAction(self::ACTION, Reminder::class);
-    }
-
-    public static function registerHooks(): void
-    {
-        Plugins::factory(Feedback::class)->finishComment = [self::class, 'created'];
-        $editor = Plugins::factory(Edit::class);
-        $editor->finishComment = [self::class, 'created'];
-        $editor->mark = [self::class, 'mark'];
-        $editor->finishDelete = [self::class, 'deleted'];
     }
 
     public static function repliesEnabled(): bool

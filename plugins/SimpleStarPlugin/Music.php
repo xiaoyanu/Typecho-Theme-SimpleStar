@@ -4,7 +4,6 @@ namespace TypechoPlugin\SimpleStarPlugin;
 
 use Typecho\Common;
 use Typecho\Db;
-use Utils\Helper;
 use Widget\ActionInterface;
 use Widget\Base;
 use Widget\Options;
@@ -16,9 +15,8 @@ final class Music extends Base implements ActionInterface
     public const ACTION = 'simplestar-music';
     private const TABLE = 'table.simplestar_music';
 
-    public static function install(): void
+    public static function installTable(): void
     {
-        if (isset(Options::alloc()->actionTable[self::ACTION])) return;
         $db = Db::get();
         $table = $db->getAdapter()->quoteColumn($db->getPrefix() . 'simplestar_music');
         $mysql = $db->getAdapter()->getDriver() === 'mysql';
@@ -29,7 +27,6 @@ final class Music extends Base implements ActionInterface
             expires BIGINT NOT NULL,
             payload $text NOT NULL
         )$charset", Db::WRITE);
-        Helper::addAction(self::ACTION, self::class);
     }
 
     public static function clearCache(): void
