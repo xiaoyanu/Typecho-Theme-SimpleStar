@@ -100,8 +100,18 @@ MD;
     $options->commentsRequireUrl = true;
     $options->commentsPostIntervalEnable = false;
     $options->commentsRequireModeration = $mode === 'moderated';
-    if ($mode === 'login') {
-        check(User::alloc()->login('typecho', getenv('TYPECHO_USER_PASSWORD'), true), 'Login');
+    // private.php 另建文章作者 author 和普通读者 reader 两个投稿者账号。
+    $account = ['login' => 'typecho', 'author' => 'author', 'reader' => 'reader'][$mode] ?? null;
+    if ($account) {
+        check(User::alloc()->login($account, getenv('TYPECHO_USER_PASSWORD'), true), 'Login');
+    }
+    if ($url === 'recent') {
+        // Typecho 自带的最近评论，经过插件的评论读取钩子。
+        $recent = Widget\Comments\Recent::alloc('pageSize=100');
+        $texts = [];
+        while ($recent->next()) $texts[$recent->coid] = $recent->text;
+        echo json_encode($texts, JSON_UNESCAPED_UNICODE);
+        exit;
     }
     if ($mode === 'remember') {
         Cookie::set('__typecho_remember_author', '访客甲');
@@ -114,7 +124,7 @@ MD;
         $_SERVER['HTTP_REFERER'] = in_array($mode, ['native', 'single'], true)
             ? 'http://localhost/index.php/archives/1/' : 'http://localhost/';
         $_POST = $fields;
-        if ($mode === 'native') {
+        if ($mode === 'native' || $account) {
             $_GET['_'] = Security::alloc()->getToken($_SERVER['HTTP_REFERER']);
         }
     }
@@ -251,6 +261,7 @@ check(strpos(request($native, ['mail' => ''] + $fields, 'native'), '邮箱') !==
 check(request($native, $fields, 'native') === '', 'Native route accepts missing URL');
 check(count(feed()['posts'][1]['comments']) === 5, 'Native comment was published');
 require __DIR__ . '/filters.php';
+require __DIR__ . '/private.php';
 require __DIR__ . '/music.php';
 $db->query($db->update('table.contents')->rows(['allowComment' => 0])->where('cid = ?', 1));
 check(!comment($url, $fields)['ok'] && feed()['posts'][1]['commentUrl'] === null, 'Closed post');

@@ -147,12 +147,20 @@ section#page:focus{outline:none}
 .comment-meta{display:flex;align-items:baseline;gap:5px;line-height:1.35;margin-bottom:3px}
 .comment-name{display:inline;min-width:0;color:var(--nick);font-weight:550;overflow-wrap:anywhere}
 .comment-meta time{flex:none;margin-left:auto;white-space:nowrap;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
-.author-tag,.friend-tag{flex:none;padding:0 4px;border-radius:4px;font-size:11px;font-weight:500;line-height:1.5}
+.author-tag,.friend-tag,.private-tag{flex:none;padding:0 4px;border-radius:4px;font-size:11px;font-weight:500;line-height:1.5}
 .author-tag{color:#b52936;background:#fde6e7}
 .friend-tag{color:#7341ab;background:#efe6fb}
 [data-appearance=dark] .author-tag{color:#ff9da5;background:#502d33}
 [data-appearance=dark] .friend-tag{color:#d2afff;background:#413153}
 .comment-content p{text-wrap:pretty}
+/* 私密评论：模糊的提示语上覆盖粒子画布，画布比文字四周各多出 4px。 */
+.private-tag{color:var(--muted);background:var(--soft)}
+.spoiler{position:relative;display:inline-block;max-width:100%;vertical-align:top;border-radius:4px;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.spoiler-text{display:block;filter:blur(5px);opacity:.42;transition:filter .5s var(--ease-out),opacity .5s var(--ease-out)}
+.spoiler canvas{position:absolute;top:-4px;left:-4px;width:calc(100% + 8px);height:calc(100% + 8px);pointer-events:none}
+.spoiler:focus-visible{outline:2px solid var(--link);outline-offset:3px}
+.spoiler.is-revealed{cursor:inherit;user-select:text;-webkit-user-select:text}
+.spoiler.is-revealed .spoiler-text{filter:blur(0);opacity:1;color:var(--muted)}
 .thread .says{white-space:pre-wrap}
 [data-area] [hidden]{display:none!important}
 /* 外层连同上方间距一起收至零，内层保留边框和内边距。 */
@@ -162,6 +170,7 @@ section#page:focus{outline:none}
 .composer-body:focus-within{border-color:color-mix(in srgb,var(--muted) 28%,var(--line))}
 .comment-text{position:relative;min-height:3em;max-height:210px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text;outline:none}
 .comment-text[data-empty]::before{content:"评论";position:absolute;top:0;left:2px;color:var(--hint);pointer-events:none;user-select:none}
+.composer-body.is-private .comment-text[data-empty]::before{content:"私密评论，仅文章作者可见"}
 .composer input::placeholder{color:var(--hint);opacity:1}
 .respond{position:relative;margin:3px 0 0 -6px;gap:3px;color:var(--hint)}
 .reply-mail{display:inline-flex;align-items:center;gap:5px;min-height:34px;margin-left:7px;color:var(--muted);font-size:13px;cursor:pointer}
@@ -171,7 +180,7 @@ section#page:focus{outline:none}
  .reply-mail{order:-1;width:100%;margin-left:6px}
 }
 .respond button{border-radius:6px;width:32px;height:32px}
-.respond button:hover,.respond button[aria-expanded=true]{background:var(--soft);color:var(--link)}
+.respond button:hover,.respond button[aria-expanded=true],.respond button[aria-pressed=true]{background:var(--soft);color:var(--link)}
 .respond button[type=submit]{margin-left:auto;background:var(--brand);color:var(--surface);width:56px;height:28px;font-weight:500;font-size:13px}
 #frame .respond button[type=submit]:enabled:hover{background:var(--link);color:var(--surface)}
 #frame .respond button[type=submit]:disabled{color:var(--hint);background:var(--line);cursor:default;opacity:1}

@@ -105,7 +105,7 @@ const posts=[
   likes:['小满','木子'],comments:[]},
  {date:'12-03',when:'12 月 3 日',cat:'笔记',title:'关于写博客这件小事',
   body:['好多草稿都卡在了起标题这一步。\n有时只想写两句，写完就去睡觉。'],
-  likes:[],comments:[['林一','那就从这条开始。']]},
+  likes:[],comments:[['林一','那就从这条开始。'],['木子','悄悄问一句，草稿箱里有几篇？',null,null,true]]},
  {date:'11-28',when:'11 月 28 日',cat:'笔记',title:'读《置身事内》时记下的几个问题',
   body:['读完一本书，试着只留三个问题。\n\n我在扉页上写了三个问题。读到一半，已经把其中两个划掉了。\n\n以前见到值得划线的句子就抄下来，过几个月再回头看，常常想不起当初为什么在这里停下。现在合上书之前，我会写一句自己的回答。等读到下一章，再看看哪里需要改。'],
   likes:['小满'],comments:[]},
@@ -181,10 +181,13 @@ function isFriend(mail){
  return !!mail&&settings.friends.some(friend=>friend.email?.trim().toLowerCase()===mail.trim().toLowerCase());
 }
 let lastCommentId=0;
+const privatePrompt='这是一条私密评论，仅文章作者可见';
 const discussions=posts.map((p,i)=>({
  commentUrl:String(i),likes:{count:p.likes.length+(p.anonymous||0),names:p.likes,liked:false},
- comments:p.comments.map(([who,text,replyTo,mail],n)=>({
-  coid:++lastCommentId,get author(){return who??settings.author},text,replyTo,isAuthor:who==null,get isFriend(){return isFriend(mail)},
+ comments:p.comments.map(([who,text,replyTo,mail,locked],n)=>({
+  coid:++lastCommentId,get author(){return who??settings.author},replyTo,isAuthor:who==null,get isFriend(){return isFriend(mail)},
+  // 样稿的访客不是文章作者，私密评论只收到提示语。
+  text:locked?privatePrompt:text,private:!!locked,locked:!!locked,
   created:'2026-'+p.date+(n?'T21:44':'T21:42'),url:mail?'https://example.org/xiaoman':'',
   avatar:who==null?'../SimpleStar/media/avatar.svg':sketches[mail?2:8][0]
  }))
@@ -217,8 +220,9 @@ const {mount:mountInteractions,reveal:revealComment}=simpleStarInteractions({
   const replyTo=comments.find(c=>c.coid===Number(data.get('parent')))?.author;
   const mail=data.get('mail');
   const now=new Date(),created=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,16);
-  const comment={coid:++lastCommentId,author:data.get('author'),url:data.get('url'),text:data.get('text').trim(),replyTo,
-   created,avatar:await previewGravatar(mail),get isFriend(){return isFriend(mail)}};
+  const locked=data.get('simplestar_private')==='1';
+  const comment={coid:++lastCommentId,author:data.get('author'),url:data.get('url'),text:locked?privatePrompt:data.get('text').trim(),replyTo,
+   private:locked,locked,created,avatar:await previewGravatar(mail),get isFriend(){return isFriend(mail)}};
   comments.push(comment);
   return {comment};
  }

@@ -11,6 +11,7 @@ use Typecho\Plugin\Exception as PluginException;
 use Typecho\Plugin\PluginInterface;
 use Typecho\Widget\Helper\Form;
 use Utils\Helper;
+use Widget\Base\Comments;
 use Widget\Comments\Edit as CommentEdit;
 use Widget\Feedback;
 use Widget\Options;
@@ -23,7 +24,7 @@ if (!defined('__TYPECHO_ROOT_DIR__')) {
 }
 
 /**
- * SimpleStar 主题的必备插件，提供文章和独立页面点赞、评论过滤、评论邮件通知、发信测试、站点地图和音乐服务。请先上传同版主题，再启用插件和主题。
+ * SimpleStar 主题的必备插件，提供文章和独立页面点赞、评论过滤、私密评论、评论邮件通知、发信测试、站点地图和音乐服务。请先上传同版主题，再启用插件和主题。
  *
  * @package SimpleStar 配套插件
  * @author 周星星
@@ -38,7 +39,7 @@ class Plugin implements PluginInterface
     public const TABLE = 'table.' . self::SUFFIX;
     private const COOKIE = 'simplestar_visitor';
     // 仅在表结构、接口、路由或持久化钩子变化时递增，独立于发布版本。
-    private const SCHEMA = 1;
+    private const SCHEMA = 2;
     private const HOOKS = [
         Feedback::class => [
             'finishComment' => [CommentMail::class, 'created'],
@@ -48,6 +49,10 @@ class Plugin implements PluginInterface
             'finishComment' => [CommentMail::class, 'created'],
             'mark' => [CommentMail::class, 'mark'],
             'finishDelete' => [CommentMail::class, 'deleted'],
+            'edit' => [PrivateComment::class, 'edit'],
+        ],
+        Comments::class => [
+            'filter' => [PrivateComment::class, 'filter'],
         ],
     ];
 
@@ -68,7 +73,7 @@ class Plugin implements PluginInterface
         if (!is_readable(__DIR__ . '/Like.php') || !class_exists(Like::class) || !is_readable(__DIR__ . '/Sitemap.php')
             || !is_readable(__DIR__ . '/Music.php') || !is_readable(__DIR__ . '/Meting.php')
             || !is_readable(__DIR__ . '/MusicSettings.php') || !is_readable(__DIR__ . '/Secret.php')
-            || !is_readable(__DIR__ . '/CommentFilter.php')
+            || !is_readable(__DIR__ . '/CommentFilter.php') || !is_readable(__DIR__ . '/PrivateComment.php')
             || !is_readable(__DIR__ . '/CommentMail.php') || !is_readable(__DIR__ . '/Reminder.php')
             || !is_readable(__DIR__ . '/PluginSettings.php')) {
             return 'SimpleStarPlugin 文件不完整，请重新上传同版配套插件。';
@@ -140,6 +145,7 @@ class Plugin implements PluginInterface
         )$charset", Db::WRITE);
         Music::installTable();
         CommentMail::installTable();
+        PrivateComment::installTable();
         // 在缓存和订阅表就绪后，一次写入全部接口并同步当前请求的 Options。
         $actions = Options::alloc()->actionTable;
         $updated = array_replace($actions, [

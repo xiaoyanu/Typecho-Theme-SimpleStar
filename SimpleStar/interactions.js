@@ -95,6 +95,177 @@ async function simpleStarLoadComments(href, direction, coid, signal) {
   return result;
 }
 
+// 私密评论的遮罩：提示语先高斯模糊，上面覆盖闪烁漂移的细小粒子，点开后粒子从点击处散开。
+// 所有遮罩共用一个动画循环，只绘制可见的部分。减少动态效果时只画一帧静止的粒子。
+const simpleStarSpoiler = (() => {
+  const PAD = 4;
+  const BURST = 520;
+  const active = new Set();
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  let frame = 0;
+  let last = 0;
+  const seen = window.IntersectionObserver && new IntersectionObserver(entries => {
+    for (const {target, isIntersecting} of entries) if (target.spoiler) target.spoiler.visible = isIntersecting;
+    start();
+  });
+  const sized = window.ResizeObserver && new ResizeObserver(entries => {
+    for (const {target} of entries) target.spoiler && resize(target.spoiler);
+    start();
+  });
+  still.addEventListener?.('change', start);
+
+  function spawn(state, dot, fresh) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 5 + Math.random() * 11;
+    dot.x = PAD + Math.random() * (state.w - PAD * 2);
+    dot.y = PAD + Math.random() * (state.h - PAD * 2);
+    dot.vx = Math.cos(angle) * speed;
+    dot.vy = Math.sin(angle) * speed;
+    dot.life = .7 + Math.random() * 1.3;
+    dot.age = fresh ? Math.random() * dot.life : 0;
+    dot.size = Math.random() < .3 ? 1.6 : 1.1;
+    return dot;
+  }
+
+  function resize(state) {
+    const {width, height} = state.el.getBoundingClientRect();
+    if (!width || !height) return;
+    state.w = width + PAD * 2;
+    state.h = height + PAD * 2;
+    const scale = Math.min(window.devicePixelRatio || 1, 2);
+    state.canvas.width = Math.ceil(state.w * scale);
+    state.canvas.height = Math.ceil(state.h * scale);
+    state.ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    const count = Math.round(Math.min(560, Math.max(36, width * height / 9)));
+    state.dots = Array.from({length: count}, () => spawn(state, {}, true));
+    if (still.matches || !frame) draw(state, 0, performance.now());
+  }
+
+  function draw(state, dt, now) {
+    const {ctx, w, h, burst} = state;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = getComputedStyle(state.el).color;
+    const progress = burst ? Math.min(1, (now - burst.start) / BURST) : 0;
+    for (const dot of state.dots) {
+      dot.age += dt;
+      if (dot.age >= dot.life && !burst) spawn(state, dot, false);
+      if (burst) {
+        // 越靠近点击处散得越快，整体随进度淡出。
+        const dx = dot.x - burst.x;
+        const dy = dot.y - burst.y;
+        const distance = Math.hypot(dx, dy) || 1;
+        const push = 260 * Math.max(.25, 1 - distance / burst.reach) * dt;
+        dot.vx += dx / distance * push * 6;
+        dot.vy += dy / distance * push * 6;
+      }
+      dot.x += dot.vx * dt;
+      dot.y += dot.vy * dt;
+      if (!burst) {
+        if (dot.x < PAD || dot.x > w - PAD) dot.vx *= -1;
+        if (dot.y < PAD || dot.y > h - PAD) dot.vy *= -1;
+      }
+      const twinkle = Math.sin(Math.PI * Math.min(1, dot.age / dot.life));
+      ctx.globalAlpha = (still.matches ? .8 : twinkle) * (1 - progress);
+      ctx.fillRect(dot.x, dot.y, dot.size, dot.size);
+    }
+    ctx.globalAlpha = 1;
+    if (progress >= 1) finish(state);
+  }
+
+  function tick(now) {
+    frame = 0;
+    const dt = Math.min(.05, (now - last) / 1000);
+    last = now;
+    let running = false;
+    for (const state of active) {
+      if (!state.el.isConnected) { drop(state); continue; }
+      if (!state.visible || !state.w) continue;
+      draw(state, dt, now);
+      running ||= active.has(state);
+    }
+    if (running && !still.matches) frame = requestAnimationFrame(tick);
+  }
+
+  function start() {
+    if (frame || !active.size) return;
+    if (still.matches) {
+      for (const state of active) if (state.visible && state.w) draw(state, 0, performance.now());
+      return;
+    }
+    last = performance.now();
+    frame = requestAnimationFrame(tick);
+  }
+
+  function drop(state) {
+    seen?.unobserve(state.el);
+    sized?.unobserve(state.el);
+    active.delete(state);
+  }
+
+  function finish(state) {
+    drop(state);
+    state.canvas.remove();
+  }
+
+  function reveal(state, event) {
+    const {el} = state;
+    if (el.classList.contains('is-revealed')) return;
+    el.classList.add('is-revealed');
+    el.removeAttribute('role');
+    el.removeAttribute('aria-label');
+    el.tabIndex = -1;
+    el.firstChild.removeAttribute('aria-hidden');
+    if (!active.has(state) || still.matches || !state.w) return finish(state);
+    const bounds = el.getBoundingClientRect();
+    const pointer = event?.clientX != null && event.detail;
+    const x = pointer ? event.clientX - bounds.left + PAD : state.w / 2;
+    const y = pointer ? event.clientY - bounds.top + PAD : state.h / 2;
+    state.burst = {x, y, start: performance.now(), reach: Math.hypot(Math.max(x, state.w - x), Math.max(y, state.h - y))};
+    state.visible = true;
+    start();
+  }
+
+  function create(text) {
+    const el = document.createElement('span');
+    el.className = 'spoiler';
+    el.tabIndex = 0;
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', '私密评论，点按查看');
+    const copy = document.createElement('span');
+    copy.className = 'spoiler-text';
+    copy.textContent = text;
+    copy.setAttribute('aria-hidden', 'true');
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-hidden', 'true');
+    el.append(copy, canvas);
+    const ctx = canvas.getContext?.('2d');
+    const state = {el, canvas, ctx, dots: [], w: 0, h: 0, visible: !seen, burst: null};
+    el.spoiler = state;
+    // 遮罩在评论行里，点开时不触发整行的回复。
+    el.addEventListener('click', event => {
+      if (el.classList.contains('is-revealed')) return;
+      event.stopPropagation();
+      reveal(state, event);
+    });
+    el.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' && event.key !== ' ' || el.classList.contains('is-revealed')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      reveal(state);
+    });
+    if (!ctx) {
+      canvas.remove();
+      return el;
+    }
+    active.add(state);
+    seen?.observe(el);
+    if (sized) sized.observe(el);
+    else requestAnimationFrame(() => { resize(state); start(); });
+    return el;
+  }
+
+  return {create};
+})();
 // 主题和静态预览共用交互。访客资料只从当前页面和 Typecho 记忆的字段中读取。
 function simpleStarInteractions(options, signal) {
   let {posts, visitor, threaded, likeUrl, request} = options;
@@ -114,6 +285,7 @@ function simpleStarInteractions(options, signal) {
     heart: '<path d="M12 21C9.4 18.7 2 14.6 2 8.8 2 3.2 8.2 1.1 12 6.2c3.8-5.1 10-3 10 2.6 0 5.8-7.5 10-10 12.2Z"/>',
     chat: '<path d="M21 11a9 8 0 0 1-9 8 12 12 0 0 1-3-.5L4 21l.8-5.2A9 8 0 1 1 21 11Z"/><path d="M8 11h.1m3.9 0h.1m3.9 0h.1"/>',
     profile: '<path fill="currentColor" stroke="none" d="M1 21v-2.3c0-1.5 1.2-2.2 3.7-3.3 2.7-1.2 3-1.7 2.8-3C6.3 11.1 5.6 9.5 5.6 7.3 5.6 4.6 7 3 9.3 3S13 4.6 13 7.3c0 2.2-.7 3.8-1.9 5.1-.2 1.3.1 1.8 2.8 3 2.5 1.1 3.7 1.8 3.7 3.3V21Z"/><path d="M16 9h6m-6 3h6m-3 3h3"/>',
+    lock: '<rect width="16" height="10" x="4" y="11" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>',
     smile: simpleStarEmoji.smile
   };
   function icon(key, size = 17, fill = false) {
@@ -219,6 +391,7 @@ function simpleStarInteractions(options, signal) {
         <button type="button" data-profile aria-label="访客资料" title="访客资料" aria-expanded="false">${icon('profile', 19)}</button>
         <button type="button" data-emoji aria-label="表情" title="表情" aria-expanded="false">${icon('smile', 18)}</button>
         <div class="emoji-list" hidden></div>
+        <button type="button" data-private aria-label="私密评论" title="私密评论，仅文章作者可见" aria-pressed="false">${icon('lock', 18)}</button>
         ${options.replyMail ? '<label class="reply-mail"><input type="checkbox" name="simplestar_notify" value="1">有回复时邮件通知我</label>' : ''}
         <button type="submit">发送</button>
       </div>`;
@@ -232,6 +405,17 @@ function simpleStarInteractions(options, signal) {
     const target = form.querySelector('.reply-target');
     const notify = form.elements.simplestar_notify;
     if (notify) notify.checked = post.draftNotify ?? true;
+    const secret = form.querySelector('[data-private]');
+    function setPrivate(on) {
+      post.draftPrivate = on;
+      secret.setAttribute('aria-pressed', String(on));
+      body.classList.toggle('is-private', on);
+    }
+    setPrivate(!!post.draftPrivate);
+    secret.onclick = () => {
+      setPrivate(!post.draftPrivate);
+      text.focus();
+    };
     const status = area.querySelector('[role=status]');
     function showInfo(show) {
       if (show === info.hidden) simpleStarMotion.disclose(details, info, show);
@@ -323,7 +507,10 @@ function simpleStarInteractions(options, signal) {
     };
     function close(restoreFocus = true, immediate = false) {
       post.draftParent = post.draft?.trim() ? parent : null;
-      if (!post.draft?.trim()) delete post.draftNotify;
+      if (!post.draft?.trim()) {
+        delete post.draftNotify;
+        delete post.draftPrivate;
+      }
       if (immediate) form.remove();
       else {
         form.dataset.closing = '';
@@ -360,6 +547,7 @@ function simpleStarInteractions(options, signal) {
       const data = new FormData(form);
       data.set('text', post.draft);
       if (parent) data.set('parent', parent.coid);
+      if (post.draftPrivate) data.set('simplestar_private', '1');
       post.sending = send.disabled = true;
       text.contentEditable = 'false';
       status.textContent = '';
@@ -368,6 +556,7 @@ function simpleStarInteractions(options, signal) {
         if (!visitor.loggedIn) for (const key of fields) visitor[key] = profile[key] = data.get(key);
         post.draft = '';
         delete post.draftNotify;
+        delete post.draftPrivate;
         post.draftParent = null;
         if (form.isConnected) close();
         if (result.comment) {
@@ -461,6 +650,7 @@ function simpleStarInteractions(options, signal) {
       meta.append(name);
       if (comment.isAuthor) meta.append(node('span', 'author-tag', '作者'));
       else if (comment.isFriend) meta.append(node('span', 'friend-tag', '好友'));
+      if (comment.private && !comment.locked) meta.append(node('span', 'private-tag', '私密'));
       // 按站点时区显示，避免浏览器再次转换时间。
       const [date, clock] = comment.created.split('T');
       const [year, month, day] = date.split('-');
@@ -471,7 +661,7 @@ function simpleStarInteractions(options, signal) {
       const line = node('p', '');
       if (comment.replyTo) line.append('回复 ', node('b', 'comment-name', comment.replyTo), '：');
       const body = node('span', 'says');
-      body.append(format(comment.text));
+      body.append(comment.locked ? simpleStarSpoiler.create(comment.text) : format(comment.text));
       line.append(body);
       content.append(meta, line);
       row.append(commentAvatar(comment), content);

@@ -15,6 +15,7 @@ use Widget\Feedback;
 use Widget\Options;
 use Widget\Security;
 use Widget\User;
+use TypechoPlugin\SimpleStarPlugin\PrivateComment;
 
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
@@ -71,6 +72,9 @@ function simpleStarPublicComment(array $row, string $replyTo): array
         'avatar' => simpleStarCommentAvatar($row['mail'] ?? ''),
         'url' => Options::alloc()->commentsShowUrl && preg_match('~^https?://~i', $url) && simpleStarValidUrl($url) ? $url : '',
         'text' => (string) $row['text'],
+        // 私密评论：locked 时 text 仅为提示语，原文只发给文章作者和管理员。
+        'private' => !empty($row['private']),
+        'locked' => !empty($row['locked']),
         'parent' => (int) $row['parent'],
         'replyTo' => $replyTo,
     ];
@@ -131,7 +135,7 @@ function simpleStarCommentBatches(array $ids, int $limit, bool $descending, ?arr
         }
     }
     foreach ($batches as $cid => $batch) {
-        $rows = $descending ? array_reverse($batch['comments']) : $batch['comments'];
+        $rows = PrivateComment::resolve($descending ? array_reverse($batch['comments']) : $batch['comments']);
         $batches[$cid]['comments'] = array_map(static fn($row) =>
             simpleStarPublicComment($row, $authors[$cid][$row['parent']] ?? ''), $rows);
     }
@@ -235,18 +239,14 @@ function simpleStarHandleComment(Archive $archive): void
         };
         $feedback = new Feedback($input, $output, ['checkReferer' => 'false']);
         $feedback->action();
-        if (!User::alloc()->hasLogin() && stripos($archive->text, '[hide]') !== false) {
-            // Feedback::action() doesn't expose the inserted comment id. Resolve it from the
-            // submitted text and only issue a cookie after Typecho has stored an approved row.
-            $reply = Db::get()->fetchRow(simpleStarApprovedComments('coid')
-                ->where('cid = ? AND text = ? AND authorId = 0', (int) $archive->cid, $text)
-                ->order('coid', Db::SORT_DESC)->limit(1));
-            if ($reply) SimpleStarShortcodes::rememberReply((int) $archive->cid, (int) $reply['coid']);
+        $approved = $feedback->status === 'approved';
+        if ($approved && !User::alloc()->hasLogin() && stripos($archive->text, '[hide]') !== false) {
+            SimpleStarShortcodes::rememberReply((int) $archive->cid, (int) $feedback->coid);
         }
         $waiting = $feedback->status === 'waiting';
-        $comment = $feedback->status !== 'approved' ? null : simpleStarPublicComment(
-            $feedback->toColumn(['coid', 'author', 'authorId', 'ownerId', 'created', 'mail', 'url', 'text', 'parent']), $replyTo
-        );
+        $comment = !$approved ? null : simpleStarPublicComment(PrivateComment::resolve([
+            $feedback->toColumn(['coid', 'author', 'authorId', 'ownerId', 'created', 'mail', 'url', 'text', 'parent']),
+        ])[0], $replyTo);
         $result = ['ok' => true, 'waiting' => $waiting, 'comment' => $comment];
     } catch (CommentException $error) {
         $result = ['ok' => false, 'message' => $error->getMessage()];
