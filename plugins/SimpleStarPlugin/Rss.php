@@ -59,7 +59,7 @@ final class Rss extends Contents
         }
         // XML 1.0 在 CDATA 内也不允许这些字符。
         $xml = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x{FFFE}\x{FFFF}]/u', '', (string) $feed);
-        $this->response->setStatus(200)->setCharset('UTF-8')->throwContent($xml, 'application/rss+xml');
+        $this->response->setStatus(200)->setCharset('UTF-8')->throwContent($xml, 'application/xml');
     }
 
     private static function feedHtml(string $html): string

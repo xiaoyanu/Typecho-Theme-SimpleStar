@@ -2350,15 +2350,19 @@ class Feed(SiteTest):
         sitemap = HOME + "index.php/sitemap.xml"
         discovery = 'head link[rel="alternate"][type="application/rss+xml"]'
         expect(self.find(discovery).first).to_have_attribute("href", url)
-        response = self.page.request.get(url, max_redirects=0)
+        response = self.page.goto(url)
+        self.assertIsNone(response.request.redirected_from)
         self.assertEqual(response.status, 200)
-        self.assertIn("application/rss+xml", response.headers["content-type"])
+        self.assertTrue(self.page.evaluate("document instanceof XMLDocument"))
+        self.assertIn("application/xml", response.headers["content-type"])
         root = ET.fromstring(response.body())
         self.assertEqual((root.tag, root.get("version")), ("rss", "2.0"))
         channel = root.find("channel")
         self.assertEqual(channel.findtext("title"), "Hello World")
         self.assertEqual(channel.findtext("link"), HOME)
-        self.assertEqual(channel.find("{http://www.w3.org/2005/Atom}link").get("href"), url)
+        self_link = channel.find("{http://www.w3.org/2005/Atom}link")
+        self.assertEqual(self_link.get("href"), url)
+        self.assertEqual(self_link.get("type"), "application/rss+xml")
         items = channel.findall("item")
         self.assertEqual([item.findtext("link") for item in items],
                          [HOME + f"index.php/archives/{cid}/" for cid in (3, 4, 5, 1)])
