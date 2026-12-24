@@ -409,21 +409,21 @@ function simpleStarInteractions(options, signal) {
     const secret = form.querySelector('[data-private]');
     const hint = form.querySelector('.privacy-hint');
     const cancelReply = target.querySelector('button');
+    let privateComment = false;
     hint.id = 'privacy-' + area.dataset.area;
     secret.setAttribute('aria-describedby', hint.id);
     function setPrivate(on) {
-      post.draftPrivate = on;
+      privateComment = on;
       secret.setAttribute('aria-pressed', String(on));
       body.classList.toggle('is-private', on);
       send.textContent = on ? '私密发送' : '发送';
       hint.hidden = on || !parent?.private;
       hint.textContent = hint.hidden ? '' : '这条回复将公开显示。';
     }
-    // 换到私密留言时默认加锁。同一条回复重开草稿时保留手动选择。
-    const newPrivateReply = parent?.private && parent.coid !== post.draftParent?.coid;
-    setPrivate(Boolean(post.draftPrivate || newPrivateReply));
+    // 每次打开评论框都从公开状态开始，私密状态只作用于当前这次提交。
+    setPrivate(false);
     secret.onclick = () => {
-      setPrivate(!post.draftPrivate);
+      setPrivate(!privateComment);
       text.focus();
     };
     const status = area.querySelector('[role=status]');
@@ -441,7 +441,7 @@ function simpleStarInteractions(options, signal) {
       target.firstElementChild.textContent = '回复 ' + parent.author;
       cancelReply.onclick = () => {
         parent = null;
-        setPrivate(post.draftPrivate);
+        setPrivate(false);
         target.hidden = true;
         text.focus();
       };
@@ -520,7 +520,6 @@ function simpleStarInteractions(options, signal) {
       post.draftParent = post.draft?.trim() ? parent : null;
       if (!post.draft?.trim()) {
         delete post.draftNotify;
-        delete post.draftPrivate;
       }
       if (immediate) form.remove();
       else {
@@ -564,7 +563,7 @@ function simpleStarInteractions(options, signal) {
       const data = new FormData(form);
       data.set('text', post.draft);
       if (parent) data.set('parent', parent.coid);
-      if (post.draftPrivate) data.set('simplestar_private', '1');
+      if (privateComment) data.set('simplestar_private', '1');
       setSending(true);
       status.textContent = '';
       try {
@@ -572,7 +571,6 @@ function simpleStarInteractions(options, signal) {
         if (!visitor.loggedIn) for (const key of fields) visitor[key] = profile[key] = data.get(key);
         post.draft = '';
         delete post.draftNotify;
-        delete post.draftPrivate;
         post.draftParent = null;
         if (form.isConnected) close();
         if (result.comment) {

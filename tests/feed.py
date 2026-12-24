@@ -1510,8 +1510,8 @@ class Feed(SiteTest):
         self.page.keyboard.press('Escape')
         expect(form).to_have_count(0)
         open_form()
-        expect(lock).to_have_attribute('aria-pressed', 'true')
-        expect(send).to_have_text('私密发送')
+        expect(lock).to_have_attribute('aria-pressed', 'false')
+        expect(send).to_have_text('发送')
         expect(form.locator('.privacy-hint')).to_be_hidden()
         expect(form.locator('.privacy-hint')).to_be_empty()
         for width in [320, 375, 1280]:
@@ -1520,6 +1520,7 @@ class Feed(SiteTest):
         form.locator('[data-profile]').click()
         form.locator('[name=author]').fill('林间访客')
         form.locator('[name=mail]').fill('wood@example.org')
+        lock.click()
 
         def fail_first(route):
             self.assertIn('simplestar_private', route.request.post_data)
@@ -1549,7 +1550,10 @@ class Feed(SiteTest):
         expect(lock).to_have_attribute('aria-pressed', 'false')
         self.page.keyboard.press('Escape')
         row.locator('button.comment-name').click()
-        expect(lock).to_have_attribute('aria-pressed', 'true')
+        expect(lock).to_have_attribute('aria-pressed', 'false')
+        expect(form.locator('.privacy-hint')).to_contain_text('公开显示')
+        expect(form.locator('.privacy-hint')).to_be_visible()
+        lock.click()
         expect(form.locator('.privacy-hint')).to_be_hidden()
         expect(form.locator('.privacy-hint')).to_be_empty()
         lock.click()
