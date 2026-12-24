@@ -28,7 +28,7 @@ SimpleStar 是一款为 **Typecho 1.3+** 设计的简洁型博客主题。
 SimpleStar 由两部分组成。
 
 - **SimpleStar** 是主题，负责页面布局、文章展示、搜索、归档、评论界面和阅读交互。
-- **SimpleStarPlugin** 是配套插件，负责点赞、私密评论、评论过滤、邮件提醒、音乐服务和 XML Sitemap 等站点功能。
+- **SimpleStarPlugin** 是配套插件，负责点赞、私密评论、评论过滤、邮件提醒、音乐服务、XML Sitemap 和 RSS 订阅等站点功能。
 
 > 主题和配套插件需要使用相同版本，并一起安装。
 
@@ -163,7 +163,11 @@ https://example.com/sitemap.xml
 https://example.com/index.php/sitemap.xml
 ~~~
 
-可以在 **控制台 → 插件 → SimpleStar 配套插件 → 设置 → 站点地图** 中复制地图地址或关闭该功能。关闭站点地图后，访问地址会返回 HTTP 404。
+可以在 **控制台 → 插件 → SimpleStar 配套插件 → 设置 → 地图与订阅** 中复制地图地址或关闭该功能。关闭站点地图后，访问地址会返回 HTTP 404。
+
+### 📡 RSS 订阅
+
+RSS 2.0 默认开启，提供最近 10 篇允许订阅的公开文章。开启地址重写时使用 `/rss.xml`，关闭地址重写时使用 `/index.php/rss.xml`。在「地图与订阅」中可复制订阅地址或单独关闭 RSS，在 Typecho「设置 → 阅读」中可选择全文或摘要。
 
 ### 💾 插件设置备份与恢复
 

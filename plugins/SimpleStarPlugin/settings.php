@@ -22,7 +22,7 @@ $icon = static function (string $name) use ($icons) {
 $tabs = [
     'filter' => ['评论过滤', 'shield-check'], 'notify' => ['邮件通知', 'bell'],
     'smtp' => ['发信设置', 'mail'], 'music' => ['音乐服务', 'music'],
-    'map' => ['站点地图', 'network'], 'backup' => ['插件备份', 'database'],
+    'map' => ['地图与订阅', 'network'], 'backup' => ['插件备份', 'database'],
 ];
 $groups = ['visitor' => '访客信息', 'nickname' => '昵称', 'comment' => '评论内容', 'words' => '词汇'];
 $rules = [
@@ -46,6 +46,7 @@ $notifications = [
     'pending' => ['待审核提醒', '评论进入待审核列表时通知站长，通过后不重复提醒。'],
 ];
 $sitemapUrl = $escape(\Typecho\Common::url(Sitemap::PATH, $options->index));
+$rssUrl = $escape(Rss::url());
 $tab = static function (string $key, string $label, string $symbol = '') use ($icon) {
     $active = $key === 'filter' || $key === 'visitor';
     ?>
@@ -149,9 +150,17 @@ $tab = static function (string $key, string $label, string $symbol = '') use ($i
         <span><strong>站点地图（Sitemap）</strong><small>生成 XML 站点地图，方便搜索引擎发现已公开的内容。</small></span>
         <input type="checkbox" role="switch" name="sitemap[]" value="enabled" <?= $sitemap ? 'checked' : '' ?>>
     </label>
-    <div id="ss-map-link">
+    <div class="ss-xml-link" id="ss-map-link">
         站点地图地址
         <a href="<?= $sitemapUrl ?>" target="_blank" rel="noopener"><?= $sitemapUrl ?></a>
+    </div>
+    <label class="ss-switch" id="ss-rss">
+        <span><strong>RSS 订阅</strong><small>提供最近 10 篇允许订阅的公开文章。全文或摘要由 Typecho「设置 → 阅读」控制。</small></span>
+        <input type="checkbox" role="switch" name="rss[]" value="enabled" <?= $rss ? 'checked' : '' ?>>
+    </label>
+    <div class="ss-xml-link" id="ss-rss-link">
+        RSS 订阅地址
+        <a href="<?= $rssUrl ?>" target="_blank" rel="noopener"><?= $rssUrl ?></a>
     </div>
 </section>
 <section id="ss-music" role="tabpanel" aria-labelledby="ss-tab-music" hidden>

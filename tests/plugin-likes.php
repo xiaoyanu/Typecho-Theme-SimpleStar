@@ -6,6 +6,7 @@ use Typecho\Response;
 use Typecho\Widget\Terminal;
 use TypechoPlugin\SimpleStarPlugin\Like;
 use TypechoPlugin\SimpleStarPlugin\Plugin;
+use TypechoPlugin\SimpleStarPlugin\Rss;
 use TypechoPlugin\SimpleStarPlugin\Sitemap;
 use Widget\Options;
 use Widget\Plugins\Edit;
@@ -61,15 +62,18 @@ if ($step === 'activate' || $step === 'deactivate') {
 }
 $action = Options::alloc()->actionTable['simplestar-like'] ?? null;
 $sitemap = Typecho\Router::get('simplestar-sitemap');
+$rss = Typecho\Router::get('simplestar-rss');
 if ($step === 'inactive') {
     check(!Typecho\Plugin::exists('SimpleStarPlugin') && !$action, 'Deactivation unregisters action');
     check(!$sitemap, 'Deactivation unregisters sitemap');
+    check(!$rss, 'Deactivation unregisters RSS');
     check(strpos(json_encode(Typecho\Plugin::export()['handles']), 'SimpleStarPlugin') === false,
         'Deactivation unregisters both comment filtering and mail callbacks');
     return;
 }
 check(Typecho\Plugin::exists('SimpleStarPlugin') && $action === Like::class, 'Registered action');
 check($sitemap && $sitemap['widget'] === Sitemap::class, 'Registered sitemap');
+check($rss && $rss['widget'] === Rss::class, 'Registered RSS');
 parse_str(parse_url(Plugin::actionUrl(), PHP_URL_QUERY), $_GET);
 check($_GET['_'] === Security::alloc()->getToken($_SERVER['HTTP_REFERER']), 'Action URL');
 

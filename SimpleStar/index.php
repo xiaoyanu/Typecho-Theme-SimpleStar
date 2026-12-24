@@ -100,6 +100,9 @@ if ($partial) {
     $this->response->setHeader('Cache-Control', 'private, no-store');
     ob_start();
 } else {
+    if ($this->is('index') && \TypechoPlugin\SimpleStarPlugin\Plugin::xmlEnabled('rss')) {
+        $this->setArchiveFeedUrl(\TypechoPlugin\SimpleStarPlugin\Rss::url());
+    }
 ?>
 <!doctype html>
 <html lang="zh-CN" data-mode="<?= simpleStarEscape($settings['mode']) ?>" data-appearance="<?= $settings['mode'] === 'dark' ? 'dark' : 'light' ?>">

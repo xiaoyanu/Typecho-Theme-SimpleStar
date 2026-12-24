@@ -2,7 +2,6 @@
 
 use Typecho\Widget\Helper\Form;
 use TypechoPlugin\SimpleStarPlugin\Plugin as SimpleStarPlugin;
-use TypechoPlugin\SimpleStarPlugin\Sitemap;
 use Widget\Options;
 
 if (!defined('__TYPECHO_ROOT_DIR__')) {
@@ -56,11 +55,14 @@ function themeInit($archive)
             . '<main style="max-width:32rem;margin:18vh auto;padding:1rem;font:1rem/1.7 system-ui;overflow-wrap:anywhere">'
             . '<p>' . $message . '</p>' . htmlspecialchars($hint, ENT_QUOTES, 'UTF-8') . '</main></html>');
     }
-    // 首次请求就是站点地图时，Typecho 已按升级前的路由进入 404 处理器。
-    if ($archive->is('archive', '404') && $archive->request->getPathInfo() === Sitemap::PATH
-        && !\Typecho\Router::get(Sitemap::ROUTE)) {
-        header_remove('Content-Type');
-        Sitemap::alloc()->render();
+    // 首次请求就是新增的 XML 地址时，Typecho 已按升级前的路由进入 404 处理器。
+    if ($archive->is('archive', '404')) {
+        foreach (SimpleStarPlugin::XML_ROUTES as $widget) {
+            if ($archive->request->getPathInfo() === $widget::PATH && !\Typecho\Router::get($widget::ROUTE)) {
+                header_remove('Content-Type');
+                $widget::alloc()->render();
+            }
+        }
     }
     // 仅覆盖当前主题请求的访客资料规则，保留站点原有讨论设置。
     $options = Options::alloc();

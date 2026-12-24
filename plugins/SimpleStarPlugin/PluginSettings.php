@@ -39,6 +39,7 @@ final class PluginSettings extends Element
         $filter = array_filter((array) $settings['filter'], 'is_scalar') + CommentFilter::defaults();
         $music = MusicSettings::get();
         $sitemap = $settings['sitemap'] === ['enabled'];
+        $rss = $settings['rss'] === ['enabled'];
         $values = array_filter((array) $settings['mail'], 'is_scalar') + [
             'host' => '', 'port' => 465, 'sender' => '', 'login' => '',
             'name' => html_entity_decode($options->title, ENT_QUOTES, 'UTF-8'),
@@ -61,13 +62,17 @@ final class PluginSettings extends Element
 
     private static function validSettings($settings): bool
     {
-        if (!is_array($settings) || count($settings) !== 4) return false;
-        foreach (['filter', 'mail', 'music', 'sitemap'] as $key) {
+        if (!is_array($settings)) return false;
+        // 旧版四项备份缺少 RSS 开关，按默认开启处理。
+        $settings += ['rss' => ['enabled']];
+        if (count($settings) !== 5) return false;
+        foreach (['filter', 'mail', 'music'] as $key) {
             if (!is_array($settings[$key] ?? null) || array_filter($settings[$key], 'is_scalar') !== $settings[$key]) {
                 return false;
             }
         }
-        return in_array($settings['sitemap'], [[], ['enabled']], true);
+        return in_array($settings['sitemap'] ?? null, [[], ['enabled']], true)
+            && in_array($settings['rss'], [[], ['enabled']], true);
     }
 
     private static function backupTime(?array $backup): ?string
@@ -141,6 +146,7 @@ final class PluginSettings extends Element
                 Edit::configPlugin('SimpleStarPlugin', [
                     'filter' => $filter,
                     'sitemap' => $settings['sitemap'] === ['enabled'] ? ['enabled'] : [],
+                    'rss' => $settings['rss'] === ['enabled'] ? ['enabled'] : [],
                     'mail' => $values,
                     'music' => $music,
                 ]);

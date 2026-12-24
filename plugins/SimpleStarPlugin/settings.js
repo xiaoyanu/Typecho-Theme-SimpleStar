@@ -79,6 +79,7 @@
     hint.querySelector('span').textContent = mode;
     form.querySelector('#ss-owner').hidden = !field('new').checked && !field('pending').checked;
     form.querySelector('#ss-map-link').hidden = !form.querySelector('#ss-sitemap input').checked;
+    form.querySelector('#ss-rss-link').hidden = !form.querySelector('#ss-rss input').checked;
     const count = form.querySelectorAll('#ss-filter .ss-choice input:checked:not([value=none])').length;
     form.querySelector('#ss-count b').textContent = count;
     form.querySelector('#ss-count').classList.toggle('on', count > 0);

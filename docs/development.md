@@ -9,7 +9,7 @@
 | 目录 | 内容 |
 | --- | --- |
 | [SimpleStar](../SimpleStar/) | 主题入口、页面模板、交互、样式和静态资源 |
-| [plugins/SimpleStarPlugin](../plugins/SimpleStarPlugin/) | 主题必备的同版配套插件，提供站点地图、点赞、评论过滤、评论邮件通知和测试发信 |
+| [plugins/SimpleStarPlugin](../plugins/SimpleStarPlugin/) | 主题必备的同版配套插件，提供站点地图、RSS 订阅、点赞、评论过滤、评论邮件通知和测试发信 |
 | [preview](../preview/) | 静态预览页面与演示素材 |
 | [tests](../tests/) | Typecho 集成测试和 Playwright 浏览器用例 |
 | [emoji](../emoji/) | 表情原图和合成脚本 |
@@ -26,7 +26,7 @@
 
 ### 插件设置和评论过滤
 
-[PluginSettings.php](../plugins/SimpleStarPlugin/PluginSettings.php) 处理 Typecho 插件表单中的 `filter`、`mail`、`music` 和 `sitemap` 四项，统一渲染到 [settings.php](../plugins/SimpleStarPlugin/settings.php)。保存与试发沿用 Typecho 的管理员权限和来源令牌校验。保存前校验过滤规则、SMTP 和音乐配置，试发只读取邮件相关字段。配置存放在 `plugin:SimpleStarPlugin`，前台不接收过滤词表和发信账号。
+[PluginSettings.php](../plugins/SimpleStarPlugin/PluginSettings.php) 处理 Typecho 插件表单中的 `filter`、`mail`、`music`、`sitemap` 和 `rss` 五项，统一渲染到 [settings.php](../plugins/SimpleStarPlugin/settings.php)。保存与试发沿用 Typecho 的管理员权限和来源令牌校验。保存前校验过滤规则、SMTP 和音乐配置，试发只读取邮件相关字段。配置存放在 `plugin:SimpleStarPlugin`，前台不接收过滤词表和发信账号。
 
 [CommentFilter.php](../plugins/SimpleStarPlugin/CommentFilter.php) 通过 `Widget\Feedback::comment` 在原生校验之后、写入之前处理首页、文章页和原生表单的评论。待审核和垃圾评论沿用 Typecho 状态。拒绝时抛出 `Typecho\Widget\Exception`，异步表单保留草稿。后台手动回复和已有评论不经过此钩子。过滤功能无需新建表。
 
@@ -34,7 +34,7 @@
 
 ### 插件配置备份
 
-[PluginSettings.php](../plugins/SimpleStarPlugin/PluginSettings.php) 通过 Typecho 的插件设置表单单独提交备份或恢复操作。备份将全局 `plugin:SimpleStarPlugin` 的四组已保存设置和时间写入 `backup:SimpleStarPlugin`，两项的 `user` 均为 0。恢复前检查备份结构，只写回当前插件设置并保留备份。`Mail.test_plugin_backup` 覆盖取消、覆盖、未保存的改动、密文保留、当前配置缺失和无效备份。
+[PluginSettings.php](../plugins/SimpleStarPlugin/PluginSettings.php) 通过 Typecho 的插件设置表单单独提交备份或恢复操作。备份将全局 `plugin:SimpleStarPlugin` 的已保存设置和时间写入 `backup:SimpleStarPlugin`，两项的 `user` 均为 0。恢复前检查备份结构，兼容缺少 `rss` 的旧版备份，只写回当前插件设置并保留备份。`Mail.test_plugin_backup` 覆盖取消、覆盖、未保存的改动、密文保留、当前配置缺失和无效备份。
 
 ### 私密评论
 

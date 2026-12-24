@@ -2345,6 +2345,55 @@ class Feed(SiteTest):
         save.click()
         expect(self.find('#ss-save-status')).to_contain_text('已保存')
 
+    def test_rss_switch_without_smtp(self):
+        url = HOME + "index.php/rss.xml"
+        sitemap = HOME + "index.php/sitemap.xml"
+        discovery = 'head link[rel="alternate"][type="application/rss+xml"]'
+        expect(self.find(discovery).first).to_have_attribute("href", url)
+        response = self.page.request.get(url, max_redirects=0)
+        self.assertEqual(response.status, 200)
+        self.assertIn("application/rss+xml", response.headers["content-type"])
+        root = ET.fromstring(response.body())
+        self.assertEqual((root.tag, root.get("version")), ("rss", "2.0"))
+        channel = root.find("channel")
+        self.assertEqual(channel.findtext("title"), "Hello World")
+        self.assertEqual(channel.findtext("link"), HOME)
+        self.assertEqual(channel.find("{http://www.w3.org/2005/Atom}link").get("href"), url)
+        items = channel.findall("item")
+        self.assertEqual([item.findtext("link") for item in items],
+                         [HOME + f"index.php/archives/{cid}/" for cid in (3, 4, 5, 1)])
+        for item in items:
+            self.assertEqual(item.findtext("guid"), item.findtext("link"))
+            self.assertTrue(item.findtext("pubDate"))
+            self.assertTrue(item.findtext("description"))
+        content = "{http://purl.org/rss/1.0/modules/content/}encoded"
+        self.assertIn(HOME + "usr/uploads/test/workspace.webp", items[0].findtext(content))
+        self.assertIn("长文结尾", items[1].findtext(content))
+        self.login("options-plugin.php?config=SimpleStarPlugin")
+        self.find("#ss-tab-map").click()
+        switch = self.find("#ss-rss input")
+        link = self.find('#ss-map a[href$="rss.xml"]')
+        expect(switch).to_be_checked()
+        expect(link).to_have_attribute("href", url)
+        switch.uncheck()
+        expect(link).to_be_hidden()
+        self.find("#ss-undo").click()
+        expect(link).to_be_visible()
+        for enabled in (False, True):
+            switch.set_checked(enabled)
+            self.find("#simplestar-settings [type=submit]").click()
+            expect(self.find("#ss-save-status")).to_contain_text("已保存")
+            self.page.reload(wait_until="domcontentloaded")
+            self.find("#ss-tab-map").click()
+            self.assertEqual(switch.is_checked(), enabled)
+            self.assertEqual(link.is_visible(), enabled)
+            self.assertEqual(self.page.request.get(url).status, 200 if enabled else 404)
+            self.assertEqual(self.page.request.get(sitemap).status, 200)
+            self.assertEqual(url in self.page.request.get(HOME).text(), enabled)
+        signed_in = self.page.request.get(url).text()
+        for secret in ("回复限定内容", "会员限定内容", "secret-image.jpg"):
+            self.assertNotIn(secret, signed_in)
+
     def test_sitemap_switch_without_smtp(self):
         url = HOME + "index.php/sitemap.xml"
         response = self.page.request.get(url)
@@ -2369,6 +2418,7 @@ class Feed(SiteTest):
             self.find("#ss-tab-map").click()
             self.assertEqual(switch.is_checked(), enabled)
             self.assertEqual(self.page.request.get(url).status, 200 if enabled else 404)
+            self.assertEqual(self.page.request.get(HOME + "index.php/rss.xml").status, 200)
 
     def test_compact_layout_saved_in_typecho(self):
         self.login("themes.php")

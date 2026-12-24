@@ -3,11 +3,9 @@
 namespace TypechoPlugin\SimpleStarPlugin;
 
 use Typecho\Router;
-use Utils\Helper;
 use Widget\Base\Contents;
 use Widget\Contents\Page\Rows as Pages;
 use Widget\Metas\Category\Rows as Categories;
-use Widget\Options;
 
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
@@ -16,23 +14,9 @@ final class Sitemap extends Contents
     public const ROUTE = 'simplestar-sitemap';
     public const PATH = '/sitemap.xml';
 
-    public static function install(): void
-    {
-        if (!isset(Options::alloc()->routingTable[self::ROUTE])) {
-            Helper::addRoute(self::ROUTE, self::PATH, self::class, 'render', 'index');
-        }
-    }
-
-    private function enabled(): bool
-    {
-        // 已启用的旧版本可能还没有任何插件配置，或只有邮件设置。
-        if (!$this->options->{'plugin:SimpleStarPlugin'}) return true;
-        return ($this->options->plugin('SimpleStarPlugin')->sitemap ?? ['enabled']) === ['enabled'];
-    }
-
     public function render(): void
     {
-        if (!Plugin::isReady() || !$this->enabled()) {
+        if (!Plugin::isReady() || !Plugin::xmlEnabled('sitemap')) {
             $this->response->setHeader('Cache-Control', 'no-store')->setStatus(404)->throwContent('', 'text/plain');
         }
         $this->response->setStatus(200)->setCharset('UTF-8')->throwCallback(function () {

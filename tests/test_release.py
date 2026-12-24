@@ -30,7 +30,7 @@ class ReleaseTest(unittest.TestCase):
                 with ZipFile(plugin) as archive:
                     for name in ("PrivateComment.php", "CommentFilter.php", "CommentMail.php", "PluginSettings.php", "MailTemplate.php", "MailTransport.php",
                                  "Music.php", "MusicSettings.php", "Meting.php", "Secret.php", "vendor/meting/LICENSE",
-                                 "Reminder.php", "Sitemap.php", "letter.php", "settings.php", "settings.css", "settings.js",
+                                 "Reminder.php", "Sitemap.php", "Rss.php", "letter.php", "settings.php", "settings.css", "settings.js",
                                  "vendor/phpmailer/PHPMailer.php", "vendor/phpmailer/SMTP.php",
                                  "vendor/phpmailer/Exception.php", "vendor/phpmailer/LICENSE"):
                         entry = "SimpleStarPlugin/" + name

@@ -24,7 +24,7 @@ if (!defined('__TYPECHO_ROOT_DIR__')) {
 }
 
 /**
- * SimpleStar 主题的必备插件，提供文章和独立页面点赞、评论过滤、私密评论、评论邮件通知、发信测试、站点地图和音乐服务。请先上传同版主题，再启用插件和主题。
+ * SimpleStar 主题的必备插件，提供文章和独立页面点赞、评论过滤、私密评论、评论邮件通知、发信测试、站点地图、RSS 订阅和音乐服务。请先上传同版主题，再启用插件和主题。
  *
  * @package SimpleStar 配套插件
  * @author 周星星
@@ -39,7 +39,8 @@ class Plugin implements PluginInterface
     public const TABLE = 'table.' . self::SUFFIX;
     private const COOKIE = 'simplestar_visitor';
     // 仅在表结构、接口、路由或持久化钩子变化时递增，独立于发布版本。
-    private const SCHEMA = 2;
+    private const SCHEMA = 3;
+    public const XML_ROUTES = [Sitemap::class, Rss::class];
     private const HOOKS = [
         Feedback::class => [
             'finishComment' => [CommentMail::class, 'created'],
@@ -70,6 +71,7 @@ class Plugin implements PluginInterface
             return '请先将同版 SimpleStar 主题完整上传到 usr/themes/SimpleStar/。';
         }
         if (!is_readable(__DIR__ . '/Like.php') || !class_exists(Like::class) || !is_readable(__DIR__ . '/Sitemap.php')
+            || !is_readable(__DIR__ . '/Rss.php')
             || !is_readable(__DIR__ . '/Music.php') || !is_readable(__DIR__ . '/Meting.php')
             || !is_readable(__DIR__ . '/MusicSettings.php') || !is_readable(__DIR__ . '/Secret.php')
             || !is_readable(__DIR__ . '/CommentFilter.php') || !is_readable(__DIR__ . '/PrivateComment.php')
@@ -153,7 +155,19 @@ class Plugin implements PluginInterface
             CommentMail::ACTION => Reminder::class,
         ]);
         if ($updated !== $actions) Helper::setOption('actionTable', $updated);
-        Sitemap::install();
+        foreach (self::XML_ROUTES as $widget) {
+            if (!isset(Options::alloc()->routingTable[$widget::ROUTE])) {
+                Helper::addRoute($widget::ROUTE, $widget::PATH, $widget, 'render', 'index');
+            }
+        }
+    }
+
+    public static function xmlEnabled(string $name): bool
+    {
+        // 旧站可能没有插件配置，或尚未保存新增的开关。
+        $options = Options::alloc();
+        if (!$options->{'plugin:SimpleStarPlugin'}) return true;
+        return ($options->plugin('SimpleStarPlugin')->{$name} ?? ['enabled']) === ['enabled'];
     }
 
     private static function withHooks(array $plugins): array
@@ -195,7 +209,9 @@ class Plugin implements PluginInterface
         Helper::removeAction(self::ACTION);
         Helper::removeAction(Music::ACTION);
         Helper::removeAction(CommentMail::ACTION);
-        Helper::removeRoute(Sitemap::ROUTE);
+        foreach (self::XML_ROUTES as $widget) {
+            Helper::removeRoute($widget::ROUTE);
+        }
         $db = Db::get();
         $db->query($db->delete('table.options')->where('name = ?', 'simplestar_schema')->where('user = ?', 0));
     }
@@ -212,6 +228,7 @@ class Plugin implements PluginInterface
         $form->addInput(new PluginSettings('mail', null, []));
         $form->addInput(new PluginSettings('music', null, []));
         $form->addInput(new PluginSettings('sitemap', null, ['enabled']));
+        $form->addInput(new PluginSettings('rss', null, ['enabled']));
     }
 
     public static function configHandle(array $settings, bool $isInit)

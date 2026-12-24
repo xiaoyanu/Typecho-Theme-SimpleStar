@@ -77,7 +77,7 @@ foreach ($posts as $cid => $row) {
     [$title, $text, $created] = $row;
     $db->query($db->insert('table.contents')->rows(($row[3] ?? []) + [
         'cid' => $cid, 'title' => $title, 'slug' => 'note-' . $cid, 'created' => $created, 'authorId' => 1,
-        'text' => '<!--markdown-->' . $text, 'allowComment' => 1,
+        'text' => '<!--markdown-->' . $text, 'allowComment' => 1, 'allowFeed' => $cid === 6 ? 0 : 1,
     ]));
     $db->query($db->insert('table.relationships')->rows(['cid' => $cid, 'mid' => 10]));
 }

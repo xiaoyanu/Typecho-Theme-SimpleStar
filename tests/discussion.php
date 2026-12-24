@@ -34,6 +34,7 @@ if (isset($argv[1])) {
     [$url, $fields, $mode] = json_decode($argv[1], true);
     if ($mode === 'ipv6') $_SERVER['REMOTE_ADDR'] = '2001:db8::1';
     $options = Options::alloc();
+    if ($mode === 'rss-summary') $options->feedFullText = false;
     if ($mode === 'no-plugin') Typecho\Plugin::deactivate('SimpleStarPlugin');
     if ($mode === 'spam') {
         Typecho\Plugin::factory(Widget\Feedback::class)->comment_1 = static function ($row) {
@@ -270,8 +271,21 @@ check(count(feed()['posts'][1]['comments']) === 5, 'Native comment was published
 require __DIR__ . '/filters.php';
 require __DIR__ . '/private.php';
 require __DIR__ . '/music.php';
+$rssUrl = 'http://localhost/index.php/rss.xml';
+$db->query($db->update('table.contents')->rows([
+    'title' => 'A &amp; B &lt; C',
+    'text' => "公开摘要\x01<!--more-->正文 ]]> 结尾[login]登录可见[/login][hide]回复可见[/hide]",
+])->where('cid = ?', 1));
+$rss = request($rssUrl, null, 'login');
+check(strpos($rss, '登录可见') === false && strpos($rss, '回复可见') === false, 'RSS always uses guest permissions');
+$item = simplexml_load_string($rss)->channel->item;
+check((string) $item->title === 'A & B < C' && (string) $item->description === '公开摘要', 'RSS title and excerpt are XML safe');
+check(strpos((string) $item->children('content', true)->encoded, '正文 ]]> 结尾') !== false, 'RSS preserves CDATA delimiters');
+$summary = request($rssUrl, null, 'rss-summary');
+check(strpos($summary, '公开摘要') !== false && strpos($summary, '正文') === false, 'RSS respects summary-only mode');
 $db->query($db->update('table.contents')->rows(['allowComment' => 0])->where('cid = ?', 1));
 check(!comment($url, $fields)['ok'] && feed()['posts'][1]['commentUrl'] === null, 'Closed post');
 $db->query($db->update('table.contents')->rows(['password' => 'private'])->where('cid = ?', 1));
 check(feed()['posts'][1]['comments'] === [], 'Protected post');
+check(count(simplexml_load_string(request($rssUrl))->channel->item) === 0, 'Valid empty RSS without eligible posts');
 echo "Typecho discussion tests passed.\n";
