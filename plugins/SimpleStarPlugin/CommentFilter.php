@@ -87,16 +87,17 @@ final class CommentFilter
         return $config;
     }
 
-    // Typecho 已校验访客资料并算出原有审核状态，此时还没有写入评论。规则检查原文，之后再隐藏私密评论。
+    // 用原文执行过滤规则，私密评论需在写入标记后才能自动通过。
     public static function filter(array $comment, Archive $content): array
     {
-        return PrivateComment::protect(self::apply($comment, $content));
+        if (!Plugin::isReady()) return $comment;
+        return PrivateComment::prepare(self::apply($comment, $content));
     }
 
     private static function apply(array $comment, Archive $content): array
     {
         $options = Options::alloc();
-        if (!Plugin::isReady() || !$options->{'plugin:SimpleStarPlugin'}) return $comment;
+        if (!$options->{'plugin:SimpleStarPlugin'}) return $comment;
         $saved = $options->plugin('SimpleStarPlugin')->filter ?? [];
         if (!$saved || !is_array($saved)) return $comment;
         $config = $saved + self::defaults();

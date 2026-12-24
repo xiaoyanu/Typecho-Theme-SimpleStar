@@ -44,9 +44,9 @@ final class CommentMail
 
     public static function created($comment): void
     {
-        PrivateComment::created($comment);
-        if (!Plugin::isReady() || $comment->type !== 'comment'
-            || !in_array($comment->status, ['approved', 'waiting'], true)) return;
+        if (!Plugin::isReady() || $comment->type !== 'comment') return;
+        if ($comment instanceof Feedback) PrivateComment::created($comment);
+        if (!in_array($comment->status, ['approved', 'waiting'], true)) return;
         $config = Plugin::mailOptions();
         if (empty($config['password']) || !($config['reply'] || $config['new'] || $config['pending'])) return;
         $id = (int) $comment->coid;
@@ -125,9 +125,7 @@ final class CommentMail
             ->where('table.comments.coid = ? AND status = ?', $id, $expected)
             ->where('type = ?', 'comment'));
         if (!$row) return;
-        // 站长通知附上私密评论的原文。被回复的读者不是文章作者，不另发提醒。
-        $secret = PrivateComment::original($row);
-        if ($secret !== null) $row['text'] = $secret;
+        $row['private'] = PrivateComment::isPrivate($id);
         $post = $db->fetchRow(Plugin::publicContent([(int) $row['cid']])->select('*'));
         if (!$post) return;
         $content = Contents::allocWithAlias('simplestar-mail-' . $id);
@@ -144,7 +142,7 @@ final class CommentMail
         if ($notifyOwner) {
             self::sendOnce($config, $owner, 'owner_sent', $kind, $content, $row);
         }
-        if ($waiting || !$config['reply'] || !$row['parent'] || $secret !== null) return;
+        if ($waiting || !$config['reply'] || !$row['parent']) return;
         $parent = $db->fetchRow($db->select('table.comments.*', 'table.simplestar_comment_mail.subscription')
             ->from('table.comments')->join(self::TABLE, 'table.comments.coid = table.simplestar_comment_mail.coid')
             ->where('table.comments.coid = ? AND cid = ?', $row['parent'], $row['cid'])
@@ -154,8 +152,8 @@ final class CommentMail
         if ($sender === $to || ($notifyOwner && $owner === $to)
             || ($row['authorId'] && $row['authorId'] == $parent['authorId'])
             || !hash_equals(self::signature($row['parent'], $to), $parent['subscription'])) return;
-        // 被回复的是读者自己的私密评论，引用原文。
-        $parent['text'] = PrivateComment::original($parent) ?? $parent['text'];
+        // 通知包含本次回复的正文，不在邮件中重复引用私密留言。
+        if (PrivateComment::isPrivate((int) $parent['coid'])) unset($parent['text']);
         self::sendOnce($config, $parent['mail'], 'reply_sent', 'reply', $content, $row, $parent);
     }
 

@@ -100,14 +100,13 @@ MD;
     $options->commentsRequireUrl = true;
     $options->commentsPostIntervalEnable = false;
     $options->commentsRequireModeration = $mode === 'moderated';
-    // private.php 另建文章作者 author 和普通读者 reader 两个投稿者账号。
-    $account = ['login' => 'typecho', 'author' => 'author', 'reader' => 'reader'][$mode] ?? null;
+    $account = ['login' => 'typecho', 'author' => 'author', 'reader' => 'reader', 'editor' => 'editor'][$mode] ?? null;
     if ($account) {
         check(User::alloc()->login($account, getenv('TYPECHO_USER_PASSWORD'), true), 'Login');
     }
-    if ($url === 'recent') {
-        // Typecho 自带的最近评论，经过插件的评论读取钩子。
-        $recent = Widget\Comments\Recent::alloc('pageSize=100');
+    if ($url === 'recent' || $url === 'dashboard') {
+        if ($url === 'dashboard') $_GET['cid'] = 1;
+        $recent = $url === 'dashboard' ? Widget\Comments\Admin::alloc('pageSize=100') : Widget\Comments\Recent::alloc('pageSize=100');
         $texts = [];
         while ($recent->next()) $texts[$recent->coid] = $recent->text;
         echo json_encode($texts, JSON_UNESCAPED_UNICODE);

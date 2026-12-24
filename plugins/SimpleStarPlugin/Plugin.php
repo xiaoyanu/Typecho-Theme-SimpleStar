@@ -28,7 +28,7 @@ if (!defined('__TYPECHO_ROOT_DIR__')) {
  *
  * @package SimpleStar 配套插件
  * @author 周星星
- * @version 0.3.17
+ * @version 0.3.18
  * @link https://github.com/xiaoyanu/Typecho-Theme-SimpleStar
  * @since 1.3.0
  */
@@ -49,7 +49,6 @@ class Plugin implements PluginInterface
             'finishComment' => [CommentMail::class, 'created'],
             'mark' => [CommentMail::class, 'mark'],
             'finishDelete' => [CommentMail::class, 'deleted'],
-            'edit' => [PrivateComment::class, 'edit'],
         ],
         Comments::class => [
             'filter' => [PrivateComment::class, 'filter'],
@@ -161,8 +160,10 @@ class Plugin implements PluginInterface
     {
         $own = &$plugins['activated']['SimpleStarPlugin']['handles'];
         foreach (self::HOOKS as $widget => $hooks) {
+            // 与 Typecho Plugin::factory 一致，评论基类的钩子注册在 Widget_Abstract_Comments 下。
+            $handle = array_search('\\' . $widget, __TYPECHO_CLASS_ALIASES__, true) ?: $widget;
             foreach ($hooks as $name => $callback) {
-                $key = Common::nativeClassName($widget) . ':' . $name;
+                $key = Common::nativeClassName($handle) . ':' . $name;
                 if (!in_array($callback, $own[$key] ?? [], true)) $own[$key][] = $callback;
                 if (!in_array($callback, $plugins['handles'][$key] ?? [], true)) {
                     $plugins['handles'][$key][] = $callback;

@@ -1487,6 +1487,66 @@ class Feed(SiteTest):
         self.find(".bio").click(position={"x": 5, "y": 5})
         self.assertEqual(self.find(".composer").count(), 0)
 
+    def test_private_comment_composer(self):
+        self.page.emulate_media(reduced_motion='reduce')
+        post = self.find('#post-3')
+        form = post.locator('.composer')
+        lock = form.locator('[data-private]')
+        send = form.locator('[type=submit]')
+
+        def open_form():
+            post.locator('.ellipsis').click()
+            post.get_by_text('评论', exact=True).click()
+
+        open_form()
+        lock.click()
+        form.locator('.comment-text').fill('访客留言正文只在后台可见')
+        self.page.keyboard.press('Escape')
+        expect(form).to_have_count(0)
+        open_form()
+        expect(lock).to_have_attribute('aria-pressed', 'true')
+        expect(send).to_have_text('私密发送')
+        expect(form.locator('.privacy-hint')).to_contain_text('评论管理者')
+        for width in [320, 375, 1280]:
+            self.page.set_viewport_size({'width': width, 'height': 850})
+            self.assertTrue(form.evaluate('el => el.scrollWidth <= el.clientWidth'))
+        form.locator('[data-profile]').click()
+        form.locator('[name=author]').fill('林间访客')
+        form.locator('[name=mail]').fill('wood@example.org')
+
+        def fail_first(route):
+            self.assertIn('simplestar_private', route.request.post_data)
+            self.assertTrue(lock.is_disabled())
+            route.fulfill(json={'ok': False, 'message': '稍后再试'})
+
+        self.page.route('**/*simplestar_comment=1*', fail_first, times=1)
+        send.click()
+        expect(post.locator('.interaction-status')).to_have_text('稍后再试')
+        expect(lock).to_be_enabled()
+        expect(lock).to_have_attribute('aria-pressed', 'true')
+        with self.page.expect_response(lambda res: 'simplestar_comment=1' in res.url) as event:
+            send.click()
+        result = event.value.json()['comment']
+        self.assertTrue(result['locked'] and result['private'])
+        self.assertNotIn('访客留言正文', event.value.text())
+        row = self.find('#comment-' + str(result['coid']))
+        if not row.count() and post.locator('.interaction-status a').count():
+            post.locator('.interaction-status a').click()
+        spoiler = row.locator('.spoiler')
+        expect(spoiler).to_have_attribute('aria-label', '查看私密评论说明')
+        spoiler.press('Enter')
+        expect(spoiler).to_contain_text('正文不公开')
+        spoiler.click()
+        expect(form).to_have_count(0)
+        open_form()
+        expect(lock).to_have_attribute('aria-pressed', 'false')
+        self.page.keyboard.press('Escape')
+        row.locator('button.comment-name').click()
+        expect(lock).to_have_attribute('aria-pressed', 'true')
+        lock.click()
+        expect(form.locator('.privacy-hint')).to_contain_text('公开显示')
+        self.page.keyboard.press('Escape')
+
     def test_whole_comment_replies_except_linked_avatar(self):
         rows = self.find("#post-3 .comment-row")
         first, second = rows.first, rows.nth(1)

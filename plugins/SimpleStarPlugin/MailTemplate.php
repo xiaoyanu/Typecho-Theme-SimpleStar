@@ -88,10 +88,11 @@ final class MailTemplate
             $badge = '好友';
             $tagStyle = 'background:#e8f3ed;color:#267258';
         }
-        $text = Common::subStr((string) $row['text'], 0, 1200, '…');
+        $text = (string) $row['text'];
+        if (empty($row['private'])) $text = Common::subStr($text, 0, 1200, '…');
         $body = self::text($text);
         $plain = "$heading\n{$greeting}《{$title}》{$tail}\n\n$author  $time\n$text";
-        if ($parent) {
+        if (isset($parent['text'])) {
             $original = Common::subStr((string) $parent['text'], 0, 600, '…');
             $quoted = self::text($original);
             $plain .= "\n\n你的评论  $previousTime\n$original";

@@ -89,7 +89,7 @@ if (!defined('__TYPECHO_ROOT_DIR__')) exit;
     </td><td class="muted" align="right" width="110" style="color:#64707b;font-size:12px"><?= $time ?></td></tr>
     </table>
     <div style="font-size:15px;line-height:1.85"><?= nl2br($body, false) ?></div>
-    <?php if ($kind === 'reply'): ?>
+    <?php if (isset($quoted)): ?>
     <div class="soft" style="margin-top:20px;background:#f4f6f8;border-radius:9px;padding:15px 17px">
         <div class="muted" style="font-size:13px;color:#64707b;margin-bottom:5px"><span style="float:right;font-size:12px"><?= $previousTime ?></span><strong>你的评论</strong></div>
         <?= nl2br($quoted, false) ?>

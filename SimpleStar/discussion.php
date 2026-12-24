@@ -72,7 +72,6 @@ function simpleStarPublicComment(array $row, string $replyTo): array
         'avatar' => simpleStarCommentAvatar($row['mail'] ?? ''),
         'url' => Options::alloc()->commentsShowUrl && preg_match('~^https?://~i', $url) && simpleStarValidUrl($url) ? $url : '',
         'text' => (string) $row['text'],
-        // 私密评论：locked 时 text 仅为提示语，原文只发给文章作者和管理员。
         'private' => !empty($row['private']),
         'locked' => !empty($row['locked']),
         'parent' => (int) $row['parent'],
@@ -113,7 +112,7 @@ function simpleStarCommentBatches(array $ids, int $limit, bool $descending, ?arr
             $parts[] = 'SELECT * FROM (' . $query->prepare((string) $query) . ') AS batch';
         }
         $sql = implode(' UNION ALL ', $parts) . " ORDER BY cid, created $order, coid $order";
-        foreach ($db->fetchAll($sql) as $row) {
+        foreach (PrivateComment::resolve($db->fetchAll($sql)) as $row) {
             $cid = $row['cid'];
             if (count($batches[$cid]['comments']) >= $limit) {
                 $batches[$cid]['hasMore'] = true;
@@ -135,7 +134,7 @@ function simpleStarCommentBatches(array $ids, int $limit, bool $descending, ?arr
         }
     }
     foreach ($batches as $cid => $batch) {
-        $rows = PrivateComment::resolve($descending ? array_reverse($batch['comments']) : $batch['comments']);
+        $rows = $descending ? array_reverse($batch['comments']) : $batch['comments'];
         $batches[$cid]['comments'] = array_map(static fn($row) =>
             simpleStarPublicComment($row, $authors[$cid][$row['parent']] ?? ''), $rows);
     }
@@ -251,5 +250,5 @@ function simpleStarHandleComment(Archive $archive): void
     } catch (CommentException $error) {
         $result = ['ok' => false, 'message' => $error->getMessage()];
     }
-    $archive->response->throwJson($result);
+    $archive->response->setHeader('Cache-Control', 'private, no-store')->throwJson($result);
 }

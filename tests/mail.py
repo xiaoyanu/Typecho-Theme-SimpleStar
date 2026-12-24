@@ -86,12 +86,14 @@ class Mail(SiteTest):
         self.field('owner').fill('owner@example.org')
         self.find('#ss-tab-smtp').click()
 
-    def post(self, who, address, body, parent=0, subscribe=False):
+    def post(self, who, address, body, parent=0, subscribe=False, private=False):
         data = self.guest.locator('#discussion-data').text_content()
         post = json.loads(data)['posts']['3']
         form = dict(author=who, mail=address, text=body, parent=str(parent))
         if subscribe:
             form['simplestar_notify'] = '1'
+        if private:
+            form['simplestar_private'] = '1'
         response = self.guest.request.post(post['commentUrl'], form=form, headers={'Referer': HOME})
         self.assertTrue(response.ok, response.text()[:400])
         result = response.json()
@@ -293,6 +295,46 @@ class Mail(SiteTest):
         expect(self.find('#ss-test-status')).to_contain_text('已提交')
         self.receive(count+1, 'owner@example.org', '测试邮件')
 
+    def test_private_comments(self):
+        self.setup_mail()
+        self.field('port').fill('465')
+        self.save()
+        self.guest = self.browser.new_page()
+        self.addCleanup(self.guest.close)
+        self.guest.goto(HOME, wait_until='domcontentloaded')
+        count = len(self.inbox())
+        original = '父评论的私密原文'
+        parent = self.post('晴天', 'reader@example.org', original, subscribe=True, private=True)['comment']
+        self.assertTrue(parent['locked'])
+        self.assertIn(original, self.receive(count + 1, 'owner@example.org', '你的文章有新评论'))
+        self.sql("UPDATE demo_options SET value='1' WHERE name='commentsRequireModeration'")
+        try:
+            body = '私密回复' + '正文' * 601 + '完整结尾'
+            queued = self.post('海风', 'other@example.org', body, parent['coid'], private=True)
+            self.assertTrue(queued['waiting'])
+            self.assertIsNone(queued['comment'])
+            self.assertIn(body, self.receive(count + 2, 'owner@example.org', '有一条评论待审核'))
+            child = self.sql('SELECT MAX(coid) FROM demo_comments')
+            self.assertEqual(self.sql(f'SELECT text FROM demo_comments WHERE coid={child}'), body)
+            self.assertEqual(self.sql(f'SELECT COUNT(*) FROM demo_simplestar_private_comments WHERE coid={child}'), '1')
+            self.moderate('approved', child)
+            reply = self.receive(count + 3, 'reader@example.org', '你的评论有新回复')
+            self.assertIn(body, reply)
+            self.assertNotIn(original, reply)
+            message = BytesParser(policy=policy.default).parsebytes(self.container('cat', '/tmp/inbox/' + self.inbox()[-1]))
+            plain = message.get_body('plain').get_content()
+            self.assertIn(body, plain)
+            self.assertNotIn(original, plain)
+            self.moderate('waiting', child)
+            self.moderate('approved', child)
+            self.assertEqual(len(self.inbox()), count + 3)
+        finally:
+            self.sql("UPDATE demo_options SET value='0' WHERE name='commentsRequireModeration'")
+        self.post('晚风', 'wind@example.org', '直接通过的私密回复', parent['coid'], private=True)
+        self.assertIn('直接通过的私密回复', self.receive(count + 5, 'reader@example.org', '你的评论有新回复'))
+        self.post('再见', 'bye@example.org', '未订阅只发给站长', child, private=True)
+        self.assertIn('未订阅只发给站长', self.receive(count + 6, 'owner@example.org', '你的文章有新评论'))
+
     def test_rules(self):
         self.setup_mail()
         self.find('#ss-tab-notify').click()
@@ -377,7 +419,11 @@ class Mail(SiteTest):
         like = self.guest.request.post(data['likeUrl'], form={'cid': '3', 'liked': '1'}, headers={'Referer': HOME})
         self.assertTrue(like.json()['liked'])
         count = len(self.inbox())
-        first = self.post('晴天', 'old@example.org', '从旧版升级', subscribe=True)
+        first = self.post('晴天', 'old@example.org', '升级后的私密留言', subscribe=True, private=True)
+        self.assertTrue(first['comment']['locked'])
+        rss = self.guest.request.get(HOME + 'index.php/feed/comments/').text()
+        self.assertIn('这是一条私密评论，正文不公开', rss)
+        self.assertNotIn('升级后的私密留言', rss)
         self.receive(count+1, 'owner@example.org', '你的文章有新评论')
         self.moderate('reply', first['comment']['coid'], '无需切换主题')
         self.receive(count+2, 'old@example.org', '你的评论有新回复')

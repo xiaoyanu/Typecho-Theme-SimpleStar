@@ -180,7 +180,8 @@ const simpleStarSpoiler = (() => {
     for (const state of active) {
       if (!state.el.isConnected) { drop(state); continue; }
       if (!state.visible || !state.w) continue;
-      draw(state, dt, now);
+      if (still.matches && state.burst) finish(state);
+      else draw(state, still.matches ? 0 : dt, now);
       running ||= active.has(state);
     }
     if (running && !still.matches) frame = requestAnimationFrame(tick);
@@ -188,10 +189,6 @@ const simpleStarSpoiler = (() => {
 
   function start() {
     if (frame || !active.size) return;
-    if (still.matches) {
-      for (const state of active) if (state.visible && state.w) draw(state, 0, performance.now());
-      return;
-    }
     last = performance.now();
     frame = requestAnimationFrame(tick);
   }
@@ -200,6 +197,8 @@ const simpleStarSpoiler = (() => {
     seen?.unobserve(state.el);
     sized?.unobserve(state.el);
     active.delete(state);
+    delete state.el.spoiler;
+    state.dots = [];
   }
 
   function finish(state) {
@@ -230,7 +229,7 @@ const simpleStarSpoiler = (() => {
     el.className = 'spoiler';
     el.tabIndex = 0;
     el.setAttribute('role', 'button');
-    el.setAttribute('aria-label', '私密评论，点按查看');
+    el.setAttribute('aria-label', '查看私密评论说明');
     const copy = document.createElement('span');
     copy.className = 'spoiler-text';
     copy.textContent = text;
@@ -243,7 +242,6 @@ const simpleStarSpoiler = (() => {
     el.spoiler = state;
     // 遮罩在评论行里，点开时不触发整行的回复。
     el.addEventListener('click', event => {
-      if (el.classList.contains('is-revealed')) return;
       event.stopPropagation();
       reveal(state, event);
     });
@@ -258,19 +256,21 @@ const simpleStarSpoiler = (() => {
       return el;
     }
     active.add(state);
+    start();
     seen?.observe(el);
     if (sized) sized.observe(el);
     else requestAnimationFrame(() => { resize(state); start(); });
     return el;
   }
 
-  return {create};
+  return {create, start};
 })();
 // 主题和静态预览共用交互。访客资料只从当前页面和 Typecho 记忆的字段中读取。
 function simpleStarInteractions(options, signal) {
   let {posts, visitor, threaded, likeUrl, request} = options;
   const currentYear = String(options.currentYear ?? new Date().getFullYear());
   const threads = new WeakMap();
+  signal?.addEventListener('abort', simpleStarSpoiler.start, {once: true});
   request ||= submit;
   async function submit(url, values) {
     const response = await fetch(url, {method: 'POST', body: values, mode: 'same-origin'});
@@ -350,7 +350,7 @@ function simpleStarInteractions(options, signal) {
   }
   // 在评论和回复按钮打开新编辑器之前处理外部点击，保留当前点击目标的焦点。
   document.addEventListener('click', event => {
-    if (!editor || event.target.closest('.composer-body,a.comment-avatar')) return;
+    if (!editor || event.target.closest('.composer-body,a.comment-avatar,.spoiler')) return;
     if (event.target.closest('.ellipsis,.action,.comment-tools,.comments-before') && editor.form.parentElement?.contains(event.target)) return;
     editor.close(false);
   }, {capture: true, signal});
@@ -391,10 +391,11 @@ function simpleStarInteractions(options, signal) {
         <button type="button" data-profile aria-label="访客资料" title="访客资料" aria-expanded="false">${icon('profile', 19)}</button>
         <button type="button" data-emoji aria-label="表情" title="表情" aria-expanded="false">${icon('smile', 18)}</button>
         <div class="emoji-list" hidden></div>
-        <button type="button" data-private aria-label="私密评论" title="私密评论，仅文章作者可见" aria-pressed="false">${icon('lock', 18)}</button>
+        <button type="button" data-private aria-label="私密评论" title="私密评论" aria-pressed="false">${icon('lock', 18)}</button>
         ${options.replyMail ? '<label class="reply-mail"><input type="checkbox" name="simplestar_notify" value="1">有回复时邮件通知我</label>' : ''}
         <button type="submit">发送</button>
-      </div>`;
+      </div>
+      <div class="privacy-hint" role="note" hidden></div>`;
     form.append(body);
     const text = form.querySelector('.comment-text');
     const send = form.querySelector('[type=submit]');
@@ -406,12 +407,24 @@ function simpleStarInteractions(options, signal) {
     const notify = form.elements.simplestar_notify;
     if (notify) notify.checked = post.draftNotify ?? true;
     const secret = form.querySelector('[data-private]');
+    const hint = form.querySelector('.privacy-hint');
+    const cancelReply = target.querySelector('button');
+    hint.id = 'privacy-' + area.dataset.area;
+    secret.setAttribute('aria-describedby', hint.id);
     function setPrivate(on) {
       post.draftPrivate = on;
       secret.setAttribute('aria-pressed', String(on));
       body.classList.toggle('is-private', on);
+      send.textContent = on ? '私密发送' : '发送';
+      hint.hidden = !on && !parent?.private;
+      hint.textContent = on
+        ? '站内仅文章作者和评论管理者可见。' + (parent && options.replyMail
+          ? '站长和已订阅的被回复者可能收到原文邮件。' : '站长可能收到原文邮件。')
+        : parent?.private ? '这条回复将公开显示。' : '';
     }
-    setPrivate(!!post.draftPrivate);
+    // 换到私密留言时默认加锁。同一条回复重开草稿时保留手动选择。
+    const newPrivateReply = parent?.private && parent.coid !== post.draftParent?.coid;
+    setPrivate(Boolean(post.draftPrivate || newPrivateReply));
     secret.onclick = () => {
       setPrivate(!post.draftPrivate);
       text.focus();
@@ -429,8 +442,9 @@ function simpleStarInteractions(options, signal) {
     if (parent) {
       target.hidden = false;
       target.firstElementChild.textContent = '回复 ' + parent.author;
-      target.querySelector('button').onclick = () => {
+      cancelReply.onclick = () => {
         parent = null;
+        setPrivate(post.draftPrivate);
         target.hidden = true;
         text.focus();
       };
@@ -527,6 +541,12 @@ function simpleStarInteractions(options, signal) {
         else close();
       }
     };
+    function setSending(sending) {
+      post.sending = sending;
+      send.disabled = secret.disabled = cancelReply.disabled = sending;
+      if (notify) notify.disabled = sending;
+      text.contentEditable = String(!sending);
+    }
     form.onsubmit = async event => {
       event.preventDefault();
       if (post.sending || !post.draft?.trim()) return;
@@ -548,8 +568,7 @@ function simpleStarInteractions(options, signal) {
       data.set('text', post.draft);
       if (parent) data.set('parent', parent.coid);
       if (post.draftPrivate) data.set('simplestar_private', '1');
-      post.sending = send.disabled = true;
-      text.contentEditable = 'false';
+      setSending(true);
       status.textContent = '';
       try {
         const result = await request(post.commentUrl, data);
@@ -567,8 +586,7 @@ function simpleStarInteractions(options, signal) {
       } catch (error) {
         status.textContent = error.message;
       } finally {
-        post.sending = send.disabled = false;
-        text.contentEditable = 'true';
+        setSending(false);
       }
     };
     status.before(form);
@@ -683,6 +701,7 @@ function simpleStarInteractions(options, signal) {
       before = startAtLatest && initiallyMore;
       after = !startAtLatest && initiallyMore;
       list.replaceChildren(...initial.map(rowFor));
+      simpleStarSpoiler.start();
       controls();
     }
     reset();
@@ -696,6 +715,7 @@ function simpleStarInteractions(options, signal) {
       if (!showingTarget && !pending && list.childElementCount === commentLimit) {
         if (startAtLatest) {
           list.firstElementChild.remove();
+          simpleStarSpoiler.start();
           before = true;
         } else after = true;
       }
@@ -774,6 +794,7 @@ function simpleStarInteractions(options, signal) {
       before = batch.hasBefore;
       after = batch.hasMore;
       list.replaceChildren(...batch.comments.map(rowFor));
+      simpleStarSpoiler.start();
       controls();
     }
     threads.set(area, {add, reveal});

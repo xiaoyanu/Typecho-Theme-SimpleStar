@@ -32,6 +32,12 @@
 
 [filters.php](../tests/filters.php) 随 `test-discussion.sh` 运行，覆盖 13 条规则、原生路由、四种动作和冲突处理。浏览器用例 `Feed.test_filter_settings` 检查选项卡、窄屏布局、撤销、跨页校验、保存回填和拒绝后的草稿。
 
+### 私密评论
+
+[PrivateComment.php](../plugins/SimpleStarPlugin/PrivateComment.php) 在 `表前缀 + simplestar_private_comments` 中只记录主键 `coid`。正文由 Typecho 保存在 `comments.text`，后台编辑仍使用原生流程。原本可自动通过的私密评论先以临时状态 `ss_private` 写入，取得 ID 并保存标记后再通过。待审核和垃圾评论保留原审核结果。
+
+[discussion.php](../SimpleStar/discussion.php) 批量查询标记，向无权限的用户返回提示语。Typecho 原生评论组件由 `Widget\Base\Comments::filter` 处理。公开的最近评论和订阅源始终隐藏私密正文。直接读取评论表会得到原文，新增公开接口时请在输出前检查权限。
+
 ### 评论邮件通知
 
 - `mail` 保存 SMTP 配置与通知开关。试发使用当前表单值，收件地址仅在该次请求中使用。前台只接收 `replyMail` 开关。

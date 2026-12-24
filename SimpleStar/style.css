@@ -159,7 +159,7 @@ section#page:focus{outline:none}
 .spoiler-text{display:block;filter:blur(5px);opacity:.42;transition:filter .5s var(--ease-out),opacity .5s var(--ease-out)}
 .spoiler canvas{position:absolute;top:-4px;left:-4px;width:calc(100% + 8px);height:calc(100% + 8px);pointer-events:none}
 .spoiler:focus-visible{outline:2px solid var(--link);outline-offset:3px}
-.spoiler.is-revealed{cursor:inherit;user-select:text;-webkit-user-select:text}
+.spoiler.is-revealed{cursor:text;user-select:text;-webkit-user-select:text}
 .spoiler.is-revealed .spoiler-text{filter:blur(0);opacity:1;color:var(--muted)}
 .thread .says{white-space:pre-wrap}
 [data-area] [hidden]{display:none!important}
@@ -170,12 +170,15 @@ section#page:focus{outline:none}
 .composer-body:focus-within{border-color:color-mix(in srgb,var(--muted) 28%,var(--line))}
 .comment-text{position:relative;min-height:3em;max-height:210px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text;outline:none}
 .comment-text[data-empty]::before{content:"评论";position:absolute;top:0;left:2px;color:var(--hint);pointer-events:none;user-select:none}
-.composer-body.is-private .comment-text[data-empty]::before{content:"私密评论，仅文章作者可见"}
+.composer-body.is-private .comment-text[data-empty]::before{content:"私密评论"}
+.privacy-hint{margin:4px 0 2px;color:var(--muted);font-size:12px;line-height:1.5;text-wrap:pretty}
+.composer-body.is-private .respond button[type=submit]{width:76px}
+.composer-body .respond button[data-private][aria-pressed=true]{color:var(--surface);background:var(--brand)}
 .composer input::placeholder{color:var(--hint);opacity:1}
 .respond{position:relative;margin:3px 0 0 -6px;gap:3px;color:var(--hint)}
 .reply-mail{display:inline-flex;align-items:center;gap:5px;min-height:34px;margin-left:7px;color:var(--muted);font-size:13px;cursor:pointer}
 .reply-mail input{margin:0;width:15px;height:15px;accent-color:var(--brand);cursor:pointer}
-@container composer (max-width:335px){
+@container composer (max-width:360px){
  .respond:has(.reply-mail){flex-wrap:wrap}
  .reply-mail{order:-1;width:100%;margin-left:6px}
 }

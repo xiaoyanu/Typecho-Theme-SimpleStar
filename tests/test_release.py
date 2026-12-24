@@ -28,7 +28,7 @@ class ReleaseTest(unittest.TestCase):
                     stamps.append(int(archive.read("SimpleStar/build.txt")))
                 plugin, = (work / "dist").glob("SimpleStarPlugin-*.zip")
                 with ZipFile(plugin) as archive:
-                    for name in ("CommentFilter.php", "CommentMail.php", "PluginSettings.php", "MailTemplate.php", "MailTransport.php",
+                    for name in ("PrivateComment.php", "CommentFilter.php", "CommentMail.php", "PluginSettings.php", "MailTemplate.php", "MailTransport.php",
                                  "Music.php", "MusicSettings.php", "Meting.php", "Secret.php", "vendor/meting/LICENSE",
                                  "Reminder.php", "Sitemap.php", "letter.php", "settings.php", "settings.css", "settings.js",
                                  "vendor/phpmailer/PHPMailer.php", "vendor/phpmailer/SMTP.php",
