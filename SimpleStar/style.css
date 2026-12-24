@@ -173,7 +173,6 @@ section#page:focus{outline:none}
 .composer-body.is-private .comment-text[data-empty]::before{content:"私密评论"}
 .privacy-hint{margin:4px 0 2px;color:var(--muted);font-size:12px;line-height:1.5;text-wrap:pretty}
 .composer-body.is-private .respond button[type=submit]{width:76px}
-.composer-body .respond button[data-private][aria-pressed=true]{color:var(--surface);background:var(--brand)}
 .composer input::placeholder{color:var(--hint);opacity:1}
 .respond{position:relative;margin:3px 0 0 -6px;gap:3px;color:var(--hint)}
 .reply-mail{display:inline-flex;align-items:center;gap:5px;min-height:34px;margin-left:7px;color:var(--muted);font-size:13px;cursor:pointer}
@@ -184,7 +183,9 @@ section#page:focus{outline:none}
 }
 .respond button{border-radius:6px;width:32px;height:32px}
 .respond button:hover,.respond button[aria-expanded=true],.respond button[aria-pressed=true]{background:var(--soft);color:var(--link)}
+#frame .respond button[data-private][aria-pressed=true]{color:var(--surface);background:var(--brand)}
 .respond button[type=submit]{margin-left:auto;background:var(--brand);color:var(--surface);width:56px;height:28px;font-weight:500;font-size:13px}
+#frame .respond button[data-private][aria-pressed=true]:enabled:hover,
 #frame .respond button[type=submit]:enabled:hover{background:var(--link);color:var(--surface)}
 #frame .respond button[type=submit]:disabled{color:var(--hint);background:var(--line);cursor:default;opacity:1}
 .visitor-fields{display:grid;grid-template-columns:.8fr 1.15fr 1fr;gap:6px;padding:5px 0}

@@ -3,6 +3,8 @@
 namespace TypechoPlugin\SimpleStarPlugin;
 
 use DomainException;
+use Typecho\Date;
+use Typecho\Db;
 use Typecho\Request;
 use Typecho\Widget\Helper\Form\Element;
 use Typecho\Widget\Helper\Layout;
@@ -16,6 +18,9 @@ if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 // Typecho 按配置名逐项回填，各表单项共用同一个选项卡布局。
 final class PluginSettings extends Element
 {
+    private const CONFIG = 'plugin:SimpleStarPlugin';
+    private const BACKUP = 'backup:SimpleStarPlugin';
+
     public function input(?string $name = null, ?array $options = null): ?Layout
     {
         return null;
@@ -39,7 +44,60 @@ final class PluginSettings extends Element
             'name' => html_entity_decode($options->title, ENT_QUOTES, 'UTF-8'),
             'owner' => User::alloc()->mail, 'reply' => true, 'new' => true, 'pending' => true,
         ];
+        $backup = self::readOption(self::BACKUP);
+        $backupTime = self::backupTime($backup);
         require __DIR__ . '/settings.php';
+    }
+
+    private static function readOption(string $name): ?array
+    {
+        $db = Db::get();
+        $row = $db->fetchRow($db->select('value')->from('table.options')
+            ->where('name = ?', $name)->where('user = ?', 0));
+        if (!$row) return null;
+        $data = json_decode($row['value'], true);
+        return is_array($data) ? $data : [];
+    }
+
+    private static function validSettings($settings): bool
+    {
+        if (!is_array($settings) || count($settings) !== 4) return false;
+        foreach (['filter', 'mail', 'music', 'sitemap'] as $key) {
+            if (!is_array($settings[$key] ?? null) || array_filter($settings[$key], 'is_scalar') !== $settings[$key]) {
+                return false;
+            }
+        }
+        return in_array($settings['sitemap'], [[], ['enabled']], true);
+    }
+
+    private static function backupTime(?array $backup): ?string
+    {
+        if (!is_int($backup['time'] ?? null) || !self::validSettings($backup['settings'] ?? null)) return null;
+        return (new Date($backup['time']))->format('Y-m-d H:i:s');
+    }
+
+    // 仅复制已经保存的全局插件配置。独立的选项在停用插件时保留，恢复后也不删除。
+    private static function copySettings(bool $restore): string
+    {
+        $current = self::readOption(self::CONFIG);
+        $backup = self::readOption(self::BACKUP);
+        if ($restore) {
+            if (!self::backupTime($backup)) throw new DomainException('备份缺失或无效，未更改当前插件配置。');
+            $data = $backup['settings'];
+        } else {
+            if (!self::validSettings($current)) throw new DomainException('请先保存有效的插件设置。');
+            $data = ['time' => time(), 'settings' => $current];
+        }
+        $name = $restore ? self::CONFIG : self::BACKUP;
+        $value = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $db = Db::get();
+        if (($restore ? $current : $backup) === null) {
+            $db->query($db->insert('table.options')->rows(['name' => $name, 'user' => 0, 'value' => $value]));
+        } else {
+            $db->query($db->update('table.options')->rows(['value' => $value])
+                ->where('name = ?', $name)->where('user = ?', 0));
+        }
+        return self::backupTime($restore ? $backup : $data);
     }
 
     public static function submit(array $settings): void
@@ -48,6 +106,7 @@ final class PluginSettings extends Element
         $options = Options::alloc();
         $test = isset($_POST['simplestar_test']);
         $action = $_POST['simplestar_music'] ?? '';
+        $backup = $_POST['simplestar_backup'] ?? null;
         $ok = false;
         $invalid = null;
         $ranges = [];
@@ -55,7 +114,13 @@ final class PluginSettings extends Element
             if (!Plugin::isReady() || !Request::getInstance()->isPost() || !User::alloc()->pass('administrator', true)) {
                 throw new DomainException('请先启用同版 SimpleStar 主题和插件。');
             }
-            if ($action === 'clear') {
+            if ($backup !== null) {
+                if (!in_array($backup, ['backup', 'restore'], true)) throw new DomainException('无效的备份操作。');
+                $restore = $backup === 'restore';
+                $backupTime = self::copySettings($restore);
+                $message = $restore ? '已恢复插件配置。' : '已备份插件配置。';
+                if ($restore) Notice::alloc()->set($message, 'success');
+            } elseif ($action === 'clear') {
                 Music::clearCache();
                 $message = '音乐缓存已清除。';
             } elseif ($action !== '') {
@@ -90,8 +155,10 @@ final class PluginSettings extends Element
             error_log('SimpleStar configuration: ' . get_class($error));
         }
 
-        if ($test || $action !== '' || isset($_POST['simplestar_ajax'])) {
-            $options->response->setHeader('Cache-Control', 'no-store')->throwJson(compact('ok', 'message', 'invalid', 'ranges'));
+        if ($backup !== null || $test || $action !== '' || isset($_POST['simplestar_ajax'])) {
+            $result = compact('ok', 'message', 'invalid', 'ranges');
+            if (isset($backupTime)) $result['backupTime'] = $backupTime;
+            $options->response->setHeader('Cache-Control', 'no-store')->throwJson($result);
         }
         if (!$ok) {
             Notice::alloc()->set($message, 'error');

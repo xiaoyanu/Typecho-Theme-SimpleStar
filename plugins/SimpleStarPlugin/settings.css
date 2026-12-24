@@ -88,12 +88,18 @@
 #simplestar-settings #ss-test-status {padding-bottom:21px}
 #simplestar-settings #ss-save-status {flex:1; margin:0}
 #simplestar-settings .typecho-option-submit, #simplestar-settings .typecho-option-submit li {margin:0; padding:0; list-style:none}
-#simplestar-settings :is(#ss-undo,#ss-test,[data-music],[type=submit]) {font-size:13.5px; height:auto; min-height:40px; padding:8px 16px; border:1px solid var(--line); border-radius:8px}
-#simplestar-settings [type=submit].btn {background:var(--primary); border-color:var(--primary); color:var(--contrast)}
+#simplestar-settings :is(#ss-undo,#ss-test,[data-music],#ss-backup button,[type=submit]) {font-size:13.5px; height:auto; min-height:40px; padding:8px 16px; border:1px solid var(--line); border-radius:8px}
+#simplestar-settings [type=submit].btn, #simplestar-settings #ss-make-backup {background:var(--primary); border-color:var(--primary); color:var(--contrast)}
+#simplestar-settings #ss-backup {margin:0; border-bottom:0}
+#simplestar-settings #ss-backup .ss-rule {padding-bottom:0}
+#simplestar-settings #ss-backup-time {margin:16px 0 8px; font-variant-numeric:tabular-nums; color:var(--ink)}
+#simplestar-settings .ss-backup-actions {display:flex; flex-wrap:wrap; gap:10px}
+#simplestar-settings #ss-backup-status:empty {display:none}
+#simplestar-settings:has(#ss-backup:not([hidden])) :is(#ss-save-status,#ss-undo,.typecho-option-submit) {display:none}
 @media (hover:hover) {
     #simplestar-settings [role=tab]:hover, #simplestar-settings .ss-choice label:hover span {color:var(--ink)}
-    #simplestar-settings :is(#ss-test,#ss-undo,[data-music]):not(:disabled):hover {background:var(--soft); border-color:var(--dim)}
-    #simplestar-settings [type=submit]:hover {filter:brightness(1.12)}
+    #simplestar-settings :is(#ss-test,#ss-undo,[data-music],#ss-restore):not(:disabled):hover {background:var(--soft); border-color:var(--dim)}
+    #simplestar-settings :is([type=submit],#ss-make-backup):hover {filter:brightness(1.12)}
     #simplestar-settings #ss-go-smtp:hover {text-decoration:underline; text-underline-offset:4px}
 }
 #simplestar-settings #ss-music .ss-fields {grid-template-columns:repeat(2,minmax(0,1fr)); align-items:end; padding-bottom:14px}
@@ -101,15 +107,17 @@
 #simplestar-settings #ss-music .ss-test {padding-bottom:15px}
 #simplestar-settings #ss-music .ss-clear {display:flex; align-items:center; gap:6px; padding-bottom:14px; font-size:13px}
 #simplestar-settings #ss-music button {flex:none}
-@container ss-settings (max-width:680px) {
+@container ss-settings (max-width:755px) {
     #simplestar-settings .ss-top b {display:none}
     #simplestar-settings .ss-top [role=tablist] {width:100%; justify-content:space-between; gap:4px}
 }
-@container ss-settings (max-width:450px) {
+@container ss-settings (max-width:535px) {
     #simplestar-settings .ss-top svg {display:none}
 }
-@container ss-settings (max-width:310px) {
+@container ss-settings (max-width:390px) {
     #simplestar-settings .ss-top [role=tablist] {display:grid; grid-template-columns:repeat(3,1fr)}
+}
+@container ss-settings (max-width:310px) {
     #simplestar-settings #ss-music .ss-fields {grid-template-columns:1fr}
 }
 @container ss-settings (max-width:595px) {

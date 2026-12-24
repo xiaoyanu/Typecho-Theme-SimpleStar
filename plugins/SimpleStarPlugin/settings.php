@@ -22,7 +22,7 @@ $icon = static function (string $name) use ($icons) {
 $tabs = [
     'filter' => ['评论过滤', 'shield-check'], 'notify' => ['邮件通知', 'bell'],
     'smtp' => ['发信设置', 'mail'], 'music' => ['音乐服务', 'music'],
-    'map' => ['站点地图', 'network'],
+    'map' => ['站点地图', 'network'], 'backup' => ['插件备份', 'database'],
 ];
 $groups = ['visitor' => '访客信息', 'nickname' => '昵称', 'comment' => '评论内容', 'words' => '词汇'];
 $rules = [
@@ -183,6 +183,18 @@ $tab = static function (string $key, string $label, string $symbol = '') use ($i
     <div class="ss-heading">
         <small role="status" id="ss-music-status">用当前配置测试，无需先保存。</small>
         <button type="button" data-music="clear"><?php $icon('trash-2') ?>清除缓存</button>
+    </div>
+</section>
+<section id="ss-backup" role="tabpanel" aria-labelledby="ss-tab-backup" hidden>
+    <div class="ss-rule">
+        <h3><?php $icon('database') ?>插件配置备份</h3>
+        <small>仅备份已保存的插件设置。备份保存在本站数据库中，每次备份会覆盖上一份。</small>
+        <small id="ss-backup-time"><?= $backupTime ? '上次备份 ' . $backupTime : ($backup === null ? '暂无备份' : '备份无效') ?></small>
+        <div class="ss-backup-actions">
+            <button type="button" id="ss-make-backup">备份配置</button>
+            <button type="button" id="ss-restore" <?= $backupTime ? '' : 'disabled' ?>>恢复配置</button>
+        </div>
+        <small role="status" id="ss-backup-status"></small>
     </div>
 </section>
 <small id="ss-save-status" role="status"></small>

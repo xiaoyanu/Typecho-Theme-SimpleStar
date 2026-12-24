@@ -1500,13 +1500,20 @@ class Feed(SiteTest):
 
         open_form()
         lock.click()
+        for appearance in ('light', 'dark'):
+            self.page.evaluate('mode => document.documentElement.dataset.appearance = mode', appearance)
+            lock.hover()
+            expect(lock.locator('svg')).to_have_css('stroke', form.evaluate('el => getComputedStyle(el.firstElementChild).backgroundColor'))
+            self.assertNotEqual(lock.locator('svg').evaluate('el => getComputedStyle(el).stroke'),
+                                lock.evaluate('el => getComputedStyle(el).backgroundColor'))
         form.locator('.comment-text').fill('访客留言正文只在后台可见')
         self.page.keyboard.press('Escape')
         expect(form).to_have_count(0)
         open_form()
         expect(lock).to_have_attribute('aria-pressed', 'true')
         expect(send).to_have_text('私密发送')
-        expect(form.locator('.privacy-hint')).to_contain_text('评论管理者')
+        expect(form.locator('.privacy-hint')).to_be_hidden()
+        expect(form.locator('.privacy-hint')).to_be_empty()
         for width in [320, 375, 1280]:
             self.page.set_viewport_size({'width': width, 'height': 850})
             self.assertTrue(form.evaluate('el => el.scrollWidth <= el.clientWidth'))
@@ -1535,7 +1542,7 @@ class Feed(SiteTest):
         spoiler = row.locator('.spoiler')
         expect(spoiler).to_have_attribute('aria-label', '查看私密评论说明')
         spoiler.press('Enter')
-        expect(spoiler).to_contain_text('正文不公开')
+        expect(spoiler).to_have_text('这是一条私密评论，仅作者及评论双方可见。')
         spoiler.click()
         expect(form).to_have_count(0)
         open_form()
@@ -1543,8 +1550,14 @@ class Feed(SiteTest):
         self.page.keyboard.press('Escape')
         row.locator('button.comment-name').click()
         expect(lock).to_have_attribute('aria-pressed', 'true')
+        expect(form.locator('.privacy-hint')).to_be_hidden()
+        expect(form.locator('.privacy-hint')).to_be_empty()
         lock.click()
         expect(form.locator('.privacy-hint')).to_contain_text('公开显示')
+        expect(form.locator('.privacy-hint')).to_be_visible()
+        lock.click()
+        expect(form.locator('.privacy-hint')).to_be_hidden()
+        expect(form.locator('.privacy-hint')).to_be_empty()
         self.page.keyboard.press('Escape')
 
     def test_whole_comment_replies_except_linked_avatar(self):
@@ -2239,7 +2252,7 @@ class Feed(SiteTest):
             expect(field(name)).to_have_value(value)
         for width in (320, 360, 390, 480, 620, 768, 1024, 1280):
             self.page.set_viewport_size({"width": width, "height": 890})
-            for group in ('filter', 'visitor', 'nickname', 'comment', 'words', 'notify', 'smtp', 'music', 'map'):
+            for group in ('filter', 'visitor', 'nickname', 'comment', 'words', 'notify', 'smtp', 'music', 'map', 'backup'):
                 tab(group).click()
                 self.assertTrue(form.evaluate("""f => [f, ...f.querySelectorAll('button, [role=tablist], .ss-choice span, .ss-choice')]
                     .every(el => el.scrollWidth <= el.clientWidth + 1) && f.getBoundingClientRect().right <= innerWidth"""),

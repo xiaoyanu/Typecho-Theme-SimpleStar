@@ -6,6 +6,10 @@
   const testStatus = form.querySelector('#ss-test-status');
   const saveStatus = form.querySelector('#ss-save-status');
   const musicStatus = form.querySelector('#ss-music-status');
+  const backupStatus = form.querySelector('#ss-backup-status');
+  const backupTime = form.querySelector('#ss-backup-time');
+  const restore = form.querySelector('#ss-restore');
+  let canRestore = !restore.disabled;
   const musicHint = musicStatus.textContent;
   const undo = form.querySelector('#ss-undo');
   const ip = form.elements.namedItem('filter[ip]');
@@ -79,6 +83,7 @@
     form.querySelector('#ss-count b').textContent = count;
     form.querySelector('#ss-count').classList.toggle('on', count > 0);
     undo.disabled = !read().some((value, index) => value !== saved[index]);
+    restore.disabled = !canRestore;
     validateLengths();
   }
   update();
@@ -115,6 +120,7 @@
 
   async function submit(action = '') {
     const isTest = action === 'mail';
+    const isBackup = action === 'backup' || action === 'restore';
     if (busy) return;
     if (!action) {
       const invalid = validateLengths();
@@ -125,10 +131,12 @@
         return;
       }
     }
-    const status = isTest ? testStatus : action ? musicStatus : saveStatus;
-    const data = new FormData(form);
+    const status = isBackup ? backupStatus : isTest ? testStatus : action ? musicStatus : saveStatus;
+    const data = isBackup ? new FormData() : new FormData(form);
     data.set('simplestar_ajax', '1');
-    if (isTest) {
+    if (isBackup) {
+      data.set('simplestar_backup', action);
+    } else if (isTest) {
       data.set('simplestar_test', '1');
       data.set('testTo', recipient.value.trim());
     } else if (action) {
@@ -139,6 +147,7 @@
     controls.forEach(input => input.disabled = true);
     delete status.dataset.ok;
     status.textContent = isTest ? '正在发送测试邮件…' : '正在保存…';
+    if (isBackup) status.textContent = action === 'backup' ? '正在备份配置…' : '正在恢复配置…';
     if (status === musicStatus) status.textContent = action === 'clear' ? '正在清除…' : '正在测试…';
     let errorField;
     try {
@@ -150,6 +159,11 @@
       if (!result.ok) {
         if (result.invalid) errorField = form.elements.namedItem(result.invalid);
         if (errorField === ip) ipError(result.message);
+      } else if (action === 'backup') {
+        canRestore = true;
+        backupTime.textContent = '上次备份 ' + result.backupTime;
+      } else if (action === 'restore') {
+        location.reload();
       } else if (!action) {
         for (const [key, value] of Object.entries(result.ranges)) form.elements.namedItem('filter[' + key + ']').value = value;
         field('password').value = '';
@@ -179,12 +193,18 @@
   form.addEventListener('submit', event => {
     event.preventDefault();
     event.stopImmediatePropagation();
-    submit();
+    if (form.querySelector('#ss-backup').hidden) submit();
   }, true);
   for (const button of form.querySelectorAll('[data-music]')) {
     button.onclick = () => submit(button.dataset.music);
   }
   test.onclick = () => submit('mail');
+  form.querySelector('#ss-make-backup').onclick = () => {
+    if (confirm(canRestore ? '用已保存的插件配置覆盖上次备份？' : '备份已保存的插件配置？')) submit('backup');
+  };
+  restore.onclick = () => {
+    if (confirm('用备份覆盖当前插件配置？未保存的修改会丢失。')) submit('restore');
+  };
   recipient.onkeydown = event => {
     if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); submit('mail'); }
   };

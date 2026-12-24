@@ -416,11 +416,8 @@ function simpleStarInteractions(options, signal) {
       secret.setAttribute('aria-pressed', String(on));
       body.classList.toggle('is-private', on);
       send.textContent = on ? '私密发送' : '发送';
-      hint.hidden = !on && !parent?.private;
-      hint.textContent = on
-        ? '站内仅文章作者和评论管理者可见。' + (parent && options.replyMail
-          ? '站长和已订阅的被回复者可能收到原文邮件。' : '站长可能收到原文邮件。')
-        : parent?.private ? '这条回复将公开显示。' : '';
+      hint.hidden = on || !parent?.private;
+      hint.textContent = hint.hidden ? '' : '这条回复将公开显示。';
     }
     // 换到私密留言时默认加锁。同一条回复重开草稿时保留手动选择。
     const newPrivateReply = parent?.private && parent.coid !== post.draftParent?.coid;

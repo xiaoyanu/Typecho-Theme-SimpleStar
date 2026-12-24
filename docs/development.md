@@ -32,6 +32,10 @@
 
 [filters.php](../tests/filters.php) 随 `test-discussion.sh` 运行，覆盖 13 条规则、原生路由、四种动作和冲突处理。浏览器用例 `Feed.test_filter_settings` 检查选项卡、窄屏布局、撤销、跨页校验、保存回填和拒绝后的草稿。
 
+### 插件配置备份
+
+[PluginSettings.php](../plugins/SimpleStarPlugin/PluginSettings.php) 通过 Typecho 的插件设置表单单独提交备份或恢复操作。备份将全局 `plugin:SimpleStarPlugin` 的四组已保存设置和时间写入 `backup:SimpleStarPlugin`，两项的 `user` 均为 0。恢复前检查备份结构，只写回当前插件设置并保留备份。`Mail.test_plugin_backup` 覆盖取消、覆盖、未保存的改动、密文保留、当前配置缺失和无效备份。
+
 ### 私密评论
 
 [PrivateComment.php](../plugins/SimpleStarPlugin/PrivateComment.php) 在 `表前缀 + simplestar_private_comments` 中只记录主键 `coid`。正文由 Typecho 保存在 `comments.text`，后台编辑仍使用原生流程。原本可自动通过的私密评论先以临时状态 `ss_private` 写入，取得 ID 并保存标记后再通过。待审核和垃圾评论保留原审核结果。

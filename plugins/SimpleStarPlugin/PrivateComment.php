@@ -13,7 +13,7 @@ if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 // 正文始终由 Typecho 保存和编辑，插件只记录私密评论的 ID。
 final class PrivateComment
 {
-    public const PROMPT = '这是一条私密评论，正文不公开';
+    public const PROMPT = '这是一条私密评论，仅作者及评论双方可见。';
     private const SUFFIX = 'simplestar_private_comments';
     public const TABLE = 'table.' . self::SUFFIX;
     private const PENDING = 'ss_private';

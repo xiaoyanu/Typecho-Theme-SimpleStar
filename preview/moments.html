@@ -181,7 +181,7 @@ function isFriend(mail){
  return !!mail&&settings.friends.some(friend=>friend.email?.trim().toLowerCase()===mail.trim().toLowerCase());
 }
 let lastCommentId=0;
-const privatePrompt='这是一条私密评论，正文不公开';
+const privatePrompt='这是一条私密评论，仅作者及评论双方可见。';
 const discussions=posts.map((p,i)=>({
  commentUrl:String(i),likes:{count:p.likes.length+(p.anonymous||0),names:p.likes,liked:false},
  comments:p.comments.map(([who,text,replyTo,mail,locked],n)=>({
