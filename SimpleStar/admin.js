@@ -194,7 +194,7 @@ template.innerHTML=`
 </div>
 <div id="assets" hidden>
  <section>
- <h2>评论头像</h2>
+ <h2>评论与友链头像</h2>
  <label class="text">Gravatar 加速镜像<input name="gravatarMirror" type="url" placeholder="https://example.org/avatar/" aria-describedby="gravatarMirrorError" autocapitalize="off"></label>
  <p id="gravatarMirrorError" role="alert"></p>
  <p>留空使用 Gravatar 官方服务。只填域名时自动补上 /avatar/，也可填写完整的头像路径前缀。请使用支持 SHA-256 的镜像。</p>
@@ -254,7 +254,7 @@ template.innerHTML=`
   <label class="text">站点名称<input name="name" required autofocus></label>
   <label class="text">站点网址<input name="url" type="url" placeholder="https://example.com" required></label>
   <label class="text">评论邮箱（选填）<input name="email" type="email" autocomplete="off" placeholder="匹配后显示「好友」标签，邮箱不公开"></label>
-  <label class="text">头像 URL（选填）<input name="avatar" inputmode="url" placeholder="https://example.com/avatar.png"></label>
+  <label class="text">头像 URL（选填）<input name="avatar" inputmode="url" placeholder="留空时使用评论邮箱的 Gravatar 头像"></label>
   <label class="text">简介（选填）<input name="description" placeholder="用一句话介绍这个站点"></label>
   <p>确认后，点击「保存设置」生效。</p>
   <div class="tools"><button type="button" id="cancelFriendEditor">取消</button><button type="submit" id="saveFriend">确定添加</button></div>
@@ -546,17 +546,7 @@ function friendsChanged(){
  showStatus('友链已修改，请点击「保存设置」生效');
 }
 $('addFriend').onclick=()=>openFriendEditor();
-function renderFriendAvatar(box,{name,avatar}){
- box.textContent=Array.from(name)[0]||'·';
- if(!ThemePreview.validUrl(avatar))return;
- const img=new Image();
- img.alt='';
- img.referrerPolicy='no-referrer';
- img.onerror=()=>img.remove();
- img.src=avatar;
- box.append(img);
-}
-function renderFriends(){
+function renderFriends(mirror){
  const rows=friendList.children;
  $('noFriends').hidden=rows.length>0;
  $('noFriends').textContent=$('miniFriends').hidden?'暂无友链或申请说明，侧栏已隐藏友人帐。':'暂无友链，当前仅显示申请说明。';
@@ -566,7 +556,6 @@ function renderFriends(){
  for(const row of rows){
   const {name,url,description}=row._friend;
   const initial=row.querySelector('.initial');
-  renderFriendAvatar(initial,row._friend);
   row.querySelector('b').textContent=name;
   row.querySelector('small').textContent=url.replace(/^https?:\/\//i,'');
   row.querySelector('[data-up]').disabled=!row.previousElementSibling;
@@ -577,9 +566,9 @@ function renderFriends(){
   const summary=row.querySelector('.friendInfo').cloneNode(true);
   if(description)summary.querySelector('small').textContent=description;
   const previewAvatar=initial.cloneNode(false);
-  renderFriendAvatar(previewAvatar,row._friend);
   item.append(previewAvatar,summary);
   $('sample').append(item);
+  ThemePreview.renderFriendAvatar([initial,previewAvatar],row._friend,mirror,nativeForm?.dataset.avatarRating);
  }
 }
 function render(){
@@ -619,7 +608,7 @@ function render(){
  const latest=!$('comments').hidden&&fields.commentOrder.value==='desc';
  if(latest)$('sample').before($('pageCount'));
  else $('sample').after($('pageCount'));
- if(friendsOpen)return renderFriends();
+ if(friendsOpen)return renderFriends(mirror);
  if(!$('comments').hidden){
   form.querySelector('.sky').style.display='none';
   $('miniTitle').textContent='评论';

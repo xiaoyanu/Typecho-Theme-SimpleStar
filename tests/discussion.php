@@ -53,6 +53,9 @@ if (isset($argv[1])) {
     if ($mode === 'disabled') {
         $options->bio = null;
         $options->commentsAvatar = false;
+        $options->friends = json_encode([
+            ['name' => '木子', 'url' => 'https://example.net/', 'avatar' => '', 'email' => 'guest@example.org'],
+        ]);
         $options->commentsShowUrl = false;
         $options->footerLeft = null;
         $options->footerRight = '';
@@ -60,8 +63,9 @@ if (isset($argv[1])) {
     if ($mode === 'friends') {
         $options->gravatarMirror = 'https://cdn.example.org/custom/avatar/';
         $options->friends = json_encode([
-            ['name' => '小满 & 林一', 'url' => 'https://example.org/?a=1&b=2', 'avatar' => '/friends/a.png', 'description' => '<书房>'],
+            ['name' => '小满 & 林一', 'url' => 'https://example.org/?a=1&b=2', 'avatar' => '/friends/a.png', 'email' => 'custom@example.org', 'description' => '<书房>'],
             ['name' => '木子', 'url' => 'https://example.net/', 'email' => 'Guest@example.org'],
+            ['name' => '阿哲', 'url' => 'https://example.com/'],
         ]);
     }
     if ($mode === 'friends-intro') {
@@ -189,7 +193,8 @@ check(strpos($friends, 'data-post=') === false && strpos($friends, 'discussion-d
 check(strpos($friends, '小满 &amp; 林一') !== false && strpos($friends, '&lt;书房&gt;') !== false
     && strpos($friends, 'https://example.org/?a=1&amp;b=2') !== false && strpos($friends, '/friends/a.png') !== false, 'Friend fields');
 check(strpos($friends, '<small>example.net</small>') > strpos($friends, '&lt;书房&gt;'), 'Friend order and host fallback');
-check(stripos($home . $friends, 'guest@example.org') === false, 'Friend addresses stay private');
+check(stripos($home . $friends, 'guest@example.org') === false && stripos($friends, 'custom@example.org') === false, 'Friend addresses stay private');
+check(substr_count($friends, 'https://cdn.example.org/custom/avatar/') === 1, 'Only the friend with email and no custom avatar uses Gravatar');
 $intro = request('http://localhost/?simplestar_friends=1', null, 'friends-intro');
 check(strpos($intro, '?simplestar_friends=1') !== false, 'Show friends menu when only the application note is configured');
 check(strpos($intro, '<h1>友人帐</h1>') !== false && strpos($intro, '共 0 位朋友') === false, 'Friends page without links');
@@ -229,10 +234,13 @@ check($first['ok'] && !$first['waiting'] && $first['comment']['url'] === '', 'Op
 check(!isset($first['comment']['mail']), 'Email is private');
 $hash = hash('sha256', $fields['mail']);
 check(strpos($first['comment']['avatar'], 'https://cdn.example.org/custom/avatar/' . $hash . '?') === 0, 'Custom mirror path on submitted comment');
+check(strpos($friends, 'src="' . htmlspecialchars($first['comment']['avatar'], ENT_QUOTES, 'UTF-8') . '"') !== false, 'Friend and comment share the same Gravatar URL');
 check(!$first['comment']['isAuthor'] && preg_match('/^\d{4}-\d\d-\d\dT\d\d:\d\d$/', $first['comment']['created']), 'Visitor and local time');
 check(feed('custom')['posts'][1]['comments'][1]['avatar'] === 'https://img.example.org/avatar/' . $hash . '?s=96&d=404&r=pg', 'Bare mirror domain and Typecho rating');
 check(strpos(feed()['posts'][1]['comments'][1]['avatar'], 'https://gravatar.com/avatar/' . $hash . '?') === 0, 'Default Gravatar');
 check(feed('disabled')['posts'][1]['comments'][1]['avatar'] === '', 'Respect Typecho avatar privacy switch');
+check(strpos(request('http://localhost/?simplestar_friends=1', null, 'disabled'), 'https://gravatar.com/avatar/' . $hash . '?') !== false,
+    'An empty friend avatar uses the official service even when comment avatars are disabled');
 check($first['comment']['isFriend'] && stripos(json_encode($first), $fields['mail']) === false, 'New comment matches email only');
 $friendFeed = feed('friends')['posts'][1]['comments'];
 check(array_column($friendFeed, 'isFriend') === [false, true], 'Historical comments match regardless of case');

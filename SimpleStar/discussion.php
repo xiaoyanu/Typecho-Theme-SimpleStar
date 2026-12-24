@@ -49,9 +49,14 @@ function simpleStarIsFriend(string $mail): bool
 
 function simpleStarCommentAvatar(string $mail): string
 {
+    return Options::alloc()->commentsAvatar ? simpleStarGravatarUrl($mail) : '';
+}
+
+function simpleStarGravatarUrl(string $mail): string
+{
     $mail = strtolower(trim($mail));
+    if ($mail === '') return '';
     $options = Options::alloc();
-    if ($mail === '' || !$options->commentsAvatar) return '';
     $base = $options->gravatarMirror;
     if (!$base || !simpleStarValidMirror($base)) $base = 'https://gravatar.com';
     $base = rtrim($base, '/');

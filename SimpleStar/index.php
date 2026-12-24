@@ -148,10 +148,11 @@ if ($partial) {
     <?php if ($friends): ?>
     <ul class="friends">
         <?php foreach ($friends as $friend): ?>
+        <?php $friendAvatar = ($friend['avatar'] ?? '') ?: simpleStarGravatarUrl($friend['email'] ?? ''); ?>
         <li><a class="friend" href="<?= simpleStarEscape($friend['url']) ?>" target="_blank" rel="noopener noreferrer">
             <span class="friend-avatar" aria-hidden="true"><?= simpleStarEscape(mb_substr(trim($friend['name']), 0, 1)) ?>
-                <?php if (!empty($friend['avatar'])): ?>
-                <img src="<?= simpleStarEscape($friend['avatar']) ?>" loading="lazy" referrerpolicy="no-referrer" alt="">
+                <?php if ($friendAvatar !== ''): ?>
+                <img src="<?= simpleStarEscape($friendAvatar) ?>" loading="lazy" referrerpolicy="no-referrer" alt="">
                 <?php endif; ?>
             </span>
             <span><strong><?= simpleStarEscape($friend['name']) ?></strong>

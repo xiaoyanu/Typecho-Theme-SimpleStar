@@ -1674,16 +1674,21 @@ class Feed(SiteTest):
         expect(self.find(".bio > strong")).not_to_have_css("letter-spacing", "3px")
 
     def test_friend_avatars_in_settings_and_preview(self):
+        digest = hashlib.sha256(b"xiaoman@example.org").hexdigest()
+        gravatar = f"https://gravatar.com/avatar/{digest}?s=96&d=404&r=g"
+        self.page.goto(HOME + "?simplestar_friends=1", wait_until="domcontentloaded")
+        expect(self.find(".friend-avatar img")).to_have_attribute("src", gravatar)
         self.login("options-theme.php")
         self.find('#editor [aria-controls="friends"]').click()
         row = self.find("#friendList .friend").first
         display = row.locator(".initial")
         expect(display).to_have_text("小")
-        expect(display.locator("img")).to_have_count(0)
+        expect(display.locator("img")).to_have_attribute("src", gravatar)
         self.page.context.route("**/missing-friend-avatar.webp", lambda route: route.abort())
 
-        def set_avatar(url):
+        def set_avatar(url, email="XiaoMan@example.org"):
             row.locator("[data-edit]").click()
+            self.find('#friendForm [name="email"]').fill(email)
             self.find('#friendForm [name="avatar"]').fill(url)
             self.find("#saveFriend").click()
 
@@ -1703,8 +1708,19 @@ class Feed(SiteTest):
             self.assertGreater(img.evaluate("el => el.naturalWidth"), 0)
         self.find("#closePreview").click()
 
-        for url in ("/missing-friend-avatar.webp", ""):
-            set_avatar(url)
+        mirror = "https://img.example.org/custom/"
+        self.page.route(mirror + "**", lambda route: route.fulfill(path=ROOT / "preview/media/cat.webp"))
+        self.find('#editor [aria-controls="assets"]').click()
+        self.find('#editor [name="gravatarMirror"]').fill(mirror)
+        self.find('#editor [aria-controls="friends"]').click()
+        set_avatar("")
+        preview = open_preview()
+        for avatar in (display, preview):
+            expect(avatar.locator("img")).to_have_attribute("src", f"{mirror}{digest}?s=96&d=404&r=g")
+        self.find("#closePreview").click()
+
+        for url, email in (("/missing-friend-avatar.webp", "xiaoman@example.org"), ("", "")):
+            set_avatar(url, email)
             preview = open_preview()
             for avatar in (display, preview):
                 expect(avatar.locator("img")).to_have_count(0)
@@ -1752,6 +1768,8 @@ class Feed(SiteTest):
             fallback.scroll_into_view_if_needed()
             expect(fallback.locator("img")).to_have_count(0)
             expect(fallback).to_have_text("小")
+            friends = self.page.request.get(HOME + "?simplestar_friends=1").text()
+            self.assertIn('src="https://img.example.org/avatar/' + hashlib.sha256(b"xiaoman@example.org").hexdigest(), friends)
             self.find(".older .next").click()
             expect(self.find("#post-6 .face")).to_be_visible()
             for image in self.find(".face").all():

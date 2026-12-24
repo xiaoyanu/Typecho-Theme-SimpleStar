@@ -77,7 +77,8 @@ function simpleStarAddSettings(Form $form): void
         ->addRule('simpleStarValidSidebar', '请检查侧栏 JSON、菜单类型、跳转方式 target 和 Lucide 图标名。'));
 
     $friends = new Textarea('friends', null, $defaults['friends'], '友人帐',
-        '<code>[{"name":"小满","url":"https://example.org/"}]</code>，头像 avatar、简介 description 和评论匹配邮箱 email 选填。');
+        '<code>[{"name":"小满","url":"https://example.org/"}]</code>，头像 avatar、简介 description 和评论邮箱 email 选填。'
+        . '头像留空时，使用该邮箱的 Gravatar 头像。');
     $form->addInput($friends->addRule('required', '暂无友链请填 []。')
         ->addRule('simpleStarValidFriends', '请检查友人帐中的名称、网址、头像、简介和邮箱。'));
 
@@ -217,6 +218,7 @@ function simpleStarBackupPanel(Form $form): void
     $form->setAttribute('data-site', htmlspecialchars(html_entity_decode(Options::alloc()->title), ENT_QUOTES, 'UTF-8'));
     $form->setAttribute('data-url', htmlspecialchars(Options::alloc()->siteUrl, ENT_QUOTES, 'UTF-8'));
     $form->setAttribute('data-year', (new Date())->year);
+    $form->setAttribute('data-avatar-rating', htmlspecialchars(strtolower(Options::alloc()->commentsAvatarRating), ENT_QUOTES, 'UTF-8'));
     $request = Request::getInstance();
     if ($request->isPost() && isset($_POST['simplestar_action'])) {
         User::alloc()->pass('administrator');

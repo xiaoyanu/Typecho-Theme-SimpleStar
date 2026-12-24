@@ -30,6 +30,37 @@ const ThemePreview=(()=>{
  function validMirror(value){
   return validHttpUrl(value)&&!/[?#]/.test(value)&&!/^https?:\/\/[^/]*@/i.test(value);
  }
+ async function gravatarUrl(mail,mirror,rating='g'){
+  if(!mail||!crypto.subtle)return '';
+  const address=new TextEncoder().encode(mail.trim().toLowerCase());
+  const bytes=await crypto.subtle.digest('SHA-256',address).catch(()=>null);
+  if(!bytes)return '';
+  const hash=Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
+  const url=new URL(validMirror(mirror)?mirror:'https://gravatar.com');
+  const base=url.origin+(url.pathname.replace(/\/+$/,'')||'/avatar');
+  return base+'/'+hash+'?s=96&d=404&r='+rating;
+ }
+ async function renderFriendAvatar(boxes,{name,avatar,email},mirror,rating){
+  const initial=Array.from(name.trim())[0]||'·';
+  const labels=boxes.map(box=>{
+   const label=document.createTextNode(initial);
+   box.replaceChildren(label);
+   return label;
+  });
+  const src=avatar||await gravatarUrl(email,mirror,rating);
+  if(!src)return;
+  for(const label of labels){
+   // 等待邮箱摘要期间，用户可能已经重新编辑了这条友链。
+   if(!label.isConnected)continue;
+   const img=new Image();
+   img.alt='';
+   img.loading='lazy';
+   img.referrerPolicy='no-referrer';
+   img.onerror=()=>img.remove();
+   img.src=src;
+   label.after(img);
+  }
+ }
  function footer({author,footerLeft,footerRight},{site='阿屿的小栈',url='/',year=new Date().getFullYear()}={}){
   const variables={year,site,url,author,theme:'SimpleStar',typecho:'Typecho'};
   const expand=text=>text.replace(/\{(year|site|url|author|theme|typecho)\}/g,(_,name)=>variables[name]);
@@ -158,6 +189,6 @@ const ThemePreview=(()=>{
    return '<p>'+lines.map(inline).join('<br>')+'</p>';
   }).join('');
  }
- return {read,save,defaults,key,validUrl,validHttpUrl,validMirror,footer,validEmail,validateSidebar,validateFriends,menuIcon,markdown};
+ return {read,save,defaults,key,validUrl,validHttpUrl,validMirror,gravatarUrl,renderFriendAvatar,footer,validEmail,validateSidebar,validateFriends,menuIcon,markdown};
 })();
 const avatar="<svg class=\"face\" viewBox=\"0 0 120 120\" aria-hidden=\"true\">\n<circle cx=\"60\" cy=\"60\" r=\"60\" fill=\"#edf0ee\"/><g stroke=\"#373938\" stroke-width=\"3.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<path d=\"M21 65C17 4 100 3 99 65\" stroke-width=\"8\" fill=\"none\"/><path d=\"M23 66Q19 12 85 28\" stroke=\"#9babae\" stroke-width=\"3\" fill=\"none\"/>\n<path fill=\"#ffcd81\" d=\"M26 62Q24 47 32 28 42 29 54 39q11-2 18 0 10-10 21-12 6 16 4 35 17 33-30 36-57 1-41-36Z\"/>\n<path d=\"M34 46l2-10 10 6m34 0 10-7 1 12\" fill=\"#e69476\" stroke=\"none\"/>\n<path d=\"M46 87Q36 76 49 73q10-2 15-15 5 14 13 14 15 1 11 15-1 6-22 7-16 0-20-7Z\" fill=\"#fff7e3\" stroke=\"none\"/>\n<path d=\"M60 42v6m8-6-1 6m-15-5 2 5\" stroke=\"#dd9158\"/>\n<path d=\"M47 64v4m33-4v4\" stroke-width=\"4.8\"/>\n<path d=\"M57 73q3 5 7 0 3 5 7 0m-9-4h4l-2 2z\" stroke-width=\"2.1\"/>\n<path fill=\"#58717a\" d=\"M24 56q11-2 10 8l-1 14q-1 8-11 5-9-3-8-14t10-13ZM96 55q-7-1-6 9l1 13q0 9 9 6 8-3 7-16-1-10-11-12Z\"/>\n<path d=\"M24 62q-3 7-1 14m75-14 1 13\" stroke=\"#bdcdd1\"/>\n<path d=\"M29 115q3-25 18-24 20 7 33-1 11 0 15 23\" fill=\"#82999f\"/>\n<path d=\"m43 93 18 12 18-12m-24 9-1 10m14-10 2 10\" fill=\"none\" stroke-width=\"2\"/>\n</g><g fill=\"#fff\"><path d=\"M14 23q0 8-6 8 6 0 6 8 0-8 6-8-6 0-6-8m90 7q0 9-6 9 6 0 6 8 0-8 6-8-6 0-6-9\"/></g></svg>";

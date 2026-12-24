@@ -192,14 +192,6 @@ const discussions=posts.map((p,i)=>({
   avatar:who==null?'../SimpleStar/media/avatar.svg':sketches[mail?2:8][0]
  }))
 }));
-async function previewGravatar(mail){
- if(!mail||!crypto.subtle)return '';
- const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(mail.trim().toLowerCase()));
- const hash=Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
- const mirror=new URL(settings.gravatarMirror||'https://gravatar.com');
- const base=mirror.origin+(mirror.pathname.replace(/\/+$/,'')||'/avatar');
- return base+'/'+hash+'?s=96&d=404&r=g';
-}
 const {mount:mountInteractions,reveal:revealComment}=simpleStarInteractions({
  posts:discussions,visitor,threaded:true,likeUrl:'like',
  get commentLimit(){return settings.commentLimit},
@@ -222,7 +214,7 @@ const {mount:mountInteractions,reveal:revealComment}=simpleStarInteractions({
   const now=new Date(),created=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,16);
   const locked=data.get('simplestar_private')==='1';
   const comment={coid:++lastCommentId,author:data.get('author'),url:data.get('url'),text:locked?privatePrompt:data.get('text').trim(),replyTo,
-   private:locked,locked,created,avatar:await previewGravatar(mail),get isFriend(){return isFriend(mail)}};
+   private:locked,locked,created,avatar:await ThemePreview.gravatarUrl(mail,settings.gravatarMirror),get isFriend(){return isFriend(mail)}};
   comments.push(comment);
   return {comment};
  }
@@ -425,12 +417,11 @@ searchInput.addEventListener('keydown',e=>{
  if(e.key==='ArrowDown'){e.preventDefault();hits.querySelector('button')?.focus()}
 });
 searchInput.addEventListener('input',findPosts);
+const friendAvatars=new Map(ThemePreview.defaults.friends.map((f,i)=>[f.avatar,sketches[[2,8,5,1,0,3][i]][0]]));
 function friendsPage(){
- const avatars=new Map(ThemePreview.defaults.friends.map((f,i)=>[f.avatar,sketches[[2,8,5,1,0,3][i]][0]]));
- const links=settings.friends.map(({name,url,avatar,description})=>{
-  const image=avatar?`<img src="${esc(avatars.get(avatar)||avatar)}" loading="lazy" referrerpolicy="no-referrer" alt="">`:'';
+ const links=settings.friends.map(({name,url,description})=>{
   return `<li><a class="friend" href="${esc(url)}" target="_blank" rel="noopener noreferrer">
-   <span class="friend-avatar" aria-hidden="true">${esc(Array.from(name.trim())[0])}${image}</span>
+   <span class="friend-avatar" aria-hidden="true"></span>
    <span><strong>${esc(name)}</strong><small>${esc(description?.trim()||new URL(url).hostname)}</small></span>
    ${icon('go',16)}</a></li>`;
  });
@@ -465,7 +456,11 @@ function draw(){
  footer.className='foot';
  footer.append(ThemePreview.footer(settings));
  if(footer.childElementCount)page.append(footer);
- for(const img of page.querySelectorAll('.friend-avatar img'))img.addEventListener('error',()=>img.remove(),{once:true});
+ page.querySelectorAll('.friends .friend-avatar').forEach((box,index)=>{
+  const friend=settings.friends[index];
+  const avatar=friendAvatars.get(friend.avatar)||friend.avatar;
+  ThemePreview.renderFriendAvatar([box],{...friend,avatar},settings.gravatarMirror);
+ });
  mountInteractions(page);
  const coverImage=page.querySelector('.cover img');
  if(coverImage&&settings.cover)coverImage.addEventListener('error',()=>{coverImage.src=defaultCover},{once:true});
