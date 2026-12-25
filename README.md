@@ -1,5 +1,6 @@
 <h1 align="center">SimpleStar</h1>
 
+
 <p align="center">
   <strong>给 Typecho 设计的朋友圈式时间线主题</strong><br>
   发照片，写随笔，也写长文。
@@ -239,19 +240,17 @@ SimpleStar 直接使用 Typecho 的普通文章，不需要新增文章类型。
 - 自定义 CSS
 - Header 和 Footer 自定义代码
 
-详细配置方式请查看[使用指南](docs/guide.md)。
 
 ## 最新版本
 
-当前最新版本是 **0.3.19**。
+当前最新版本是 **0.3.23**。
 
-### 0.3.19 的主要变化
+### 0.3.23 的主要变化
 
-- 配套插件新增「插件备份」，可将已保存的插件设置备份到本站数据库，停用后重新启用也能恢复
-- 修复私密评论锁按钮在鼠标悬停时图标消失的问题，浅色和深色模式均可看清选中状态
-- 精简私密评论框的提示，更新粒子遮罩下的说明，保留手动解锁回复时的公开提醒
+- 主题设置中的页脚左侧和右侧同时支持 Markdown 与 HTML，可混合书写
+- 页脚设置改为多行输入，后台预览与前台使用相同的排版和链接安全规则
 
-查看[备份与恢复插件设置](docs/guide.md#备份与恢复插件设置)、[私密评论使用说明](docs/guide.md#友人帐与评论)、[更新现有安装](docs/guide.md#更新现有安装)和 [SimpleStar 0.3.19 Release](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases/tag/0.3.19)。
+查看[自定义页脚使用说明](docs/guide.md#自定义页脚)、[更新现有安装](docs/guide.md#更新现有安装)和 [SimpleStar 0.3.23 Release](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases/tag/0.3.23)。
 
 ## 在线预览
 

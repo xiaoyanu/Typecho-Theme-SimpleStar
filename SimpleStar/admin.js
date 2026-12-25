@@ -81,11 +81,11 @@ template.innerHTML=`
 <section>
  <h2>页脚</h2>
  <div class="footerFields">
-  <label class="text">页脚左侧<input name="footerLeft" placeholder="留空隐藏左侧"></label>
-  <label class="text">页脚右侧<input name="footerRight" placeholder="留空隐藏右侧"></label>
+  <label class="text">页脚左侧<textarea name="footerLeft" rows="3" placeholder="留空隐藏左侧"></textarea></label>
+  <label class="text">页脚右侧<textarea name="footerRight" rows="3" placeholder="留空隐藏右侧"></textarea></label>
  </div>
  <div id="footerExample" aria-label="页脚预览"></div>
- <p>先点左侧或右侧输入框，再点击变量插入。支持链接，例如 <code>[备案号](https://beian.miit.gov.cn/)</code>。</p>
+ <p>支持 Markdown 和 HTML 混排，例如 <code>© {year} &lt;small&gt;**[{site}]({url})**&lt;/small&gt;</code>。先点输入框，再点下方变量插入。</p>
  <div id="footerVars">
   <button type="button" value="{year}">年份 {year}</button>
   <button type="button" value="{site}">站名 {site}</button>

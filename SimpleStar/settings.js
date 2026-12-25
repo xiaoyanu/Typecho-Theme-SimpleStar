@@ -68,19 +68,29 @@ const ThemePreview=(()=>{
   for(const [index,value] of [footerLeft,footerRight].entries()){
    const template=value.trim();
    if(!template)continue;
-   const side=document.createElement('span');
+   const side=document.createElement('div');
    if(index)side.className='foot-right';
-   const parts=template.split(/\[([^\[\]]+)\]\(([^\s)]+)\)/);
-   side.append(expand(parts[0]));
-   for(let i=1;i<parts.length;i+=3){
-    const label=expand(parts[i]),href=expand(parts[i+1]);
-    if(validUrl(href)){
-     const link=document.createElement('a');
-     link.href=href;
-     link.textContent=label;
-     side.append(link);
-    }else side.append(label);
-    side.append(expand(parts[i+2]));
+   if(window.HyperDown&&window.DOMPurify){
+    const parser=new HyperDown();
+    parser.enableHtml();
+    const html=parser.makeHtml(template);
+    side.append(DOMPurify.sanitize(html,{
+     ALLOWED_TAGS:'a img p br hr strong b em i del s u ins mark small sub sup span div kbd code pre blockquote ul ol li dl dt dd h1 h2 h3 h4 h5 h6 table thead tbody tfoot tr td th time abbr cite q ruby rt rp wbr'.split(' '),
+     ALLOWED_ATTR:'class title aria-label aria-hidden target rel alt width height datetime colspan rowspan align href src'.split(' '),
+     ALLOW_DATA_ATTR:false,RETURN_DOM_FRAGMENT:true
+    }));
+   }else side.innerHTML=markdown(template.replaceAll('{url}',()=>url));
+   // 与前台一样，先解析再替换，变量只作为文本或属性值。
+   const walker=document.createTreeWalker(side,NodeFilter.SHOW_TEXT);
+   while(walker.nextNode())walker.currentNode.data=expand(walker.currentNode.data);
+   for(const node of side.querySelectorAll('*')){
+    for(const attr of node.attributes)attr.value=expand(attr.value);
+    if(node.hasAttribute('href')){
+     const href=node.getAttribute('href');
+     if(!validUrl(href)&&!/^(?:mailto:|#)[^\s\\]+$/i.test(href))node.removeAttribute('href');
+     if(node.getAttribute('target')==='_blank'&&node.hasAttribute('href'))node.setAttribute('rel','noopener noreferrer');
+    }
+    if(node.matches('img')&&!validUrl(node.getAttribute('src')))node.remove();
    }
    result.append(side);
   }

@@ -5,7 +5,7 @@
  *
  * @package SimpleStar
  * @author 周星星
- * @version 0.3.22
+ * @version 0.3.23
  * @link https://github.com/xiaoyanu/Typecho-Theme-SimpleStar
  * @since 1.3.0
  */
@@ -189,8 +189,8 @@ if ($partial) {
     $right = simpleStarFooterText($settings['footerRight'], $variables);
     if ($left !== '' || $right !== ''): ?>
     <footer class="foot">
-        <?php if ($left !== ''): ?><span><?= $left ?></span><?php endif; ?>
-        <?php if ($right !== ''): ?><span class="foot-right"><?= $right ?></span><?php endif; ?>
+        <?php if ($left !== ''): ?><div><?= $left ?></div><?php endif; ?>
+        <?php if ($right !== ''): ?><div class="foot-right"><?= $right ?></div><?php endif; ?>
     </footer>
     <?php endif; ?>
     <?php if ($discussion): ?>

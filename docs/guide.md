@@ -52,16 +52,15 @@ SimpleStar 必须搭配同版本的 SimpleStarPlugin。先上传两份文件，�
 
 ### 自定义页脚
 
-页脚左右两侧可以分别填写。先点输入框，再点变量按钮插入内容。清空一侧会隐藏该侧，两侧都清空就隐藏页脚。
+页脚左右两侧可以分别填写，留空时隐藏该侧，两侧都留空就隐藏整个页脚。现在支持 Markdown、HTML 以及两者混排，设置为多行文本，可用于链接、加粗、行内代码、图片和简单排版。Markdown 链接可写成 [备案号](https://beian.miit.gov.cn/)。HTML 与 Markdown 都会过滤脚本、事件属性和不安全链接，只保留安全的常见排版标签。
 
-| 位置 | 示例 |
-| --- | --- |
-| 左侧 | `© 2020–{year} [{site}]({url})` |
-| 右侧 | `[备案号](https://beian.miit.gov.cn/) · {theme} / {typecho}` |
+例如可以把首页链接、备案号链接和带样式的小字放在一起：
 
-可用变量有年份 `{year}`、站名 `{site}`、博主 `{author}`、首页地址 `{url}`、主题名 `{theme}` 和程序名 `{typecho}`。链接支持 HTTP、HTTPS 和站内绝对路径。原始 HTML 会按文字显示。
+~~~text
+© {year} <small><strong>[{site}]({url})</strong></small> · [备案号](https://beian.miit.gov.cn/)
+~~~
 
-## 外观与文章
+可用变量有年份 {year}、站名 {site}、博主 {author}、首页地址 {url}、主题名 {theme} 和程序名 {typecho}。变量在 Markdown 解析后替换，因此站名中的标点会按文字显示。
 
 默认外观可选日间、夜间或跟随系统。读者也可以点击太阳或月亮图标切换，浏览器会记住这次选择。开启系统的「减少动态效果」后，搜索、分组和文章会直接切换状态。
 

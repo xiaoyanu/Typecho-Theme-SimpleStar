@@ -49,7 +49,8 @@ if (isset($argv[1])) {
         $options->gravatarMirror = 'https://img.example.org';
         $options->commentsAvatarRating = 'PG';
         $options->footerLeft = '© {year} [{site}]({url}) · {author} / {theme}';
-        $options->footerRight = '[备案号](https://example.org/show?a=1&b=2) <img src=x> [坏链接](javascript:bad)';
+        $options->footerRight = '[备案号](https://example.org/show?a=1&b=2) <small>**{site}**</small>'
+            . '<img src="/badge.png" alt="{site}" onerror="bad()"> [坏链接](javascript:bad)';
     }
     if ($mode === 'disabled') {
         $options->bio = null;
@@ -180,7 +181,9 @@ check(substr_count($custom, 'src="/head.png?a=1&amp;b=2"') === 2, 'Custom avatar
 check(strpos($custom, '© ' . (new Typecho\Date())->year . ' <a href="http://localhost/"') !== false
     && strpos($custom, '· 阿屿 / SimpleStar') !== false, 'Footer variables and home link');
 check(strpos($custom, 'href="https://example.org/show?a=1&amp;b=2"') !== false
-    && strpos($custom, '&lt;img src=x&gt;') !== false && strpos($custom, 'href="javascript:') === false, 'Safe footer links and text');
+    && strpos($custom, '<small><strong>山 &amp; 海</strong></small>') !== false
+    && strpos($custom, 'src="/badge.png" alt="山 &amp; 海"') !== false, 'Mixed footer HTML, Markdown and variables');
+check(strpos($custom, 'onerror="bad()"') === false && strpos($custom, 'href="javascript:') === false, 'Safe footer links and images');
 $disabled = request('http://localhost/', null, 'disabled');
 check(strpos($disabled, '<title>Hello World</title>') !== false, 'Empty bio leaves just the site title');
 check(strpos($disabled, '<footer class="foot"') === false, 'Hide empty footer');

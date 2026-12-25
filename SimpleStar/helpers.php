@@ -28,14 +28,58 @@ function simpleStarScript(string $code): string
 
 function simpleStarFooterText(string $template, array $variables): string
 {
-    // 先分离链接，再替换变量，避免把站名中的标点当作链接语法。
-    $parts = preg_split('~\[([^\[\]]+)\]\(([^\s)]+)\)~u', trim($template), -1, PREG_SPLIT_DELIM_CAPTURE);
-    $html = simpleStarEscape(strtr($parts[0], $variables));
-    for ($i = 1; $i < count($parts); $i += 3) {
-        $label = simpleStarEscape(strtr($parts[$i], $variables));
-        $url = strtr($parts[$i + 1], $variables);
-        $html .= simpleStarValidUrl($url) ? '<a href="' . simpleStarEscape($url) . '">' . $label . '</a>' : $label;
-        $html .= simpleStarEscape(strtr($parts[$i + 2], $variables));
+    $template = trim($template);
+    if ($template === '') return '';
+    if (!class_exists(DOMDocument::class)) {
+        // 缺少 DOM 扩展时沿用友链说明的过滤逻辑，保留基本 Markdown 和首页链接。
+        $html = simpleStarFriendsIntro(str_replace('{url}', $variables['{url}'], $template));
+        return strtr($html, array_map('simpleStarEscape', $variables));
+    }
+
+    $parser = new \Utils\HyperDown();
+    $parser->enableHtml();
+    $html = $parser->makeHtml($template);
+    $doc = new DOMDocument();
+    $doc->loadHTML('<meta charset="utf-8"><body>' . $html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+    $body = $doc->getElementsByTagName('body')->item(0);
+    return $body ? simpleStarFooterNodes($body, $variables) : '';
+}
+
+// 只重建页脚排版需要的标签。解析完再替换变量，避免站名中的标点参与 Markdown 或 HTML 解析。
+function simpleStarFooterNodes(DOMNode $parent, array $variables): string
+{
+    static $tags = ' a img p br hr strong b em i del s u ins mark small sub sup span div kbd code pre blockquote '
+        . 'ul ol li dl dt dd h1 h2 h3 h4 h5 h6 table thead tbody tfoot tr td th time abbr cite q ruby rt rp wbr ';
+    $html = '';
+    foreach ($parent->childNodes as $node) {
+        if ($node instanceof DOMText) {
+            $html .= simpleStarEscape(strtr($node->data, $variables));
+            continue;
+        }
+        if (!$node instanceof DOMElement) continue;
+        $tag = $node->tagName;
+        if (strpos($tags, " $tag ") === false) continue;
+        if ($tag === 'img' && !simpleStarValidUrl(strtr($node->getAttribute('src'), $variables))) continue;
+        $attrs = '';
+        foreach ($node->attributes as $attr) {
+            $name = $attr->name;
+            $value = strtr($attr->value, $variables);
+            if ($name === 'href' && $tag === 'a') {
+                if (!simpleStarValidUrl($value) && !preg_match('~^(?:mailto:|#)[^\s\\\\]+$~iD', $value)) continue;
+            } elseif (!($name === 'src' && $tag === 'img') && !in_array($name, ['class', 'title', 'aria-label',
+                'aria-hidden', 'target', 'rel', 'alt', 'width', 'height', 'datetime', 'colspan', 'rowspan', 'align'], true)) {
+                continue;
+            }
+            $attrs .= ' ' . $name . '="' . simpleStarEscape($value) . '"';
+        }
+        if ($tag === 'a' && $node->getAttribute('target') === '_blank'
+            && !preg_match('~(?:^|\s)noopener(?:\s|$)~i', $node->getAttribute('rel'))) {
+            $attrs .= ' rel="noopener noreferrer"';
+        }
+        $html .= "<{$tag}{$attrs}>";
+        if (!in_array($tag, ['br', 'hr', 'img', 'wbr'], true)) {
+            $html .= simpleStarFooterNodes($node, $variables) . "</{$tag}>";
+        }
     }
     return $html;
 }

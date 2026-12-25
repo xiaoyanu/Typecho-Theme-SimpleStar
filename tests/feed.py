@@ -1727,6 +1727,45 @@ class Feed(SiteTest):
                 expect(avatar).to_have_text("小")
             self.find("#closePreview").click()
 
+    def test_mixed_footer(self):
+        self.login("options-theme.php")
+        editor = self.find("#editor")
+        left, right = [editor.locator(f'[name="footer{side}"]') for side in ("Left", "Right")]
+        defaults = (left.input_value(), right.input_value())
+        copyright = '<span class="copyright">**{author}**</span>\n[首页]({url})'
+        copyright += '\n<img src="/usr/uploads/test/cat.webp" alt="头像" width="16">'
+        credit = '<a href="/about/" target="_blank" onclick="bad()">关于</a> · *{theme}*\n\n- `{typecho}`'
+
+        def verify(footer):
+            expect(footer.locator(".copyright strong")).to_have_text("阿屿")
+            expect(footer.locator("br + a")).to_have_attribute("href", HOME)
+            expect(footer.locator("a + br + img")).to_have_attribute("width", "16")
+            expect(footer.locator("img")).to_have_css("vertical-align", "middle")
+            expect(footer.locator(".foot-right a[target=_blank]")).to_have_attribute("href", "/about/")
+            expect(footer.locator(".foot-right a[target=_blank]")).to_have_attribute("rel", "noopener noreferrer")
+            expect(footer.locator(".foot-right em")).to_have_text("SimpleStar")
+            expect(footer.locator(".foot-right li code")).to_have_text("Typecho")
+            expect(footer.locator("[onclick]")).to_have_count(0)
+
+        def save(values):
+            left.fill(values[0])
+            right.fill(values[1])
+            with self.page.expect_navigation():
+                editor.locator('[type="submit"]').click()
+
+        try:
+            save((copyright, credit))
+            expect(left).to_have_value(copyright)
+            expect(right).to_have_value(credit)
+            verify(editor.locator("#footerExample"))
+            self.page.goto(HOME, wait_until="domcontentloaded")
+            verify(self.find(".foot"))
+            self.page.set_viewport_size({"width": 320, "height": 568})
+            self.assertTrue(self.find(".foot").evaluate("el => el.scrollWidth <= el.clientWidth"))
+        finally:
+            self.page.goto(HOME + "admin/options-theme.php", wait_until="domcontentloaded")
+            save(defaults)
+
     def test_avatar_mirror_and_footer_settings(self):
         expect(self.find(".foot-right")).to_have_text("Theme by SimpleStar")
         expect(self.find(".foot-right a")).to_have_attribute("href", "https://github.com/xiaoyanu/Typecho-Theme-SimpleStar")
@@ -1760,7 +1799,7 @@ class Feed(SiteTest):
             expect(right).to_have_value("")
             expect(mirror).to_have_value("https://img.example.org")
             self.page.goto(HOME, wait_until="domcontentloaded")
-            expect(self.find(".foot span")).to_have_count(1)
+            expect(self.find(".foot > div")).to_have_count(1)
             expect(self.find(".foot a")).to_have_attribute("href", HOME)
             expect(self.find(".foot")).to_contain_text("阿屿 / SimpleStar")
             self.assertIn("https://img.example.org/avatar/", self.find("#discussion-data").text_content().replace("\\/", "/"))

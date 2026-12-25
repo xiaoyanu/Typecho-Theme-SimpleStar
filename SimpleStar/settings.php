@@ -62,8 +62,8 @@ function simpleStarAddSettings(Form $form): void
     $avatar = new Text('blogAvatar', null, '', '博客头像 URL', '用于侧栏和文章列表，留空使用主题内置头像。');
     $form->addInput($avatar->addRule('simpleStarValidUrl', '请填写 http://、https:// 或 / 开头的头像地址。'));
     foreach (['footerLeft' => '页脚左侧', 'footerRight' => '页脚右侧'] as $name => $label) {
-        $form->addInput(new Text($name, null, $activating ? $defaults[$name] : '', $label,
-            '留空隐藏。支持 {year}、{site}、{author}、{url}、{theme}、{typecho} 和链接，如 [{site}]({url})。'));
+        $form->addInput(new Textarea($name, null, $activating ? $defaults[$name] : '', $label,
+            '留空隐藏。支持 Markdown 和 HTML 混排，可用变量有 {year}、{site}、{author}、{url}、{theme}、{typecho}。'));
     }
 
     $sidebar = new Textarea('sidebar', null, $defaults['sidebar'], '侧栏菜单 JSON',
