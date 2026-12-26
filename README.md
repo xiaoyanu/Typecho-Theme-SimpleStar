@@ -246,15 +246,14 @@ SimpleStar 直接使用 Typecho 的普通文章，不需要新增文章类型。
 
 ## 最新版本
 
-当前最新版本是 **0.3.24**。
+当前最新版本是 **0.3.25**。
 
-### 0.3.24 的主要变化
+### 0.3.25 的主要变化
 
-- 新增 12 套节日与纪念日主题，支持自动切换、手动指定和管理员预览，升级后默认关闭
-- 支持设置博主生日和建站时间。春节从除夕零点持续到正月初六结束，圣诞节覆盖 12 月 24 日至 26 日
-- 保留自定义封面和头像，提供简约、沉浸两种预设，可分别调整背景、配色、挂饰、动效和互动彩蛋
+- 修复开启节日场景背景后，桌面侧栏的「首页、归档、搜索」缩窄并居中的问题
+- 12 套节日主题的主导航均与下方菜单左对齐，选中背景恢复整行宽度，保留侧栏底部插画
 
-查看[节日主题使用说明](docs/guide.md#节日主题)、[更新现有安装](docs/guide.md#更新现有安装)和 [SimpleStar 0.3.24 Release](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases/tag/0.3.24)。
+查看[节日主题使用说明](docs/guide.md#节日主题)、[更新现有安装](docs/guide.md#更新现有安装)和 [SimpleStar 0.3.25 Release](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases/tag/0.3.25)。
 
 ## 在线预览
 

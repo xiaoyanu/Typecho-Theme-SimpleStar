@@ -345,6 +345,12 @@ class Feed(SiteTest):
             preview = opened.value
             expect(preview.locator(".ss-garland .lamp").first).to_be_visible()
             expect(preview.locator(".ss-hat")).to_be_visible()
+            # 节日背景下主导航应与下方菜单同宽，选中区域覆盖整行。
+            menu = preview.locator(".sidebar .topics").bounding_box()
+            for item in preview.locator(".sidebar nav > :visible").all():
+                row = item.bounding_box()
+                self.assertAlmostEqual(row["width"], menu["width"], delta=1)
+                self.assertAlmostEqual(row["x"], menu["x"], delta=1)
             lights = preview.locator(".ss-garland")
             animations = "el=>el.getAnimations({subtree:true}).length"
             self.assertGreater(lights.evaluate(animations), 0)

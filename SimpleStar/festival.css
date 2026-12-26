@@ -34,6 +34,7 @@ html[data-decor~=scene] body{isolation:isolate;background:linear-gradient(var(--
 [data-appearance=dark][data-decor~=scene] body{background:linear-gradient(#0006,#0004) fixed,linear-gradient(var(--sky),var(--dusk)) fixed}
 [data-decor~=scene] #frame{position:relative;background:var(--surface);box-shadow:0 8px 38px #10182036,0 0 0 1px #ffffff38}
 [data-decor~=scene] .sidebar{display:flex;flex-direction:column;padding-bottom:0}
+[data-decor~=scene] .sidebar>nav{margin-inline:0}
 [data-decor~=scene] .sidebar:after{
  content:"";display:block;flex:1;min-height:80px;max-height:210px;
  margin:auto calc(-1 * clamp(14px,2.3cqi,22px)) 0;
