@@ -28,7 +28,7 @@ if (!defined('__TYPECHO_ROOT_DIR__')) {
  *
  * @package SimpleStar 配套插件
  * @author 周星星
- * @version 0.3.23
+ * @version 0.3.24
  * @link https://github.com/xiaoyanu/Typecho-Theme-SimpleStar
  * @since 1.3.0
  */
