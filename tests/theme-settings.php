@@ -62,6 +62,12 @@ $settings = array_replace($defaults, [
     'showTitle' => '0',
     'showCover' => '0',
     'autoPage' => '1',
+    'festivalMode' => 'auto',
+    'festivalName' => 'moon',
+    'festivalDays' => 'moon,christmas,birthday,anniversary',
+    'festivalParts' => 'color,badge,right',
+    'blogBirthday' => '02-29',
+    'siteFounded' => '2020-03-15',
     'mode' => 'dark',
     'assetSource' => 'cdn',
     'cdnCore' => 'https://fast.example.org/photoswipe.esm.min.js',
@@ -144,6 +150,11 @@ switch ($argv[1]) {
         check(simpleStarReadOption($backup)['settings'] === $defaults, 'Initial backup');
         submitSettings($settings);
         check(simpleStarReadOption($current) === $settings, 'Native settings save');
+        foreach (['festivalMode' => 'bad', 'festivalName' => 'unknown', 'festivalDays' => 'bad,spring',
+                  'festivalParts' => 'badge,badge', 'blogBirthday' => '02-30', 'siteFounded' => '2023-02-29'] as $key => $value) {
+            submitSettings([$key => $value] + $settings);
+            check(simpleStarReadOption($current) === $settings, "Reject invalid $key");
+        }
         foreach (['0', '-1', '1.5', '101', ''] as $invalid) {
             submitSettings(['commentLimit' => $invalid] + $settings);
             check(simpleStarReadOption($current) === $settings, 'Reject invalid comment limits');
@@ -241,6 +252,7 @@ switch ($argv[1]) {
         unset($legacy['lines'], $legacy['commentOrder'], $legacy['commentLimit'], $legacy['autoPage']);
         unset($legacy['cdnAPlayer'], $legacy['cdnMeting']);
         unset($legacy['customCss'], $legacy['headerCode'], $legacy['footerCode']);
+        $legacy = array_diff_key($legacy, simpleStarFestivalDefaults());
         $db->query($db->update('table.options')->rows(['value' => json_encode(['settings' => $legacy, 'time' => time()])])
             ->where('name = ?', $backup));
         submitSettings(['simplestar_action' => 'restore']);

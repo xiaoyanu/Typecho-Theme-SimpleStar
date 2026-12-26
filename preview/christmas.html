@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="zh-CN" data-appearance="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SimpleStar · 圣诞节预览</title>
+<link rel="stylesheet" href="../SimpleStar/style.css">
+<style>
+body{background:transparent}
+[hidden]{display:none!important}
+#demo{--cn:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;font:14px/1.55 var(--cn);isolation:isolate;position:relative;overflow:hidden}
+#scene{position:relative;isolation:isolate;background:linear-gradient(#113954,#1b6380 55%,#8bc2ce);padding:0 clamp(12px,5vw,100px) clamp(22px,6vw,84px)}
+#scene:before,.village{background:url("media/christmas-village.webp") center bottom/100% 100% no-repeat}
+#scene:before{content:"";position:absolute;inset:auto 0 0;height:clamp(300px,39vw,85%);mask-image:linear-gradient(transparent,#000 38%);z-index:-2}
+[data-appearance=dark] #scene{background:linear-gradient(#071727,#0e304a 65%,#426276)}
+[data-appearance=dark] #scene:before{filter:brightness(.65)}
+#air,#flakes{position:absolute;pointer-events:none;inset:0;width:100%;height:100%}
+#air{z-index:-1}
+#tools,#frame{max-width:960px;margin:auto}
+#tools,#tools>div,.tag,#tools button,.head h1,.quick,.settings label,.panel-title{display:flex;align-items:center}
+#tools{height:72px;justify-content:space-between;color:#f4fbff;position:relative;z-index:5;gap:6px}
+#tools>div{gap:6px}
+.tag{gap:9px;letter-spacing:1px;font-weight:600;font-size:17px}
+.tag svg{color:#f9dca2}
+#tools button{border-radius:8px;min-height:34px;min-width:34px;padding:0 10px;font-size:13px;white-space:nowrap;justify-content:center}
+#tools button:hover,#tools button[aria-expanded=true]{background:#ffffff26}
+#tools .group{display:flex;padding:3px;background:#071e3459;border-radius:11px;margin-right:4px;border:1px solid #d4ebff2b}
+#tools .group button{padding:0 15px;color:#d8edff}
+#tools .group button[aria-pressed=true]{background:#f6faf9;color:#174259;font-weight:600}
+@media(max-width:990px){#scene:before{background-size:auto 100%}}
+#frame{height:var(--frame-height,714px);overflow:auto;scrollbar-width:none;border-radius:16px;box-shadow:0 12px 48px #08233738,0 0 0 1px #e1f4ff44;position:relative;background:var(--surface)}
+#demo.colors{--brand:#a83135;--fg:#222f30;--link:#246256;--hover:#f9edeb;--bubble:#f3f7f5;--line:#e4ebe8;--soft:#ecf3f1;--muted:#637270;--green:#2a816b}
+[data-appearance=dark] #demo.colors{--surface:#152329;--fg:#ebf3ef;--brand:#ffaaa2;--link:#95d5bf;--hover:#432b31;--bubble:#203237;--line:#304145;--soft:#273d41;--muted:#afbfbe;--green:#6bc6a6}
+#demo.colors .thread{--nick:var(--link)}
+#demo:not(.land) #scene{background:var(--soft)}
+#demo:not(.land) #scene:before,#demo:not(.land) .village,#demo:not(.land) #air{display:none}
+#demo:not(.land) #tools{color:var(--fg)}
+#demo:not(.land) .tag svg{color:var(--link)}
+#demo:not(.land) #tools .group{background:var(--line)}
+#demo:not(.land) #tools .group button{color:var(--muted)}
+#demo:not(.land) #tools .group button[aria-pressed=true]{background:var(--surface);color:var(--fg)}
+#demo:not(.land) #frame{box-shadow:0 0 0 1px var(--line),0 8px 38px #183a4510}
+#demo:not(.land) #tools button:hover{background:var(--line)}
+#page{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.sidebar{display:flex;flex-direction:column;padding-top:48px;padding-bottom:0}
+nav{width:100%}
+.village{flex:1;margin:18px calc(-1 * clamp(14px,2.3cqi,22px)) 0;min-height:100px;max-height:205px;background-size:auto 100%;background-position:100% 100%;mask-image:linear-gradient(transparent,#000 54%)}
+.sidebar:after{content:"";height:1px}
+.sidebar .spacer{margin-top:auto}
+.profile{position:relative;grid-row:span 2;border-radius:50%;display:block}
+#hat{position:absolute;width:82%;left:35%;top:-29%;transform:rotate(18deg);filter:drop-shadow(0 2px 2px #30171026);transform-origin:50% 88%}
+#demo:not(.cap) #hat,#demo:not(.lights) #wire,#demo:not(.snow) #flakes,#demo:not(.cap) .holly{display:none}
+.cover{position:relative;overflow:hidden;isolation:isolate}
+#wire{position:absolute;inset:0 0 auto;width:100%;pointer-events:none;overflow:visible}
+#wire .shine{opacity:0}
+@media(prefers-reduced-motion:no-preference){
+ #wire .lamp{animation:twinkle var(--period) ease-in-out var(--offset) infinite}
+ #wire .shine{animation:sweep 6s ease-in-out var(--delay) infinite;transform-origin:0 0}
+}
+@keyframes twinkle{
+ 0%,100%{opacity:.18}
+ 18%,65%{opacity:1}
+ 41%{opacity:.38}
+ 76%{opacity:.88}
+}
+@keyframes sweep{
+ 0%,12%,100%{opacity:0;transform:scale(.35)}
+ 4%{opacity:1;transform:scale(1.08)}
+ 7%{opacity:.72;transform:scale(.87)}
+}
+.head h1{gap:10px}
+.holly{width:32px;transform:rotate(-12deg)}
+.quick{gap:6px}
+.quick button{width:33px;height:34px;color:var(--link);border-radius:7px}
+.quick button:hover{background:var(--soft)}
+.quick button[aria-pressed=true],.likeNames svg{color:#cd4850}
+.quick button[aria-pressed=true] svg,.liked .likeNames svg{fill:currentColor}
+.images button:hover img{transform:scale(1.04)}
+#frame .images img,.zoom img{max-width:none;width:300%;height:100%;flex:none;transform-origin:center}
+.images button,.zoom{display:flex;justify-content:flex-start}
+.images button:nth-child(2),.zoom[data-pos="1"]{justify-content:center}
+.images button:nth-child(3),.zoom[data-pos="2"]{justify-content:flex-end}
+#frame .images img{object-fit:fill}
+#frame .images button{border-radius:7px}
+.comment-avatar{background:var(--line)}
+.reply{display:flex;gap:8px;margin-top:13px}
+.reply input,.searchbar{min-width:0;flex:1;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 10px}
+.reply button{font-weight:600;color:var(--link)}
+#extras{position:absolute;right:0;top:calc(100% - 9px);width:min(275px,100%);border:1px solid var(--line);color:var(--fg);background:var(--surface);border-radius:14px;box-shadow:0 10px 38px #0d273533;padding:11px 16px 14px}
+.panel-title,.settings label{justify-content:space-between;min-height:39px}
+.settings label{cursor:pointer}
+.settings input{appearance:none;margin:0;width:35px;height:21px;border-radius:20px;background:var(--line);cursor:pointer}
+.settings input:checked{background:#298068}
+.settings input:before{display:block;content:"";width:15px;height:15px;margin:3px;border-radius:50%;background:white;box-shadow:0 1px 2px #0002;transition:transform .18s}
+.settings input:checked:before{transform:translateX(14px)}
+#tools #extras button{color:var(--link);padding:0}
+#tools #extras button:hover{color:var(--brand)}
+#resetCover{width:100%;margin-top:8px;border-top:1px solid var(--line);padding-top:8px!important}
+dialog{max-width:calc(100% - 36px);width:370px;border:0;border-radius:16px;color:var(--fg);background:var(--surface);padding:16px 20px;box-shadow:0 15px 40px #0002}
+dialog::backdrop{background:#06162380;backdrop-filter:blur(5px)}
+dialog .panel-title{margin-bottom:10px;font-size:16px}
+dialog button{min-height:38px;color:var(--link)}
+dialog .entry,.searchbar{width:100%;justify-content:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.searchbar{padding:9px 10px;margin-bottom:12px}
+#photo{padding:0;width:min(600px,87vw);overflow:hidden}
+.zoom{aspect-ratio:1;overflow:hidden;width:100%;cursor:zoom-out}
+.zoom img{object-fit:fill}
+.spark{position:fixed;z-index:15;pointer-events:none;color:#f3bd54;font-size:20px;text-shadow:0 1px 2px #0001}
+#end{padding:22px 0 28px;color:var(--muted);text-align:center;font-size:13px}
+#toast{position:absolute;bottom:30px;z-index:6;left:50%;transform:translateX(-50%);width:max-content;max-width:94%;border-radius:22px;padding:9px 18px;color:white;background:#123d37ed;pointer-events:none}
+@media(max-width:990px){
+ #scene{padding-inline:3vw}
+ #tools{height:62px}
+}
+@media(max-width:665px){
+ #scene{padding:0 10px 24px}
+ #frame{overflow:auto;scrollbar-width:none;border-radius:13px}
+ #tools{height:56px}
+ #scene:before{background-position:92% bottom}
+ .tag{font-size:15px;gap:5px}
+ #tools button{padding:0 7px}
+ #tools .group button{padding:0 11px;min-height:30px}
+ #tools>div{gap:2px}
+ #tools .label{display:none}
+}
+@media(max-width:355px){.tag{font-size:0;gap:0}#tools .group button{padding:0 8px}}
+@container screen (max-width:610px){
+ .sidebar{padding:21px var(--gap) 8px}
+ #hat{width:75%;left:31%;top:-23%}
+ .bio{column-gap:14px}
+ .village,.spacer{display:none}
+ #frame [data-appearance]{top:22px}
+ .topics{position:absolute;top:100%;right:10px;max-height:300px;z-index:4}
+ .holly{width:26px}
+ .quick{gap:0}
+ #frame .images{max-width:375px}
+}
+</style>
+</head>
+<body>
+<div id="demo" class="land snow lights cap colors">
+<div id="scene">
+<canvas id="air" aria-hidden="true"></canvas>
+<header id="tools">
+ <span class="tag"><i data-icon="snowflake" data-size="21"></i>圣诞节</span>
+ <div>
+  <div class="group" aria-label="装饰模式"><button id="simple" aria-pressed="false">简约</button><button id="rich" aria-pressed="true">沉浸</button></div>
+  <button id="pick" title="试用本地封面" aria-label="试用本地封面"><i data-icon="image-plus"></i><span class="label">试用封面</span></button>
+  <input type="file" accept="image/*" id="file" hidden>
+  <button id="prefs" aria-controls="extras" aria-expanded="false" title="装饰设置" aria-label="装饰设置"><i data-icon="sliders-horizontal"></i><span class="label">装饰设置</span></button>
+ </div>
+ <section class="settings" id="extras" hidden>
+  <div class="panel-title"><strong>圣诞装饰</strong><button id="reset">恢复预设</button></div>
+  <label>雪夜背景<input type="checkbox" value="land" checked></label>
+  <label>圣诞配色<input type="checkbox" value="colors" checked></label>
+  <label>圣诞帽与冬青<input type="checkbox" value="cap" checked></label>
+  <label>封面彩灯<input type="checkbox" value="lights" checked></label>
+  <label>封面飘雪<input type="checkbox" value="snow" checked></label>
+  <button id="resetCover" hidden>恢复纸飞机封面</button>
+ </section>
+</header>
+<main id="frame"><div id="layout">
+<aside><div class="sidebar">
+ <button data-appearance id="mode" aria-label="切换夜间模式"><i data-icon="moon" data-size="19"></i></button>
+ <div class="bio">
+  <button class="profile" aria-label="圣诞祝福">
+   <img class="face" src="../SimpleStar/media/avatar.svg" alt="阿屿">
+   <svg id="hat" viewBox="0 0 100 78" aria-hidden="true">
+    <g stroke="#792f29" stroke-width="2.2">
+     <path fill="#e43e36" d="M7 57Q8 41 28 15Q42 -4 64 7Q86 13 89 40L77 42L63 28Q68 37 73 59Z"/>
+     <path fill="#b72223" stroke="none" d="M12 55Q47 49 55 21Q61 24 63 31L72 56Z"/>
+     <path d="M63 29Q59 21 53 19M68 34L76 40" fill="none"/>
+     <path d="M23 32Q28 21 40 14" fill="none" stroke="#ff7e62" stroke-width="4"/>
+     <path d="M4 55Q6 47 14 48Q41 43 69 49Q79 50 78 62T67 72Q37 66 13 72Q0 73 4 55Z" fill="#fff8e9"/>
+     <circle cx="85" cy="45" r="12.5" fill="#fff8e9"/>
+    </g>
+   </svg>
+  </button>
+  <strong>阿屿</strong><p>写代码，也写生活。</p>
+ </div>
+ <nav aria-label="博客导航">
+  <button id="home" aria-current="page"><i data-icon="house"></i>首页</button>
+  <button data-view="归档"><i data-icon="archive"></i>归档</button>
+  <button data-view="搜索"><i data-icon="search"></i>搜索</button>
+  <button id="more" class="menu-toggle" aria-expanded="false"><i data-icon="ellipsis"></i>更多</button>
+ </nav>
+ <div class="topics">
+  <button data-view="友人帐"><i data-icon="users"></i>友人帐</button>
+  <button data-view="关于"><i data-icon="user"></i>关于</button>
+  <button class="toggle-topics" aria-expanded="true"><i data-icon="book-open"></i>文章分类<i data-icon="chevron-right"></i></button>
+  <div class="children"><button data-category="日常随笔"><span class="dot daily"></span>日常随笔</button><button data-category="技术手记"><span class="dot"></span>技术手记</button></div>
+ </div>
+ <div class="spacer"></div><div class="village" aria-hidden="true"></div>
+</div></aside>
+<section id="page" aria-label="博客内容">
+ <div class="cover"><img id="cover" src="../SimpleStar/media/cover.svg" alt="博客封面"><canvas id="flakes" aria-hidden="true"></canvas><svg aria-hidden="true" id="wire"></svg></div>
+ <header class="head"><h1><span id="title">最近动态</span>
+ <svg class="holly" viewBox="0 0 44 32" aria-hidden="true">
+ <path fill="#237663" d="M19 22Q13 17 6 20Q9 15 1 10Q10 11 10 3Q15 11 20 7Q17 15 23 19Z"/>
+ <path fill="#398952" d="M22 22Q26 17 23 11Q30 14 31 6Q35 11 42 7Q37 15 42 17Q34 17 34 24Q29 19 22 22"/>
+ <path stroke="#a3c485" stroke-width="1.5" d="M18 19L11 12M25 20L34 14"/>
+ <g fill="#d63935" stroke="#ad2c29"><circle cx="18" cy="23" r="4.5"/><circle cx="25" cy="20" r="4.4"/><circle cx="26" cy="27" r="4"/></g>
+ <path stroke="#fff" stroke-width="2" d="M16 21h.4m7-3h.5"/>
+ </svg></h1><span class="count"></span></header>
+ <div id="stream"></div><div id="end">已经到底啦</div>
+</section>
+</div></main>
+<div id="toast" role="status" hidden></div>
+<dialog id="panel"><div class="panel-title"><strong></strong><button aria-label="关闭"><i data-icon="x"></i></button></div><div id="inside"></div></dialog>
+<dialog id="photo"><button class="zoom" aria-label="关闭大图"><img src="media/christmas-photos.webp" alt=""></button></dialog>
+</div></div>
+<script src="../SimpleStar/icons.js"></script>
+<script>
+
+const $ = s => document.querySelector(s)
+const all = s => [...document.querySelectorAll(s)]
+const icon = (name, size=17) => '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">'+simpleStarIcons[name]+'</svg>'
+all('[data-icon]').forEach(i=>i.outerHTML = icon(i.dataset.icon,i.dataset.size))
+const demo = $('#demo'), reduced = matchMedia('(prefers-reduced-motion: reduce)')
+const posts = [
+ ['12月25日','日常随笔','树刚装好，第一位客人就来了。\n盯着这颗红球看了十分钟，最后还是没忍住。', '小满、林一、阿南', '小满','这颗球能撑到明天吗？'],
+ ['12月24日','日常随笔','回家的路上，面包店门口的小树亮了。\n绕了点路，又走了一遍。','林一、夏至','夏至','平安夜快乐呀！'],
+ ['12月22日','技术手记','给博客加了一点雪，试着让每一片都有自己的速度。\n最喜欢的还是偶尔被风吹回去的那几片。','阿南','阿南','好像窗外也下雪了。']
+]
+const captions = ['小猫和红色挂饰','窗边的圣诞树','热可可和姜饼人']
+const photos = captions.map((alt,i)=>'<button data-photo="'+i+'"><img src="media/christmas-photos.webp" alt="'+alt+'"></button>').join('')
+$('#stream').innerHTML=posts.map(([date,category,body,names,user,comment],i)=>`
+<article class="post" data-area data-category="${category}">
+ <img class="face" src="../SimpleStar/media/avatar.svg" alt="">
+ <div class="body"><strong class="who">阿屿</strong><p class="copy">${body}</p>
+ ${i===0?'<div class="images">'+photos+'</div>':''}
+ <div class="line"><div class="details">${date}<button data-category="${category}"><span class="dot ${i===2?'':'daily'}"></span>${category}</button></div>
+ <div class="quick"><button aria-label="点赞" aria-pressed="false">${icon('heart',18)}</button><button aria-label="评论">${icon('message-circle',18)}</button></div></div>
+ <div class="reactions has-likes"><div class="likeNames"><div>${icon('heart')}<span>${names}</span></div></div>
+ <div class="thread"><div class="comment-row"><span class="comment-avatar">${user[0]}</span><div><div class="comment-meta"><span class="comment-name">${user}</span><time>${date}</time></div><div class="comment-content">${comment}</div></div></div></div></div>
+ <form class="reply" hidden><input maxlength="200" placeholder="写评论，仅本次预览可见" aria-label="评论内容" required><button>发送</button></form>
+ </div>
+</article>`).join('')
+const articles=all('article')
+let timer
+function toast(message){
+ clearTimeout(timer)
+ $('#toast').textContent=message
+ $('#toast').hidden=false
+ timer=setTimeout(()=>$('#toast').hidden=true,2700)
+}
+function burst(el){
+ if(reduced.matches)return
+ const rect=el.getBoundingClientRect()
+ for(let i=0;i<13;i++){
+  const spark=document.createElement('span'), a=i*2.4, d=29+i*3
+  spark.className='spark'
+  spark.setAttribute('aria-hidden','true')
+  spark.textContent=i%3?'✦':'❄'
+  spark.style.left=rect.left+rect.width/2-7+'px'
+  spark.style.top=rect.top+rect.height/2-12+'px'
+  spark.style.color=['#cb4440','#d9a036','#559e95'][i%3]
+  document.body.append(spark)
+  spark.animate([{transform:'scale(.4)'},{transform:'translate('+Math.cos(a)*d+'px,'+(Math.sin(a)*d-20)+'px) scale(.95)',opacity:1,offset:.62},{transform:'translate('+Math.cos(a)*d*1.3+'px,'+(Math.sin(a)*d*1.3-8)+'px) scale(.35)',opacity:0}],{duration:740,easing:'ease-out'}).onfinish=()=>spark.remove()
+ }
+}
+$('.profile').onclick=e=>{
+ if(!reduced.matches)$('#hat').animate([{rotate:'0deg'},{rotate:'-18deg',translate:'0 -10px'},{rotate:'9deg'},{rotate:'0deg'}],{duration:450})
+ burst(e.currentTarget)
+ toast('圣诞快乐，愿你今夜有热茶，也有好梦。')
+}
+articles.forEach((article,i)=>{
+ const [like,reply]=article.querySelectorAll('.quick button'), form=article.querySelector('form')
+ like.onclick=()=>{
+  const yes=article.classList.toggle('liked')
+  like.setAttribute('aria-pressed',yes)
+  article.querySelector('.likeNames span').textContent=posts[i][3]+(yes?'、我':'')
+  if(yes)burst(like)
+ }
+ reply.onclick=()=>{form.hidden=!form.hidden;if(!form.hidden)form.firstElementChild.focus()}
+ form.onsubmit=e=>{
+  e.preventDefault()
+  const value=form.firstElementChild.value.trim()
+  if(!value)return
+  const row=article.querySelector('.comment-row').cloneNode(true)
+  row.querySelector('.comment-name').textContent=row.querySelector('.comment-avatar').textContent='我'
+  row.querySelector('time').textContent='刚刚'
+  row.querySelector('.comment-content').textContent=value
+  article.querySelector('.thread').append(row)
+  form.reset();form.hidden=true
+ }
+})
+all('[data-photo]').forEach(b=>b.onclick=()=>{
+ $('.zoom').dataset.pos=b.dataset.photo
+ $('.zoom img').alt=captions[b.dataset.photo]
+ $('#photo').showModal()
+})
+all('dialog').forEach(d=>{
+ d.querySelector('button').onclick=()=>d.close()
+ d.onclick=e=>{if(e.target===d)d.close()}
+})
+function toggleMenu(el,open=el.getAttribute('aria-expanded')!=='true'){
+ el.setAttribute('aria-expanded',open)
+ return open
+}
+$('#more').onclick=()=>toggleMenu($('#more'))
+$('.toggle-topics').onclick=e=>$('.children').hidden=!toggleMenu(e.currentTarget)
+function filter(category){
+ let total=0
+ articles.forEach(a=>{
+  a.hidden=!!category&&a.dataset.category!==category
+  if(!a.hidden)total++
+ })
+ $('#title').textContent=category||'最近动态'
+ $('.count').textContent='共 '+total+' 篇文章'
+ $('.cover').hidden=!!category
+ $('#home').toggleAttribute('aria-current',!category)
+ all('.children button').forEach(b=>b.classList.toggle('active',category===b.dataset.category))
+ $('#frame').scrollTop=$('#page').scrollTop=0
+}
+$('#home').onclick=()=>filter()
+all('button[data-category]').forEach(b=>b.onclick=()=>filter(b.dataset.category))
+filter()
+all('[data-view]').forEach(b=>b.onclick=()=>{
+ const name=b.dataset.view, inside=$('#inside')
+ $('#panel strong').textContent=name
+ inside.replaceChildren()
+ if(name==='关于')inside.textContent='我是阿屿。在这里记下写代码、养猫和散步的小事。'
+ else if(name==='友人帐')inside.textContent='小满　林一　阿南　夏至'
+ else{
+  const results=document.createElement('div')
+  function list(key=''){
+   results.replaceChildren()
+   posts.forEach(([date,category,body],i)=>{
+    if(!(body+category).includes(key))return
+    const entry=document.createElement('button')
+    entry.className='entry'
+    entry.textContent=date+'　'+body.split('\n')[0]
+    entry.onclick=()=>{
+     $('#panel').close();filter()
+     articles[i].scrollIntoView({block:'start'})
+    }
+    results.append(entry)
+   })
+   if(!results.childElementCount)results.textContent='没有找到相关动态'
+  }
+  if(name==='搜索'){
+   const input=document.createElement('input')
+   input.className='searchbar';input.placeholder='搜索动态';input.autofocus=true
+   input.oninput=()=>list(input.value.trim())
+   inside.append(input)
+  }
+  inside.append(results);list()
+ }
+ $('#panel').showModal()
+})
+$('#mode').onclick=()=>{
+ const dark=document.documentElement.dataset.appearance!=='dark'
+ document.documentElement.dataset.appearance=dark?'dark':'light'
+ $('#mode').innerHTML=icon(dark?'sun':'moon',19)
+ $('#mode').setAttribute('aria-label',dark?'切换日间模式':'切换夜间模式')
+}
+const original=$('#cover').src
+let temporary
+function setCover(url){
+ $('#cover').src=url||original
+ if(temporary)URL.revokeObjectURL(temporary)
+ temporary=url
+ $('#resetCover').hidden=!url
+ filter()
+}
+$('#pick').onclick=()=>$('#file').click()
+$('#file').onchange=e=>{
+ const file=e.target.files[0]
+ if(!file)return
+ e.target.value=''
+ const url=URL.createObjectURL(file), test=new Image()
+ test.onload=()=>setCover(url)
+ test.onerror=()=>{URL.revokeObjectURL(url);toast('图片无法打开，请重选封面')}
+ test.src=url
+}
+$('#resetCover').onclick=()=>setCover()
+const prefs=$('#prefs')
+function settings(open){$('#extras').hidden=!toggleMenu(prefs,open)}
+prefs.onclick=()=>settings()
+document.addEventListener('click',e=>{
+ if(!e.target.closest('#prefs,#extras'))settings(false)
+ if(!e.target.closest('#more,.toggle-topics'))toggleMenu($('#more'),false)
+})
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){settings(false);toggleMenu($('#more'),false)}
+})
+let full=true
+const options=all('.settings input')
+function apply(){
+ options.forEach(o=>demo.classList.toggle(o.value,o.checked))
+ resize()
+}
+function preset(rich){
+ full=rich
+ $('#rich').setAttribute('aria-pressed',rich)
+ $('#simple').setAttribute('aria-pressed',!rich)
+ options.forEach(o=>o.checked=rich||!['lights','land'].includes(o.value))
+ apply()
+}
+$('#simple').onclick=()=>preset(false)
+$('#rich').onclick=()=>preset(true)
+$('#reset').onclick=()=>preset(full)
+options.forEach(o=>o.onchange=apply)
+
+function hangingLights(width){
+ const w=Math.round(width), n=w<480?2:3, span=w/n, depth=Math.min(30,w*.052)
+ const colors=['#ffaf24','#ff3929','#ffce59','#14bb8a','#ff911c','#f64137']
+ let s='<defs>'+colors.map((color,i)=>`<radialGradient id="glow${i}">
+  <stop stop-color="#fffddd"/><stop offset=".32" stop-color="${color}" stop-opacity=".95"/>
+  <stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>`).join('')+'</defs>'
+ for(let k=0;k<n;k++){
+  const x=k*span, count=Math.max(6,Math.round(span/26))
+  s+='<path d="M'+x+' -2q'+span/2+' '+depth*2+' '+span+' 0" stroke="#224741" stroke-width="1.5" fill="none"/>'
+  for(let i=0;i<count;i++){
+   const t=(i+.5)/count, pos=x+t*span, y=4*t*(1-t)*depth-2
+   const star=i===Math.floor(count/2)
+   const index=k*count+i, hue=star?2:(i+k*2)%colors.length
+   const bulb=star?'<path stroke="#ffec9c" d="M0-8 2-2 8-2 3 2 5 8 0 4-5 8-3 2-8-2-2-2Z"/>':'<ellipse rx="3.7" ry="5.4"/>'
+   // Each bulb twinkles independently. A shared six-second sweep crosses all the spans.
+   const timing=`--period:${2100+index*337%1150}ms;--offset:-${index*911%2900}ms;--delay:${Math.round(2100*pos/w)-6000}ms`
+   s+=`<g transform="translate(${pos},${y}) rotate(${(t-.5)*40})"><path d="M0 0v${star?10:4}" stroke="#234c45" stroke-width="2.8"/>
+   <g transform="translate(0,${star?15:8})" style="${timing}">
+    <g fill="${colors[hue]}">${bulb}</g><g fill="#352023" opacity=".45">${bulb}</g>
+    <g class="lamp" fill="${colors[hue]}">
+     <circle r="${star?19:14}" fill="url(#glow${hue})"/>${bulb}
+     <ellipse fill="#fffbd3" rx="${star?3:2.1}" ry="3.5"/>
+    </g>
+    <g class="shine" fill="#fffde8">
+     <circle r="${star?22:17}" fill="url(#glow${hue})"/>
+     <path d="M0-11Q.8-1 8 0Q.8 1 0 11Q-.8 1-8 0Q-.8-1 0-11"/>
+     <ellipse rx="2.8" ry="4.3"/>
+    </g>
+   </g></g>`
+  }
+ }
+ $('#wire').setAttribute('viewBox','0 0 '+w+' 62')
+ $('#wire').innerHTML=s
+}
+const sheets=[$('#air'),$('#flakes')].map(canvas=>({canvas,ctx:canvas.getContext('2d')}))
+let raf,last=0,wireWidth=0
+function resize(){
+ cancelAnimationFrame(raf)
+ for(const sheet of sheets){
+  const {canvas,ctx}=sheet, w=canvas.clientWidth, h=canvas.clientHeight
+  sheet.w=w;sheet.h=h
+  if(!w||!h)continue
+  const r=Math.min(2,devicePixelRatio)
+  canvas.width=w*r;canvas.height=h*r;ctx.scale(r,r)
+  const count=canvas.id==='air'?Math.floor(w*h/3300):Math.floor(w*(full ? .13 : .055))
+  sheet.dots=Array.from({length:count},()=>({x:Math.random()*w,y:Math.random()*h,r:.55+Math.random()**2*2.1,p:Math.random()*6.28}))
+ }
+ const width=$('.cover').clientWidth
+ if(width&&width!==wireWidth){hangingLights(width);wireWidth=width}
+ last=0;paint(performance.now())
+}
+function paint(now){
+ const dt=last?Math.min(65,now-last)/1000:0
+ last=now
+ let active=false
+ for(const {ctx,w,h,dots} of sheets){
+  if(!w||!h)continue
+  active=true;ctx.clearRect(0,0,w,h)
+  ctx.fillStyle='#fff'
+  for(const d of dots){
+   d.y=(d.y+dt*(11+12*d.r))%(h+6)
+   const x=(d.x+Math.sin(now*.001+d.p)*8+w)%w
+   ctx.globalAlpha=.45+.42*Math.cos(d.p)**2
+   ctx.beginPath();ctx.arc(x,d.y-3,d.r,0,Math.PI*2);ctx.fill()
+  }
+ }
+ if(active&&!reduced.matches&&!document.hidden)raf=requestAnimationFrame(paint)
+}
+reduced.addEventListener('change',resize)
+document.addEventListener('visibilitychange',resize)
+const observer=new ResizeObserver(resize)
+observer.observe($('#scene'))
+observer.observe($('.cover'))
+function fit(){
+ if(window.self!==window.top)return
+ const space=innerHeight-$('#tools').offsetHeight-parseFloat(getComputedStyle($('#scene')).paddingBottom)
+ demo.style.setProperty('--frame-height',Math.max(480,space)+'px')
+}
+addEventListener('resize',fit);fit();resize()
+</script>
+</body>
+</html>

@@ -838,6 +838,7 @@ function simpleStarInteractions(options, signal) {
             try {
               post.likes = await request(likeUrl, data);
               renderLikes(area, post.likes, true);
+              if (post.likes.liked) area.dispatchEvent(new Event('simplestar:liked', {bubbles:true}));
             } catch (error) {
               status.textContent = error.message;
             } finally {

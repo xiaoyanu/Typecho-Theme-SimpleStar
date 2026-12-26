@@ -1,6 +1,7 @@
 #!/bin/sh
 # Mount pristine Typecho 1.3 at /core and this project at /workspace (read-only).
 set -eu
+php /workspace/tests/festival.php
 mkdir /tmp/simplestar-test
 cd /tmp/simplestar-test
 cp -R /core/. .

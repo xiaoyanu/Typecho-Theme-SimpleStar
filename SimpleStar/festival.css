@@ -1,0 +1,117 @@
+html[data-festival="spring"]{--sky:#690708;--dusk:#aa2a14;--ink:#b32618;--accent-day:#984026;--accent-night:#ffad83;--paper-night:#281d1e;--landscape:url("media/festivals/spring.webp")}
+html[data-festival="lantern"]{--sky:#23173c;--dusk:#7b2741;--ink:#bc3922;--accent-day:#903e56;--accent-night:#ffbd86;--paper-night:#281e2b;--landscape:url("media/festivals/lantern.webp")}
+html[data-festival="moon"]{--sky:#101932;--dusk:#33537e;--ink:#9c6419;--accent-day:#415d88;--accent-night:#fdd493;--paper-night:#172032;--landscape:url("media/festivals/moon.webp")}
+html[data-festival="national"]{--sky:#70101a;--dusk:#c32c17;--ink:#c3241c;--accent-day:#95301c;--accent-night:#ffbf68;--paper-night:#281a1c;--landscape:url("media/festivals/national.webp")}
+html[data-festival="christmas"]{--sky:#113954;--dusk:#1b6380;--ink:#a83135;--accent-day:#246256;--accent-night:#95d5bf;--paper-night:#152329;--landscape:url("media/festivals/christmas.webp")}
+html[data-festival="halloween"]{--sky:#211439;--dusk:#442554;--ink:#a94d0d;--accent-day:#6a4589;--accent-night:#ffc07c;--paper-night:#241b2e;--landscape:url("media/festivals/halloween.webp")}
+html[data-festival="newyear"]{--sky:#0a1436;--dusk:#164567;--ink:#996319;--accent-day:#23587a;--accent-night:#eac27f;--paper-night:#122338;--landscape:url("media/festivals/newyear.webp")}
+html[data-festival="qingming"]{--sky:#204941;--dusk:#6f9887;--ink:#286152;--accent-day:#41685b;--accent-night:#b5d4c0;--paper-night:#172823;--landscape:url("media/festivals/qingming.webp")}
+html[data-festival="dragon"]{--sky:#123e3d;--dusk:#117466;--ink:#18694b;--accent-day:#206555;--accent-night:#a7deab;--paper-night:#162a26;--landscape:url("media/festivals/dragon.webp")}
+html[data-festival="qixi"]{--sky:#331e54;--dusk:#975c92;--ink:#9e426a;--accent-day:#724b88;--accent-night:#f7bad7;--paper-night:#271e33;--landscape:url("media/festivals/qixi.webp")}
+html[data-festival="birthday"]{--sky:#842147;--dusk:#d16b72;--ink:#b33255;--accent-day:#964159;--accent-night:#ffb5bf;--paper-night:#301e2a;--landscape:url("media/festivals/birthday.webp")}
+html[data-festival="anniversary"]{--sky:#0d333e;--dusk:#265868;--ink:#9b6518;--accent-day:#226568;--accent-night:#f9cb7b;--paper-night:#16292c;--landscape:url("media/festivals/anniversary.webp")}
+html[data-decor~=color]{
+ --brand:var(--ink);--link:var(--accent-day);
+ --surface:color-mix(in srgb,var(--ink) 1%,white);
+ --fg:color-mix(in srgb,var(--link) 16%,#241f20);
+ --hover:color-mix(in srgb,var(--brand) 10%,var(--surface));
+ --bubble:color-mix(in srgb,var(--link) 5%,var(--surface));
+ --line:color-mix(in srgb,var(--link) 14%,var(--surface));
+ --soft:var(--bubble);--green:var(--link)
+}
+html[data-appearance=dark][data-decor~=color]{
+ --surface:var(--paper-night);--link:var(--accent-night);--brand:var(--accent-night);
+ --fg:#f8f4ef;--muted:#bfbcc2
+}
+[data-decor~=color] .thread{--nick:var(--link)}
+html[data-decor~=scene] body{isolation:isolate;background:linear-gradient(var(--sky),var(--dusk)) fixed}
+[data-decor~=scene] body:before{
+ content:"";position:fixed;inset:0;pointer-events:none;z-index:-2;
+ background:var(--landscape) center bottom/100% auto no-repeat;
+ mask-image:linear-gradient(to top,#000 min(29vw,85%),transparent min(36vw,100%))
+}
+[data-appearance=dark][data-decor~=scene] body:before{filter:brightness(.68)}
+[data-appearance=dark][data-decor~=scene] body{background:linear-gradient(#0006,#0004) fixed,linear-gradient(var(--sky),var(--dusk)) fixed}
+[data-decor~=scene] #frame{position:relative;background:var(--surface);box-shadow:0 8px 38px #10182036,0 0 0 1px #ffffff38}
+[data-decor~=scene] .sidebar{display:flex;flex-direction:column;padding-bottom:0}
+[data-decor~=scene] .sidebar:after{
+ content:"";display:block;flex:1;min-height:80px;max-height:210px;
+ margin:auto calc(-1 * clamp(14px,2.3cqi,22px)) 0;
+ background:var(--landscape) 96% bottom/auto 100% no-repeat;
+ mask-image:linear-gradient(transparent,#000 60%)
+}
+[data-festival=spring] .sidebar:after{background-position:16% bottom}
+[data-decor~=scene] .sidebar>:last-child{margin-bottom:14px}
+@media(min-width:611px) and (max-width:979px){
+ [data-decor~=scene] #sandbox{padding-block:10px}
+}
+@media(max-width:610px){
+ [data-decor~=scene] #sandbox{padding:7px 5px 12px}
+ [data-decor~=scene] .ss-air{display:none}
+}
+.ss-avatar{position:relative;grid-row:span 2;border-radius:50%;display:block}
+[data-festival]:not([data-festival=christmas]) .ss-avatar{box-shadow:0 0 0 2px var(--accent-night),0 0 0 3px var(--ink)}
+.ss-avatar>svg{position:absolute;width:46%;right:-12%;bottom:-8%;filter:drop-shadow(0 2px 2px #30171026)}
+.ss-avatar>.ss-hat{width:82%;left:35%;top:-29%;transform:rotate(18deg);transform-origin:50% 88%}
+.ss-emblem{display:inline-block;width:1.27em;vertical-align:middle;margin-left:.36em}
+.ss-seal{display:inline-block;vertical-align:middle;margin-left:10px;font:600 16px/1 KaiTi,STKaiti,serif;color:#c33424;border:1.5px solid;outline:1px solid;outline-offset:1px;border-radius:4px;padding:2px;transform:rotate(-8deg)}
+[data-appearance=dark] .ss-seal{color:#ffad7e}
+[data-festival] .cover{position:relative;isolation:isolate;overflow:hidden}
+.ss-garland,.ss-air,.ss-particles{position:absolute;pointer-events:none;inset:0;width:100%;height:100%}
+.ss-air{position:fixed;z-index:-1}
+.ss-branch{position:absolute;width:clamp(126px,25%,190px);top:-2px;left:-2px;pointer-events:none}
+.ss-lanterns{position:absolute;top:0;right:3%;width:18.5%;height:88%;display:flex;align-items:flex-start;gap:3%}
+.ss-lanterns>*{display:block;width:56%;height:100%;position:relative}
+.ss-lanterns>.small-lamp{width:41%;height:73%}
+.ss-lanterns svg{width:100%;height:100%;overflow:visible;pointer-events:none;transform-origin:50% 0}
+.ss-lanterns .tassel{transform-origin:50px 119px}
+.ss-side{position:absolute;right:2.6%;top:0;width:22%;height:84%}
+.ss-side svg{width:100%;height:100%;overflow:visible;pointer-events:none}
+.ss-left{left:0;right:auto;width:27%;pointer-events:none}
+.ss-garland{height:auto;overflow:visible}
+.ss-garland .shine{opacity:0}
+.ss-wish{
+ position:fixed;bottom:calc(26px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+ width:max-content;max-width:90%;padding:10px 18px;background:var(--sky);color:#fff9e7;
+ font:14px/1.6 var(--cn);z-index:8;border-radius:22px;box-shadow:0 4px 16px #0002;pointer-events:none
+}
+.ss-spark{position:fixed;z-index:6;pointer-events:none;font-size:18px}
+@container screen (max-width:610px){
+ [data-decor~=scene] .sidebar:after{display:none}
+ [data-decor~=scene] .sidebar{display:block;padding-bottom:8px}
+ [data-decor~=scene] .sidebar>:last-child{margin-bottom:0}
+ [data-decor~=badge] .bio{column-gap:15px}
+ [data-festival=christmas][data-decor~=badge] .sidebar{padding-top:21px}
+ .ss-avatar>.ss-hat{width:75%;left:31%;top:-23%}
+ .ss-lanterns{width:23%;right:2%}
+ .ss-branch,.ss-left{width:32%}
+ .ss-seal{font-size:13px}
+ .ss-side:not(.ss-left){width:26%}
+}
+@media(prefers-reduced-motion:no-preference){
+ [data-decor~=motion] .ss-lanterns svg{animation:ss-swing 4.7s ease-in-out infinite alternate}
+ [data-decor~=motion] .ss-lanterns .small-lamp svg{animation-duration:3.8s;animation-delay:-4s}
+ [data-decor~=motion] .ss-lanterns .inner{animation:ss-lit 2.6s ease-in-out infinite alternate}
+ [data-decor~=motion] .ss-lanterns .small-lamp .inner{animation-delay:-2s}
+ [data-decor~=motion] .ss-lanterns .tassel{animation:ss-swing 2.35s ease-in-out infinite alternate}
+ [data-decor~=motion] .ss-lanterns .small-lamp .tassel{animation-delay:-1.3s}
+ [data-decor~=motion] .ss-float{animation:ss-float 4s ease-in-out infinite alternate}
+ [data-decor~=motion] .ss-drift{animation:ss-drift 6s ease-in-out infinite alternate}
+ [data-decor~=motion] .ss-garland .lamp{animation:ss-twinkle var(--period) ease-in-out var(--offset) infinite}
+ [data-decor~=motion] .ss-garland .shine{animation:ss-sweep 6s ease-in-out var(--delay) infinite;transform-origin:0 0}
+}
+@keyframes ss-swing{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
+@keyframes ss-lit{from{opacity:.25}to{opacity:.92}}
+@keyframes ss-float{from{transform:translateY(-3px)}to{transform:translateY(6px)}}
+@keyframes ss-drift{from{transform:translateX(-8px)}to{transform:translateX(8px)}}
+@keyframes ss-twinkle{
+ 0%,100%{opacity:.18}
+ 18%,65%{opacity:1}
+ 41%{opacity:.38}
+ 76%{opacity:.88}
+}
+@keyframes ss-sweep{
+ 0%,12%,100%{opacity:0;transform:scale(.35)}
+ 4%{opacity:1;transform:scale(1.08)}
+ 7%{opacity:.72;transform:scale(.87)}
+}

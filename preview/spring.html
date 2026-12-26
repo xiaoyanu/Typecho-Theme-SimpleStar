@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="zh-CN" data-appearance="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SimpleStar · 春节预览</title>
+<link rel="stylesheet" href="../SimpleStar/style.css">
+<style>
+body{background:transparent}
+[hidden]{display:none!important}
+#demo{--cn:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;font:14px/1.55 var(--cn);isolation:isolate;position:relative;overflow:hidden}
+#scene{position:relative;isolation:isolate;background:linear-gradient(#690708,#aa2a14 55%,#dc692b);padding:0 clamp(12px,5vw,100px) clamp(22px,6vw,84px)}
+#scene:before,.village{background:url("media/spring-town.webp") center bottom/100% auto no-repeat}
+#scene:before{content:"";position:absolute;inset:auto 0 0;height:min(50vw,100%);mask-image:linear-gradient(transparent,#000 23%);z-index:-2}
+[data-appearance=dark] #scene{background:linear-gradient(#330709,#551510 55%,#723114)}
+[data-appearance=dark] #scene:before{filter:brightness(.52) saturate(.8)}
+#air,#petals{position:absolute;pointer-events:none;inset:0;width:100%;height:100%}
+#air{z-index:-1}
+#tools,#frame{max-width:960px;margin:auto}
+#tools,#tools>div,.tag,#tools button,.head h1,.quick,.settings label,.panel-title{display:flex;align-items:center}
+#tools{height:72px;text-shadow:0 1px 6px #41000050;justify-content:space-between;color:#fff5dd;position:relative;z-index:5;gap:6px}
+#tools>div{gap:6px}
+.tag{gap:9px;letter-spacing:1px;font-weight:600;font-size:17px}
+.tag svg{color:#f9dca2}
+#tools button{border-radius:8px;min-height:34px;min-width:34px;padding:0 10px;font-size:13px;white-space:nowrap;justify-content:center}
+#tools button:hover,#tools button[aria-expanded=true]{background:#ffffff26}
+#tools .group{display:flex;padding:3px;background:#4d090959;border-radius:11px;margin-right:4px;border:1px solid #d4ebff2b}
+#tools .group button{padding:0 15px;color:#ffe6bd}
+#tools .group button[aria-pressed=true]{background:#fff4dd;color:#822417;font-weight:600}
+#frame{height:var(--frame-height,714px);overflow:auto;scrollbar-width:none;border-radius:16px;box-shadow:0 12px 48px #08233738,0 0 0 1px #e1f4ff44;position:relative;background:var(--surface)}
+#demo.colors{--surface:#fffdf9;--brand:#b32618;--fg:#372720;--link:#984026;--hover:#fbebe1;--bubble:#faf3eb;--line:#f0e4d8;--soft:#f6ece2;--muted:#77645b;--green:#c25032;--blue:#c58d35}
+[data-appearance=dark] #demo.colors{--surface:#281d1e;--fg:#faf0e1;--brand:#ffb890;--link:#f0bb87;--hover:#512927;--bubble:#382728;--line:#503331;--soft:#492f2c;--muted:#ccafa0;--green:#ff9670;--blue:#e9b35a}
+#demo.colors .thread{--nick:var(--link)}
+#demo:not(.land) #scene{background:var(--soft)}
+#demo:not(.land) #scene:before,#demo:not(.land) .village,#demo:not(.land) #air{display:none}
+#demo:not(.land) #tools{color:var(--fg)}
+#demo:not(.land) .tag svg{color:var(--link)}
+#demo:not(.land) #tools .group{background:var(--line)}
+#demo:not(.land) #tools .group button{color:var(--muted)}
+#demo:not(.land) #tools .group button[aria-pressed=true]{background:var(--surface);color:var(--fg)}
+#demo:not(.land) #frame{box-shadow:0 0 0 1px var(--line),0 8px 38px #183a4510}
+#demo:not(.land) #tools button:hover{background:var(--line)}
+#page{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.sidebar{display:flex;flex-direction:column;padding-top:48px;padding-bottom:0}
+nav{width:100%}
+.village{flex:1;margin:18px calc(-1 * clamp(14px,2.3cqi,22px)) 0;min-height:100px;max-height:205px;background-size:auto 100%;background-position:16% 100%;mask-image:linear-gradient(transparent,#000 65%)}
+.sidebar:after{content:"";height:1px}
+.sidebar .spacer{margin-top:auto}
+.profile{position:relative;grid-row:span 2;border-radius:50%;display:block}
+#demo.badge .profile{box-shadow:0 0 0 2px #ffe1a1,0 0 0 4px #c22d19}
+#charm{position:absolute;width:45%;right:-11%;bottom:-7%;filter:drop-shadow(1px 2px 2px #5c16012e);transform-origin:center}
+#demo:not(.badge) :is(#charm,.seal),#demo:not(.silk) .lanterns,#demo:not(.plum) #branch,#demo:not(.petals) #petals{display:none}
+.cover{position:relative;isolation:isolate;overflow:hidden}
+#branch{position:absolute;width:clamp(126px,25%,190px);top:-2px;left:-2px;pointer-events:none;filter:drop-shadow(0 1px 1px #6c0e0b24)}
+.lanterns{position:absolute;top:0;right:3%;width:18.5%;height:88%;display:flex;align-items:flex-start;gap:3%}
+.lanterns button{display:block;width:56%;height:100%;transform-origin:50% 0;position:relative}
+.lanterns .small-lamp{width:41%;height:73%}
+.lanterns svg{width:100%;height:100%;overflow:visible;pointer-events:none}
+.lanterns button:hover .inner{opacity:.9}
+.lanterns button:focus-visible{outline-offset:-4px}
+#pyro{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.seal{font:600 16px/1 KaiTi,STKaiti,serif;color:#c33424;border:1.5px solid currentColor;outline:1px solid currentColor;outline-offset:1px;border-radius:4px;padding:2px;transform:rotate(-8deg)}
+[data-appearance=dark] .seal{color:#ffad7e}
+@media(prefers-reduced-motion:no-preference){
+ .lanterns svg{animation:sway 4.7s ease-in-out infinite alternate;transform-origin:50% 0}
+ .lanterns .small-lamp svg{animation-duration:3.8s;animation-delay:-4s}
+ .inner{animation:lit 2.6s ease-in-out infinite alternate}
+ .small-lamp .inner{animation-delay:-2s}
+ .tassel{animation:sway 2.35s ease-in-out infinite alternate;transform-origin:50px 119px}
+ .small-lamp .tassel{animation-delay:-1.3s}
+}
+@keyframes sway{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
+@keyframes lit{from{opacity:.16}to{opacity:.75}}
+.head h1{gap:10px}
+.quick{gap:6px}
+.quick button{width:33px;height:34px;color:var(--link);border-radius:7px}
+.quick button:hover{background:var(--soft)}
+.quick button[aria-pressed=true],.likeNames svg{color:#cd4850}
+.quick button[aria-pressed=true] svg,.liked .likeNames svg{fill:currentColor}
+.images button:hover img{transform:scale(1.04)}
+#frame .images img,.zoom img{max-width:none;width:300%;height:100%;flex:none;transform-origin:center}
+.images button,.zoom{display:flex;justify-content:flex-start}
+.images button:nth-child(2),.zoom[data-pos="1"]{justify-content:center}
+.images button:nth-child(3),.zoom[data-pos="2"]{justify-content:flex-end}
+#frame .images img{object-fit:fill}
+#frame .images button{border-radius:7px}
+.comment-avatar{background:var(--line)}
+.reply{display:flex;gap:8px;margin-top:13px}
+.reply input,.searchbar{min-width:0;flex:1;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 10px}
+.reply button{font-weight:600;color:var(--link)}
+#extras{text-shadow:none;position:absolute;right:0;top:calc(100% - 9px);width:min(275px,100%);border:1px solid var(--line);color:var(--fg);background:var(--surface);border-radius:14px;box-shadow:0 10px 38px #0d273533;padding:11px 16px 14px}
+.panel-title,.settings label{justify-content:space-between;min-height:39px}
+.settings label{cursor:pointer}
+.settings input{appearance:none;margin:0;width:35px;height:21px;border-radius:20px;background:var(--line);cursor:pointer}
+.settings input:checked{background:#c23f2a}
+.settings input:before{display:block;content:"";width:15px;height:15px;margin:3px;border-radius:50%;background:white;box-shadow:0 1px 2px #0002;transition:transform .18s}
+.settings input:checked:before{transform:translateX(14px)}
+#tools #extras button{color:var(--link);padding:0}
+#tools #extras button:hover{color:var(--brand)}
+#resetCover{width:100%;margin-top:8px;border-top:1px solid var(--line);padding-top:8px!important}
+dialog{max-width:calc(100% - 36px);width:370px;border:0;border-radius:16px;color:var(--fg);background:var(--surface);padding:16px 20px;box-shadow:0 15px 40px #0002}
+dialog::backdrop{background:#06162380;backdrop-filter:blur(5px)}
+dialog .panel-title{margin-bottom:10px;font-size:16px}
+dialog button{min-height:38px;color:var(--link)}
+dialog .entry,.searchbar{width:100%;justify-content:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.searchbar{padding:9px 10px;margin-bottom:12px}
+#photo{padding:0;width:min(600px,87vw);overflow:hidden}
+.zoom{aspect-ratio:1;overflow:hidden;width:100%;cursor:zoom-out}
+.zoom img{object-fit:fill}
+.spark{position:fixed;z-index:15;pointer-events:none;color:#f3bd54;font-size:20px;text-shadow:0 1px 2px #0001}
+#end{padding:22px 0 28px;color:var(--muted);text-align:center;font-size:13px}
+#toast{position:absolute;bottom:30px;z-index:6;left:50%;transform:translateX(-50%);width:max-content;max-width:94%;border-radius:22px;padding:9px 18px;color:white;background:#8d2019f2;pointer-events:none}
+@media(max-width:990px){
+ #scene{padding-inline:3vw}
+ #tools{height:62px}
+}
+@media(max-width:665px){
+ #scene{padding:0 10px 24px}
+ #frame{overflow:auto;scrollbar-width:none;border-radius:13px}
+ #tools{height:56px;gap:1px}
+ .tag{font-size:15px;gap:5px}
+ #tools button{padding:0 7px}
+ #tools .group button{padding:0 11px;min-height:30px}
+ #tools>div{gap:2px}
+ #tools .label{display:none}
+}
+@media(max-width:355px){.tag{font-size:0;gap:0}#tools .group button{padding:0 8px}}
+@container screen (max-width:610px){
+ .sidebar{padding:21px var(--gap) 8px}
+ #charm{width:51%;right:-10%;bottom:-11%}
+ .bio{column-gap:14px}
+ .village,.spacer{display:none}
+ #frame [data-appearance]{top:22px}
+ .topics{position:absolute;top:100%;right:10px;max-height:300px;z-index:4}
+ .seal{font-size:13px}
+ .lanterns{width:23%;height:89%;right:2%}
+ #branch{width:32%}
+ #frame .images{max-width:375px}
+}
+</style>
+</head>
+<body>
+<div id="demo" class="land petals silk plum badge colors">
+<div id="scene">
+<canvas id="air" aria-hidden="true"></canvas>
+<header id="tools">
+ <span class="tag"><i data-icon="flower" data-size="21"></i>春节</span>
+ <div>
+  <div class="group" aria-label="装饰模式"><button id="simple" aria-pressed="false">简约</button><button id="rich" aria-pressed="true">沉浸</button></div>
+  <button id="launch" title="放烟花" aria-label="放烟花"><i data-icon="sparkles"></i><span class="label">放烟花</span></button>
+  <button id="pick" title="试用本地封面" aria-label="试用本地封面"><i data-icon="image-plus"></i><span class="label">试用封面</span></button>
+  <input type="file" accept="image/*" id="file" hidden>
+  <button id="prefs" aria-controls="extras" aria-expanded="false" title="装饰设置" aria-label="装饰设置"><i data-icon="sliders-horizontal"></i><span class="label">装饰设置</span></button>
+ </div>
+ <section class="settings" id="extras" hidden>
+  <div class="panel-title"><strong>新春装饰</strong><button id="reset">恢复预设</button></div>
+  <label>江南灯市背景<input type="checkbox" value="land" checked></label>
+  <label>新春配色<input type="checkbox" value="colors" checked></label>
+  <label>福字挂饰与春印<input type="checkbox" value="badge" checked></label>
+  <label>封面灯笼<input type="checkbox" value="silk" checked></label>
+  <label>封面梅枝<input type="checkbox" value="plum" checked></label>
+  <label>飘落花瓣<input type="checkbox" value="petals" checked></label>
+  <button id="resetCover" hidden>恢复纸飞机封面</button>
+ </section>
+</header>
+<main id="frame"><div id="layout">
+<aside><div class="sidebar">
+ <button data-appearance id="mode" aria-label="切换夜间模式"><i data-icon="moon" data-size="19"></i></button>
+ <div class="bio">
+  <button class="profile" aria-label="新春祝福">
+   <img class="face" src="../SimpleStar/media/avatar.svg" alt="阿屿">
+   <svg id="charm" viewBox="0 0 54 54" aria-hidden="true">
+    <rect x="9" y="9" width="36" height="36" rx="4" transform="rotate(45 27 27)" stroke="#f6bd58" stroke-width="2" fill="#cd2516"/>
+    <rect x="12" y="12" width="30" height="30" rx="3" transform="rotate(45 27 27)" stroke="#ffcd69" stroke-width="1" fill="none"/>
+    <text x="27" y="35" fill="#ffdf7e" font-family="KaiTi,STKaiti,serif" font-weight="bold" text-anchor="middle" font-size="23">福</text>
+   </svg>
+  </button>
+  <strong>阿屿</strong><p>写代码，也写生活。</p>
+ </div>
+ <nav aria-label="博客导航">
+  <button id="home" aria-current="page"><i data-icon="house"></i>首页</button>
+  <button data-view="归档"><i data-icon="archive"></i>归档</button>
+  <button data-view="搜索"><i data-icon="search"></i>搜索</button>
+  <button id="more" class="menu-toggle" aria-expanded="false"><i data-icon="ellipsis"></i>更多</button>
+ </nav>
+ <div class="topics">
+  <button data-view="友人帐"><i data-icon="users"></i>友人帐</button>
+  <button data-view="关于"><i data-icon="user"></i>关于</button>
+  <button class="toggle-topics" aria-expanded="true"><i data-icon="book-open"></i>文章分类<i data-icon="chevron-right"></i></button>
+  <div class="children"><button data-category="日常随笔"><span class="dot daily"></span>日常随笔</button><button data-category="技术手记"><span class="dot"></span>技术手记</button></div>
+ </div>
+ <div class="spacer"></div><div class="village" aria-hidden="true"></div>
+</div></aside>
+<section id="page" aria-label="博客内容">
+ <div class="cover"><img id="cover" src="../SimpleStar/media/cover.svg" alt="博客封面">
+  <canvas id="pyro" aria-hidden="true"></canvas>
+  <svg id="branch" viewBox="0 0 220 119" aria-hidden="true">
+ <defs>
+  <g id="bloom">
+   <g stroke="#bd2421" stroke-width=".7">
+    <ellipse rx="5.6" ry="7" cy="-6" fill="#e33436"/>
+    <ellipse rx="5.5" ry="7" cy="-6" transform="rotate(72)" fill="#ed4c44"/>
+    <ellipse rx="5.6" ry="7" cy="-6" transform="rotate(144)" fill="#df2728"/>
+    <ellipse rx="5.6" ry="7" cy="-6" transform="rotate(216)" fill="#f55746"/>
+    <ellipse rx="5.5" ry="7" cy="-6" transform="rotate(288)" fill="#cf2027"/>
+   </g>
+   <g stroke="#ffbf46" fill="none" stroke-width="1"><path d="M0-6L0 6M-5-3L5 3M-5 3L5-3"/></g>
+   <g fill="#ffe092"><circle r="2.8"/><circle cy="-6" r="1.3"/><circle cx="5" cy="-3" r="1.3"/><circle cx="-5" cy="3" r="1.3"/><circle cx="5" cy="3" r="1.3"/></g>
+  </g>
+ </defs>
+ <g fill="#48211f">
+  <path d="M-9-4L19-1 30 13 54 18 81 37 110 36 130 29 167 37 189 29 212 34 190 31 168 40 130 33 110 42 80 44 51 28 25 24-5 15Z"/>
+  <path d="M10 12L26 29 31 53 59 76 89 79 106 92 119 95 105 94 87 83 56 81 24 59 16 31Z"/>
+  <path d="M55 78L62 61 61 49 65 60 60 81ZM73 36L79 16 98 5 106-2 107 1 98 8 83 19 80 40ZM105 40L134 60 154 62 170 77 153 65 131 63 101 43ZM144 34L166 14 184 10 168 16 150 36ZM26 52L17 78 21 100 14 78 21 54Z"/>
+ </g>
+ <g fill="#ac1826"><circle cx="193" cy="30" r="4"/><circle cx="170" cy="77" r="3"/><circle cx="84" cy="79" r="4"/><circle cx="19" cy="98" r="4"/><circle cx="66" cy="59" r="3"/><circle cx="98" cy="7" r="4"/></g>
+ <use href="#bloom" transform="translate(15 15) rotate(45) scale(1.28)"/>
+ <use href="#bloom" transform="translate(30 31) rotate(90) scale(0.84)"/>
+ <use href="#bloom" transform="translate(48 18) rotate(144) scale(1.2)"/>
+ <use href="#bloom" transform="translate(23 56) rotate(69) scale(1.1)"/>
+ <use href="#bloom" transform="translate(38 69) rotate(114) scale(0.65)"/>
+ <use href="#bloom" transform="translate(62 79) rotate(186) scale(1.05)"/>
+ <use href="#bloom" transform="translate(79 36) rotate(237) scale(1.06)"/>
+ <use href="#bloom" transform="translate(88 22) rotate(264) scale(0.72)"/>
+ <use href="#bloom" transform="translate(109 40) rotate(327) scale(0.72)"/>
+ <use href="#bloom" transform="translate(133 31) rotate(399) scale(0.97)"/>
+ <use href="#bloom" transform="translate(145 63) rotate(435) scale(0.66)"/>
+ <use href="#bloom" transform="translate(167 16) rotate(501) scale(0.7)"/>
+ <use href="#bloom" transform="translate(168 40) rotate(504) scale(0.5)"/>
+ <use href="#bloom" transform="translate(108 91) rotate(324) scale(0.55)"/>
+ <use href="#bloom" transform="translate(11 81) rotate(33) scale(0.82)"/>
+</svg>
+  <canvas id="petals" aria-hidden="true"></canvas>
+  <div class="lanterns">
+   <button class="small-lamp" aria-label="摇一摇小灯笼，收下祝福"><svg viewBox="0 0 100 183" preserveAspectRatio="xMidYMin meet" aria-hidden="true">
+ <defs>
+  <radialGradient id="silkA" cx=".45" cy=".42" r=".59">
+   <stop stop-color="#ff9a38"/><stop offset=".4" stop-color="#fc4424"/><stop offset=".8" stop-color="#d11714"/><stop offset="1" stop-color="#900f0c"/>
+  </radialGradient>
+  <linearGradient id="brassA"><stop stop-color="#ac5a14"/><stop offset=".26" stop-color="#ffdc79"/><stop offset=".5" stop-color="#fff1a6"/><stop offset=".86" stop-color="#ed952b"/><stop offset="1" stop-color="#9f4e0d"/></linearGradient>
+  <radialGradient id="flameA"><stop stop-color="#fff3a7"/><stop offset="1" stop-color="#ff9622" stop-opacity="0"/></radialGradient>
+ </defs>
+ <path stroke="#771607" stroke-width="2.5" d="M50-10V40"/>
+ <circle cx="50" cy="21" r="4" fill="url(#brassA)"/>
+ <g fill="url(#brassA)" stroke="#924310" stroke-width=".9">
+  <rect x="34" y="31" width="32" height="9" rx="2"/>
+  <rect x="34" y="109" width="32" height="9" rx="2"/>
+ </g>
+ <ellipse cx="50" cy="74" rx="47" ry="37" fill="url(#silkA)" stroke="#ae2012" stroke-width="1.5"/>
+ <ellipse class="inner" cx="50" cy="74" rx="47" ry="36" fill="url(#flameA)"/>
+ <g fill="none" stroke="#ffcb62" stroke-width="1.1">
+  <ellipse cx="50" cy="74" rx="34" ry="37"/><ellipse cx="50" cy="74" rx="18" ry="37"/>
+  <path d="M15 49Q50 40 85 49M15 99Q50 108 85 99M50 37V111" stroke-opacity=".65"/>
+ </g>
+ <path fill="url(#brassA)" d="M31 36H69V40H31ZM31 108H69V112H31ZM36 118H64V127L60 124L56 128L53 124L50 127L47 124L44 128L40 124L36 127Z"/>
+ <g class="tassel">
+  <path stroke="#a52a15" stroke-width="2.5" d="M50 118V147"/>
+  <circle cx="50" cy="134" r="4.4" fill="#e73817" stroke="#f5ae41"/>
+  <path fill="#bb1413" d="M46 144H54L57 178L51 175L48 181L43 178Z"/>
+  <path stroke="#ff6542" stroke-width="2" d="M48 148L47 175M52 148L53 173"/>
+  <rect x="45" y="141" width="10" height="7" rx="2" fill="url(#brassA)"/>
+ </g>
+</svg></button>
+   <button aria-label="摇一摇大灯笼，收下祝福"><svg viewBox="0 0 100 183" preserveAspectRatio="xMidYMin meet" aria-hidden="true">
+ <defs>
+  <radialGradient id="silkB" cx=".45" cy=".42" r=".59">
+   <stop stop-color="#ff9a38"/><stop offset=".4" stop-color="#fc4424"/><stop offset=".8" stop-color="#d11714"/><stop offset="1" stop-color="#900f0c"/>
+  </radialGradient>
+  <linearGradient id="brassB"><stop stop-color="#ac5a14"/><stop offset=".26" stop-color="#ffdc79"/><stop offset=".5" stop-color="#fff1a6"/><stop offset=".86" stop-color="#ed952b"/><stop offset="1" stop-color="#9f4e0d"/></linearGradient>
+  <radialGradient id="flameB"><stop stop-color="#fff3a7"/><stop offset="1" stop-color="#ff9622" stop-opacity="0"/></radialGradient>
+ </defs>
+ <path stroke="#771607" stroke-width="2.5" d="M50-10V40"/>
+ <circle cx="50" cy="21" r="4" fill="url(#brassB)"/>
+ <g fill="url(#brassB)" stroke="#924310" stroke-width=".9">
+  <rect x="34" y="31" width="32" height="9" rx="2"/>
+  <rect x="34" y="109" width="32" height="9" rx="2"/>
+ </g>
+ <ellipse cx="50" cy="74" rx="47" ry="37" fill="url(#silkB)" stroke="#ae2012" stroke-width="1.5"/>
+ <ellipse class="inner" cx="50" cy="74" rx="47" ry="36" fill="url(#flameB)"/>
+ <g fill="none" stroke="#ffcb62" stroke-width="1.1">
+  <ellipse cx="50" cy="74" rx="34" ry="37"/><ellipse cx="50" cy="74" rx="18" ry="37"/>
+  <path d="M15 49Q50 40 85 49M15 99Q50 108 85 99M50 37V111" stroke-opacity=".65"/>
+ </g>
+ <path fill="url(#brassB)" d="M31 36H69V40H31ZM31 108H69V112H31ZM36 118H64V127L60 124L56 128L53 124L50 127L47 124L44 128L40 124L36 127Z"/>
+ <g class="tassel">
+  <path stroke="#a52a15" stroke-width="2.5" d="M50 118V147"/>
+  <circle cx="50" cy="134" r="4.4" fill="#e73817" stroke="#f5ae41"/>
+  <path fill="#bb1413" d="M46 144H54L57 178L51 175L48 181L43 178Z"/>
+  <path stroke="#ff6542" stroke-width="2" d="M48 148L47 175M52 148L53 173"/>
+  <rect x="45" y="141" width="10" height="7" rx="2" fill="url(#brassB)"/>
+ </g>
+</svg></button>
+  </div>
+ </div>
+ <header class="head"><h1><span id="title">最近动态</span>
+ <span aria-hidden="true" class="seal">春</span></h1><span class="count"></span></header>
+ <div id="stream"></div><div id="end">已经到底啦</div>
+</section>
+</div></main>
+<div id="toast" role="status" hidden></div>
+<dialog id="panel"><div class="panel-title"><strong></strong><button aria-label="关闭"><i data-icon="x"></i></button></div><div id="inside"></div></dialog>
+<dialog id="photo"><button class="zoom" aria-label="关闭大图"><img src="media/spring-photos.webp" alt=""></button></dialog>
+</div></div>
+<script src="../SimpleStar/icons.js"></script>
+<script>
+
+const $ = s => document.querySelector(s)
+const all = s => [...document.querySelectorAll(s)]
+const icon = (name, size=17) => '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">'+simpleStarIcons[name]+'</svg>'
+all('[data-icon]').forEach(i=>i.outerHTML = icon(i.dataset.icon,i.dataset.size))
+const demo = $('#demo'), reduced = matchMedia('(prefers-reduced-motion: reduce)')
+const posts = [
+ ['初一','日常随笔','昨晚逛完灯市，回家正好赶上饺子出锅。\n妈说把橘子摆上桌，没想到一下来了俩。', '小满、林一、阿南', '小满','两只橘子，双倍大吉！'],
+ ['除夕','日常随笔','今年的春联是爷爷写的。\n贴完才发现，门框上还有去年没撕干净的一小角。','林一、夏至','夏至','替我给爷爷拜个年！'],
+ ['腊月廿八','技术手记','给博客挂了两盏灯笼。\n试了好几次才发现，穗子比灯笼慢半拍，风就有了。','阿南','阿南','点了一下，收到祝福啦。']
+]
+const captions = ['刚出锅的蒸饺','橘猫和年橘','灯笼下的老街']
+const photos = captions.map((alt,i)=>'<button data-photo="'+i+'"><img src="media/spring-photos.webp" alt="'+alt+'"></button>').join('')
+$('#stream').innerHTML=posts.map(([date,category,body,names,user,comment],i)=>`
+<article class="post" data-area data-category="${category}">
+ <img class="face" src="../SimpleStar/media/avatar.svg" alt="">
+ <div class="body"><strong class="who">阿屿</strong><p class="copy">${body}</p>
+ ${i===0?'<div class="images">'+photos+'</div>':''}
+ <div class="line"><div class="details">${date}<button data-category="${category}"><span class="dot ${i===2?'':'daily'}"></span>${category}</button></div>
+ <div class="quick"><button aria-label="点赞" aria-pressed="false">${icon('heart',18)}</button><button aria-label="评论">${icon('message-circle',18)}</button></div></div>
+ <div class="reactions has-likes"><div class="likeNames"><div>${icon('heart')}<span>${names}</span></div></div>
+ <div class="thread"><div class="comment-row"><span class="comment-avatar">${user[0]}</span><div><div class="comment-meta"><span class="comment-name">${user}</span><time>${date}</time></div><div class="comment-content">${comment}</div></div></div></div></div>
+ <form class="reply" hidden><input maxlength="200" placeholder="写评论，仅本次预览可见" aria-label="评论内容" required><button>发送</button></form>
+ </div>
+</article>`).join('')
+const articles=all('article')
+let timer
+function toast(message){
+ clearTimeout(timer)
+ $('#toast').textContent=message
+ $('#toast').hidden=false
+ timer=setTimeout(()=>$('#toast').hidden=true,2700)
+}
+function burst(el){
+ if(reduced.matches)return
+ const rect=el.getBoundingClientRect()
+ for(let i=0;i<13;i++){
+  const spark=document.createElement('span'), a=i*2.4, d=29+i*3
+  spark.className='spark'
+  spark.setAttribute('aria-hidden','true')
+  spark.textContent=i%3?'✦':'✿'
+  spark.style.left=rect.left+rect.width/2-7+'px'
+  spark.style.top=rect.top+rect.height/2-12+'px'
+  spark.style.color=['#cb4440','#d9a036','#f18050'][i%3]
+  document.body.append(spark)
+  spark.animate([{transform:'scale(.4)'},{transform:'translate('+Math.cos(a)*d+'px,'+(Math.sin(a)*d-20)+'px) scale(.95)',opacity:1,offset:.62},{transform:'translate('+Math.cos(a)*d*1.3+'px,'+(Math.sin(a)*d*1.3-8)+'px) scale(.35)',opacity:0}],{duration:740,easing:'ease-out'}).onfinish=()=>spark.remove()
+ }
+}
+$('.profile').onclick=e=>{
+ if(!reduced.matches)$('#charm').animate([{rotate:'0deg'},{rotate:'-18deg',translate:'0 -10px'},{rotate:'9deg'},{rotate:'0deg'}],{duration:450})
+ burst(e.currentTarget)
+ celebrate();if(!reduced.matches)greet()
+}
+articles.forEach((article,i)=>{
+ const [like,reply]=article.querySelectorAll('.quick button'), form=article.querySelector('form')
+ like.onclick=()=>{
+  const yes=article.classList.toggle('liked')
+  like.setAttribute('aria-pressed',yes)
+  article.querySelector('.likeNames span').textContent=posts[i][3]+(yes?'、我':'')
+  if(yes)burst(like)
+ }
+ reply.onclick=()=>{form.hidden=!form.hidden;if(!form.hidden)form.firstElementChild.focus()}
+ form.onsubmit=e=>{
+  e.preventDefault()
+  const value=form.firstElementChild.value.trim()
+  if(!value)return
+  const row=article.querySelector('.comment-row').cloneNode(true)
+  row.querySelector('.comment-name').textContent=row.querySelector('.comment-avatar').textContent='我'
+  row.querySelector('time').textContent='刚刚'
+  row.querySelector('.comment-content').textContent=value
+  article.querySelector('.thread').append(row)
+  form.reset();form.hidden=true
+ }
+})
+all('[data-photo]').forEach(b=>b.onclick=()=>{
+ $('.zoom').dataset.pos=b.dataset.photo
+ $('.zoom img').alt=captions[b.dataset.photo]
+ $('#photo').showModal()
+})
+all('dialog').forEach(d=>{
+ d.querySelector('button').onclick=()=>d.close()
+ d.onclick=e=>{if(e.target===d)d.close()}
+})
+function toggleMenu(el,open=el.getAttribute('aria-expanded')!=='true'){
+ el.setAttribute('aria-expanded',open)
+ return open
+}
+$('#more').onclick=()=>toggleMenu($('#more'))
+$('.toggle-topics').onclick=e=>$('.children').hidden=!toggleMenu(e.currentTarget)
+function filter(category){
+ let total=0
+ articles.forEach(a=>{
+  a.hidden=!!category&&a.dataset.category!==category
+  if(!a.hidden)total++
+ })
+ $('#title').textContent=category||'最近动态'
+ $('.count').textContent='共 '+total+' 篇文章'
+ $('.cover').hidden=!!category
+ $('#home').toggleAttribute('aria-current',!category)
+ all('.children button').forEach(b=>b.classList.toggle('active',category===b.dataset.category))
+ $('#frame').scrollTop=$('#page').scrollTop=0
+}
+$('#home').onclick=()=>filter()
+all('button[data-category]').forEach(b=>b.onclick=()=>filter(b.dataset.category))
+filter()
+all('[data-view]').forEach(b=>b.onclick=()=>{
+ const name=b.dataset.view, inside=$('#inside')
+ $('#panel strong').textContent=name
+ inside.replaceChildren()
+ if(name==='关于')inside.textContent='我是阿屿。在这里记下写代码、养猫和散步的小事。'
+ else if(name==='友人帐')inside.textContent='小满　林一　阿南　夏至'
+ else{
+  const results=document.createElement('div')
+  function list(key=''){
+   results.replaceChildren()
+   posts.forEach(([date,category,body],i)=>{
+    if(!(body+category).includes(key))return
+    const entry=document.createElement('button')
+    entry.className='entry'
+    entry.textContent=date+'　'+body.split('\n')[0]
+    entry.onclick=()=>{
+     $('#panel').close();filter()
+     articles[i].scrollIntoView({block:'start'})
+    }
+    results.append(entry)
+   })
+   if(!results.childElementCount)results.textContent='没有找到相关动态'
+  }
+  if(name==='搜索'){
+   const input=document.createElement('input')
+   input.className='searchbar';input.placeholder='搜索动态';input.autofocus=true
+   input.oninput=()=>list(input.value.trim())
+   inside.append(input)
+  }
+  inside.append(results);list()
+ }
+ $('#panel').showModal()
+})
+$('#mode').onclick=()=>{
+ const dark=document.documentElement.dataset.appearance!=='dark'
+ document.documentElement.dataset.appearance=dark?'dark':'light'
+ $('#mode').innerHTML=icon(dark?'sun':'moon',19)
+ $('#mode').setAttribute('aria-label',dark?'切换日间模式':'切换夜间模式')
+}
+const original=$('#cover').src
+let temporary
+function setCover(url){
+ $('#cover').src=url||original
+ if(temporary)URL.revokeObjectURL(temporary)
+ temporary=url
+ $('#resetCover').hidden=!url
+ filter()
+}
+$('#pick').onclick=()=>$('#file').click()
+$('#file').onchange=e=>{
+ const file=e.target.files[0]
+ if(!file)return
+ e.target.value=''
+ const url=URL.createObjectURL(file), test=new Image()
+ test.onload=()=>setCover(url)
+ test.onerror=()=>{URL.revokeObjectURL(url);toast('图片无法打开，请重选封面')}
+ test.src=url
+}
+$('#resetCover').onclick=()=>setCover()
+const prefs=$('#prefs')
+function settings(open){$('#extras').hidden=!toggleMenu(prefs,open)}
+prefs.onclick=()=>settings()
+document.addEventListener('click',e=>{
+ if(!e.target.closest('#prefs,#extras'))settings(false)
+ if(!e.target.closest('#more,.toggle-topics'))toggleMenu($('#more'),false)
+})
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){settings(false);toggleMenu($('#more'),false)}
+})
+let full=true
+const options=all('.settings input')
+function apply(){
+ options.forEach(o=>demo.classList.toggle(o.value,o.checked))
+ resize()
+}
+function preset(rich){
+ full=rich
+ $('#rich').setAttribute('aria-pressed',rich)
+ $('#simple').setAttribute('aria-pressed',!rich)
+ options.forEach(o=>o.checked=rich||!['land','plum','petals'].includes(o.value))
+ apply()
+}
+$('#simple').onclick=()=>preset(false)
+$('#rich').onclick=()=>preset(true)
+$('#reset').onclick=()=>preset(full)
+options.forEach(o=>o.onchange=apply)
+
+const air=$('#air'),petals=$('#petals'),pyro=$('#pyro')
+const sheets=[air,petals,pyro].map(canvas=>({canvas,ctx:canvas.getContext('2d')}))
+let raf,last=0,rockets=[],greetingIndex=0
+const blessings=['新春快乐，愿你岁岁平安。','灯火可亲，家人闲坐。','愿新岁有趣，有盼，有人团圆。','一岁一欢喜，万事皆胜意。']
+function greet(){
+ toast(blessings[greetingIndex++%blessings.length])
+}
+function celebrate(){
+ if(reduced.matches){greet();return}
+ if($('.cover').hidden)filter()
+ $('#frame').scrollTop=$('#page').scrollTop=0
+ const start=performance.now()
+ rockets=[.35,.69,.52,.21,.77].map((x,i)=>({
+  x,y:[.41,.27,.45,.48,.35][i],start:start+i*380,
+  color:['#ff633b','#ffca3f','#d62330','#ed623d','#fb972b'][i],
+  rays:Array.from({length:50},(_,j)=>({
+   angle:Math.PI*2*j/50+Math.random()*.06,
+   size:.48+Math.random()*.52,life:.65+Math.random()*.35
+  }))
+ }))
+ resize()
+}
+$('#launch').onclick=celebrate
+all('.lanterns button').forEach(b=>b.onclick=()=>{
+ if(!reduced.matches){
+  b.animate([{rotate:'0deg'},{rotate:'13deg'},{rotate:'-8deg'},{rotate:'4deg'},{rotate:'0deg'}],{duration:1050,easing:'ease-in-out'})
+ }
+ greet()
+})
+function resize(){
+ cancelAnimationFrame(raf)
+ for(const sheet of sheets){
+  const {canvas,ctx}=sheet, w=canvas.clientWidth, h=canvas.clientHeight
+  sheet.w=w;sheet.h=h
+  if(!w||!h)continue
+  const r=Math.min(2,devicePixelRatio)
+  canvas.width=w*r;canvas.height=h*r;ctx.scale(r,r)
+  if(canvas===pyro)continue
+  const count=canvas===air?Math.floor(w*h/7100):Math.round(w*(full ? .042 : .021))
+  sheet.dots=Array.from({length:count},()=>({x:Math.random()*w,y:Math.random()*h,r:.8+Math.random()*1.6,p:Math.random()*6.28}))
+ }
+ last=0;paint(performance.now())
+}
+function fireworks(ctx,w,h,now){
+ if(reduced.matches)rockets=[]
+ rockets=rockets.filter(r=>now-r.start<1550)
+ ctx.lineCap='round'
+ for(const r of rockets){
+  const age=now-r.start,x=w*r.x,y=h*r.y
+  if(age<0)continue
+  if(age<360){
+   const tip=h+(y-h)*(1-(1-age/360)**2)
+   ctx.fillStyle=r.color
+   for(let j=0;j<9;j++){
+    ctx.globalAlpha=1-j/9
+    ctx.beginPath();ctx.arc(x,tip+j*3,1.9-j*.16,0,7);ctx.fill()
+   }
+   continue
+  }
+  const t=(age-360)/1190
+  const radius=Math.min(h*.46,w*.18)
+  for(const ray of r.rays){
+   const u=t/ray.life
+   if(u>=1)continue
+   const a=ray.angle,extent=radius*ray.size,dx=Math.cos(a)*extent,dy=Math.sin(a)*extent
+   const head=1-(1-u)**3,tail=1-(1-Math.max(0,u-.12))**3
+   const px=x+dx*head,py=y+dy*head+radius*.52*u*u
+   ctx.globalAlpha=Math.min(1,2*(1-u))
+   ctx.strokeStyle=r.color;ctx.lineWidth=1.6*(1-u)+.4
+   ctx.beginPath();ctx.moveTo(x+dx*tail,y+dy*tail+radius*.52*Math.max(0,u-.12)**2);ctx.lineTo(px,py);ctx.stroke()
+   ctx.fillStyle='#fff1a8'
+   ctx.beginPath();ctx.arc(px,py,1.6-u,0,7);ctx.fill()
+  }
+ }
+ ctx.globalAlpha=1
+}
+function paint(now){
+ const dt=last?Math.min(65,now-last)/1000:0
+ last=now
+ let active=false
+ for(const {canvas,ctx,w,h,dots} of sheets){
+  if(!w||!h)continue
+  if(canvas===pyro){
+   if(rockets.length){ctx.clearRect(0,0,w,h);fireworks(ctx,w,h,now);active=true}
+   continue
+  }
+  active=true;ctx.clearRect(0,0,w,h)
+  const outside=canvas===air
+  for(const d of dots){
+   const angle=now*.001+d.p
+   d.y=(d.y+dt*(outside?-6:9)*d.r+h+10)%(h+10)
+   const x=(d.x+Math.sin(angle)*12+w)%w
+   ctx.globalAlpha=outside ? .55+.4*Math.cos(angle):.58+.3*Math.sin(angle)
+   ctx.fillStyle=outside?'#ffdf8d':d.p<3.8?'#da2531':'#eda321'
+   ctx.beginPath()
+   if(outside)ctx.arc(x,d.y-5,d.r*.68,0,Math.PI*2)
+   else ctx.ellipse(x,d.y-5,d.r*1.95,d.r*(.4+.56*Math.abs(Math.sin(angle))),angle,0,Math.PI*2)
+   ctx.fill()
+  }
+ }
+ if(active&&!reduced.matches&&!document.hidden)raf=requestAnimationFrame(paint)
+}
+reduced.addEventListener('change',resize)
+document.addEventListener('visibilitychange',resize)
+const observer=new ResizeObserver(resize)
+observer.observe($('#scene'))
+observer.observe($('.cover'))
+function fit(){
+ if(window.self!==window.top)return
+ const space=innerHeight-$('#tools').offsetHeight-parseFloat(getComputedStyle($('#scene')).paddingBottom)
+ demo.style.setProperty('--frame-height',Math.max(480,space)+'px')
+}
+addEventListener('resize',fit);fit();resize()
+</script>
+</body>
+</html>

@@ -263,6 +263,7 @@
   function mountPage() {
     pageLifetime?.abort();
     pageLifetime = new AbortController();
+    window.simpleStarFestival?.(page, pageLifetime.signal);
     simpleStarMotion.bindBackTop(page, pageLifetime.signal);
     observeFeed(page);
     fallbackImages(page);

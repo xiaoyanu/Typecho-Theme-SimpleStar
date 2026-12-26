@@ -9,6 +9,7 @@ if (!defined('__TYPECHO_ROOT_DIR__')) {
 }
 
 require_once __DIR__ . '/icons.php';
+require_once __DIR__ . '/festival.php';
 
 function simpleStarAssetTime(): string
 {
@@ -122,7 +123,7 @@ JSON,
         'lines' => '6',
         'images' => '9',
         'commentLimit' => '5',
-    ];
+    ] + simpleStarFestivalDefaults();
 }
 
 function simpleStarValidUrl($url): bool

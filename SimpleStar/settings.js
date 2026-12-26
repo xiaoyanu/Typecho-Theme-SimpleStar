@@ -16,6 +16,7 @@ const ThemePreview=(()=>{
   ],
   friendsIntro:'## 友链申请\n\n欢迎交换友情链接，请先介绍一下你的网站。',
   commentOrder:'asc',commentLimit:5,
+  festivalMode:'off',festivalName:'spring',blogBirthday:'',siteFounded:'',
   mode:'light',assetSource:'local',cdnCore:'',cdnLightbox:'',cdnVideo:'',cdnCss:'',cdnHighlight:'',cdnAPlayer:'',cdnMeting:'',layout:'stream',showTitle:true,showCover:true,cover:'',autoPage:false,pageSize:3,characters:100,lines:6,images:9
  };
  function validUrl(value){

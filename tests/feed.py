@@ -182,13 +182,20 @@ class Touch(SiteTest):
         self.login("options-theme.php")
         self.page.set_viewport_size({"width": 320, "height": 568})
         expect(self.find("#editor")).to_be_visible()
-        positions = self.find(".tabs button").evaluate_all(
+        positions = self.find(".tabs button, #togglePreview").evaluate_all(
             "buttons => buttons.map(button => button.getBoundingClientRect().top)")
-        self.assertEqual(positions.count(positions[-1]), 3)
+        self.assertEqual(len(positions), 9)
+        # 八个分区和预览按钮按 3 × 3 排列，预览图标略矮。
+        for start in (0, 3, 6):
+            row = positions[start:start + 3]
+            self.assertLess(max(row) - min(row), 6)
+        self.assertGreater(positions[6] - positions[0], 70)
         expect(self.find("#togglePreview")).to_be_in_viewport()
         self.check_inputs("#site .text input, #site textarea", 6)
         self.find('#editor [aria-controls="display"]').tap()
         self.check_inputs("#display .text input, #display .numbers input", 5)
+        self.find('#editor [aria-controls="festivals"]').tap()
+        self.check_inputs('#festivals .text input, #festivalName', 3)
         self.find('#editor [aria-controls="comments"]').tap()
         self.check_inputs('#comments [name="commentLimit"]', 1)
         self.find('#editor [aria-controls="assets"]').tap()
@@ -304,6 +311,105 @@ class Touch(SiteTest):
 
 
 class Feed(SiteTest):
+    def test_festival_preview_and_saved_schedule(self):
+        self.assertNotIn("festival.js", self.initial)
+        self.assertNotIn("festival.css", self.initial)
+        self.page.goto(HOME + "?simplestar_festival=christmas", wait_until="domcontentloaded")
+        self.assertIsNone(self.find("html").get_attribute("data-festival"))
+        self.login("options-theme.php")
+        editor = self.find("#editor")
+        tab = editor.locator('[aria-controls="festivals"]')
+        tab.click()
+        today = self.find("#simplestar-settings").get_attribute("data-today")[5:]
+        mode = lambda value: editor.locator(f'[name=festivalMode][value="{value}"]')
+        selected = editor.locator("#festivalName")
+        birthday = editor.locator("[name=blogBirthday]")
+        founded = editor.locator("[name=siteFounded]")
+        save = editor.locator('[type="submit"]')
+
+        def submit():
+            with self.page.expect_navigation():
+                save.click()
+            expect(tab).to_have_attribute("aria-pressed", "true")
+
+        def settings():
+            self.page.goto(HOME + "admin/options-theme.php#festivals", wait_until="domcontentloaded")
+            expect(tab).to_have_attribute("aria-pressed", "true")
+
+        try:
+            expect(mode("off")).to_be_checked()
+            self.assertEqual(editor.locator("#festivalDays input").count(), 12)
+            selected.select_option("christmas")
+            with self.page.expect_popup() as opened:
+                editor.locator("#festivalPreview").click()
+            preview = opened.value
+            expect(preview.locator(".ss-garland .lamp").first).to_be_visible()
+            expect(preview.locator(".ss-hat")).to_be_visible()
+            lights = preview.locator(".ss-garland")
+            animations = "el=>el.getAnimations({subtree:true}).length"
+            self.assertGreater(lights.evaluate(animations), 0)
+            preview.goto(HOME + "?simplestar_festival=christmas&parts=right,badge,effects", wait_until="domcontentloaded")
+            expect(lights).to_be_visible()
+            self.assertEqual(lights.evaluate(animations), 0)
+            preview.locator(".ss-avatar").click()
+            expect(preview.locator(".ss-wish")).to_be_visible()
+            preview.close()
+            mode("auto").check()
+            birthday.fill("02-30")
+            save.click()
+            expect(editor.locator("#blogBirthdayError")).to_be_visible()
+            birthday.fill(today)
+            founded.fill("2000-" + today)
+            editor.locator('[aria-controls="display"]').click()
+            editor.locator('[name=cover]').fill('/usr/uploads/test/workspace.webp')
+            tab.click()
+            submit()
+            expect(birthday).to_have_value(today)
+            expect(founded).to_have_value("2000-" + today)
+            self.page.goto(HOME, wait_until="domcontentloaded")
+            expect(self.find("html")).to_have_attribute("data-festival", "birthday")
+            expect(self.find(".cover > img")).to_have_attribute("src", "/usr/uploads/test/workspace.webp")
+            self.assertNotIn("2000-" + today, self.page.content())
+            settings()
+            editor.locator("#festivalDays [value=birthday]").uncheck()
+            editor.locator("#minimal").click()
+            submit()
+            self.page.goto(HOME, wait_until="domcontentloaded")
+            expect(self.find("html")).to_have_attribute("data-festival", "anniversary")
+            expect(self.find(".ss-left,.ss-air")).to_have_count(0)
+            settings()
+            mode("manual").check()
+            selected.select_option("spring")
+            editor.locator("#immersive").click()
+            submit()
+            self.page.goto(HOME, wait_until="domcontentloaded")
+            expect(self.find(".ss-lanterns button")).to_have_count(2)
+            self.find(".ss-lanterns button").first.click()
+            expect(self.find(".ss-wish")).to_be_visible()
+            self.find(".sidebar nav a").nth(1).click()
+            expect(self.find(".cover")).to_have_count(0)
+            self.find(".sidebar nav a").first.click()
+            expect(self.find(".ss-lanterns")).to_have_count(1)
+            expect(self.find(".ss-air")).to_have_count(1)
+            expect(self.find(".ss-avatar")).to_have_count(1)
+            self.page.emulate_media(reduced_motion="reduce")
+            self.assertEqual(self.find(".ss-lanterns").evaluate("el=>el.getAnimations({subtree:true}).length"), 0)
+        finally:
+            settings()
+            mode("auto").check()
+            editor.locator("#festivalDays [value=birthday]").check()
+            mode("off").check()
+            selected.select_option("spring")
+            birthday.fill("")
+            founded.fill("")
+            editor.locator("#immersive").click()
+            editor.locator('[aria-controls="display"]').click()
+            editor.locator('[name=cover]').fill("")
+            tab.click()
+            submit()
+        self.page.goto(HOME, wait_until="domcontentloaded")
+        expect(self.find(".ss-avatar, .ss-air")).to_have_count(0)
+
     def test_article_title_links_to_detail_page(self):
         post = self.find("#post-3")
         title = post.locator(".article-title")

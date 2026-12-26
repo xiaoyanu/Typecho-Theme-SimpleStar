@@ -9,6 +9,7 @@ use Typecho\Response;
 use Typecho\Validate;
 use Typecho\Widget\Helper\Form;
 use Typecho\Widget\Helper\Form\Element\Radio;
+use Typecho\Widget\Helper\Form\Element\Select;
 use Typecho\Widget\Helper\Form\Element\Text;
 use Typecho\Widget\Helper\Form\Element\Textarea;
 use Typecho\Widget\Helper\Layout;
@@ -149,6 +150,24 @@ function simpleStarAddSettings(Form $form): void
             $message
         ));
     }
+    $mode = new Radio('festivalMode', ['off' => '关闭', 'auto' => '自动切换', 'manual' => '手动指定'], $defaults['festivalMode'], '节日主题');
+    $form->addInput($mode->addRule('required', '请选择启用方式。')->addRule('enum', '启用方式无效。', ['off', 'auto', 'manual']));
+    $festival = new Select('festivalName', SIMPLESTAR_FESTIVALS, $defaults['festivalName'], '指定节日');
+    $form->addInput($festival->addRule('required', '请选择节日。')->addRule('enum', '节日无效。', array_keys(SIMPLESTAR_FESTIVALS)));
+    foreach ([
+        'festivalDays' => ['启用的节日', array_keys(SIMPLESTAR_FESTIVALS)],
+        'festivalParts' => ['节日装饰', SIMPLESTAR_DECORATIONS],
+    ] as $key => [$label, $allowed]) {
+        $input = new Text($key, null, $defaults[$key], $label, '英文逗号分隔，全部关闭填 none。');
+        $form->addInput($input->addRule('required', "请填写{$label}。")
+            ->addRule(static fn($v) => simpleStarFestivalList($v, $allowed), "{$label}选项无效。"));
+    }
+    foreach (['blogBirthday' => '博主生日', 'siteFounded' => '建站时间'] as $key => $label) {
+        $birthday = $key === 'blogBirthday';
+        $format = $birthday ? 'MM-DD' : 'YYYY-MM-DD';
+        $input = new Text($key, null, '', $label, "公历 {$format}，留空不自动启用。");
+        $form->addInput($input->addRule(static fn($v) => simpleStarValidFestivalDate($v, $birthday), "请填写有效的{$label}（{$format}）。"));
+    }
 }
 
 function simpleStarReadOption(string $name): ?array
@@ -179,6 +198,7 @@ function simpleStarCopySettings(Form $form, bool $restore): void
         $newFields = ['lines', 'commentOrder', 'commentLimit', 'customCss', 'headerCode', 'footerCode', 'showTitle', 'autoPage',
             'cdnAPlayer', 'cdnMeting'];
         $values += array_intersect_key(simpleStarDefaults(), array_flip($newFields));
+        $values += simpleStarFestivalDefaults();
     }
     if (($restore && !is_int($data['time'] ?? null)) || !is_array($values)
         || array_diff_key($values, $fields) || array_diff_key($fields, $values)) {
@@ -218,6 +238,7 @@ function simpleStarBackupPanel(Form $form): void
     $form->setAttribute('data-site', htmlspecialchars(html_entity_decode(Options::alloc()->title), ENT_QUOTES, 'UTF-8'));
     $form->setAttribute('data-url', htmlspecialchars(Options::alloc()->siteUrl, ENT_QUOTES, 'UTF-8'));
     $form->setAttribute('data-year', (new Date())->year);
+    $form->setAttribute('data-today', (new Date())->format('Y-m-d'));
     $form->setAttribute('data-avatar-rating', htmlspecialchars(strtolower(Options::alloc()->commentsAvatarRating), ENT_QUOTES, 'UTF-8'));
     $request = Request::getInstance();
     if ($request->isPost() && isset($_POST['simplestar_action'])) {

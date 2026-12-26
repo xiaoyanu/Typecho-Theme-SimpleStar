@@ -100,12 +100,22 @@ if ($partial) {
     $this->response->setHeader('Cache-Control', 'private, no-store');
     ob_start();
 } else {
+    $festival = simpleStarFestival($settings, (new \Typecho\Date())->format('Y-m-d'));
+    $decor = $settings['festivalParts'];
+    $preview = $_GET['simplestar_festival'] ?? null;
+    if (is_string($preview) && isset(SIMPLESTAR_FESTIVALS[$preview]) && \Widget\User::alloc()->pass('administrator', true)) {
+        $this->response->setHeader('Cache-Control', 'private, no-store');
+        $festival = $preview;
+        $decor = $_GET['parts'] ?? $decor;
+    }
+    if ($decor === 'none' || !simpleStarFestivalList($decor, SIMPLESTAR_DECORATIONS)) $festival = null;
     if ($this->is('index') && \TypechoPlugin\SimpleStarPlugin\Plugin::xmlEnabled('rss')) {
         $this->setArchiveFeedUrl(\TypechoPlugin\SimpleStarPlugin\Rss::url());
     }
 ?>
 <!doctype html>
-<html lang="zh-CN" data-mode="<?= simpleStarEscape($settings['mode']) ?>" data-appearance="<?= $settings['mode'] === 'dark' ? 'dark' : 'light' ?>">
+<html lang="zh-CN" data-mode="<?= simpleStarEscape($settings['mode']) ?>" data-appearance="<?= $settings['mode'] === 'dark' ? 'dark' : 'light' ?>"
+    <?php if ($festival): ?>data-festival="<?= $festival ?>" data-decor="<?= str_replace(',', ' ', $decor) ?>"<?php endif; ?>>
 <head>
     <meta charset="<?= simpleStarEscape($options->charset) ?>">
     <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -114,6 +124,9 @@ if ($partial) {
     <link rel="stylesheet" href="<?= $asset('components.css') ?>">
     <link rel="stylesheet" href="<?= $asset('scrollbar.css') ?>">
     <link rel="stylesheet" href="<?= $asset('emoji.css') ?>">
+    <?php if ($festival): ?>
+    <link rel="stylesheet" href="<?= $asset('festival.css') ?>">
+    <?php endif; ?>
     <?php $this->header(); ?>
     <?php if (trim($settings['customCss']) !== ''): ?>
     <style><?= str_ireplace('</style', '<\/style', $settings['customCss']) ?></style>
@@ -228,6 +241,9 @@ if ($partial) {
 <script src="<?= $asset('emoji.js') ?>"></script>
 <script src="<?= $asset('interactions.js') ?>"></script>
 <script src="<?= $asset('gallery.js') ?>"></script>
+<?php if ($festival): ?>
+<script src="<?= $asset('festival.js') ?>"></script>
+<?php endif; ?>
 <?php
 $cdnSettings = [];
 if ($settings['assetSource'] === 'cdn') {

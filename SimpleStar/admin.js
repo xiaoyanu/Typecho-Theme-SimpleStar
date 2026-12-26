@@ -12,6 +12,12 @@ if(live){
  nativeForm.parentElement.classList.remove('col-tb-8','col-tb-offset-2');
 }
 const container=mount?mount.attachShadow({mode:'open'}):document.body;
+const festivalNames=live
+ ?Object.fromEntries([...nativeForm.elements.festivalName.options].map(option=>[option.value,option.text]))
+ :{spring:'春节',lantern:'元宵节',moon:'中秋节',national:'国庆节',christmas:'圣诞节',halloween:'万圣节',newyear:'元旦',qingming:'清明节',dragon:'端午节',qixi:'七夕节',birthday:'博主生日',anniversary:'建站周年'};
+const festivalParts={scene:'场景背景',color:'节日配色',badge:'头像与标题挂饰',left:'封面左侧装饰',right:'封面右侧装饰',motion:'飘落与氛围动效',effects:'互动彩蛋与点赞'};
+const festivalChecks=items=>Object.entries(items).map(([key,title])=>
+ '<label><input type="checkbox" value="'+key+'">'+title+'</label>').join('');
 if(mount){
  const script=new URL(document.currentScript.src);
  for(const file of ['admin.css','scrollbar.css']){
@@ -42,6 +48,7 @@ template.innerHTML=`
 <div class="tabs" role="group" aria-label="设置分区">
  <button type="button" aria-controls="site" aria-pressed="true">站点与侧栏</button>
  <button type="button" aria-controls="display" aria-pressed="false">外观与文章</button>
+ <button type="button" aria-controls="festivals" aria-pressed="false">节日主题</button>
  <button type="button" aria-controls="comments" aria-pressed="false">评论设置</button>
  <button type="button" aria-controls="friends" aria-pressed="false">友人帐</button>
  <button type="button" aria-controls="assets" aria-pressed="false">加速服务</button>
@@ -150,6 +157,42 @@ template.innerHTML=`
   <p>字数或行数超过上限时显示「全文」。手动换行和自动折行都计入行数。</p>
  </div>
 </section>
+</div>
+<div id="festivals" hidden>
+ <fieldset>
+  <legend>启用方式</legend>
+  <div class="options">
+   <label><input type="radio" name="festivalMode" value="off">关闭</label>
+   <label><input type="radio" name="festivalMode" value="auto">自动切换</label>
+   <label><input type="radio" name="festivalMode" value="manual">手动指定</label>
+  </div>
+  <div class="line">
+   <label id="festivalLabel" for="festivalName">预览节日</label>
+   <select id="festivalName" name="festivalName">${Object.entries(festivalNames).map(([key,label])=>'<option value="'+key+'">'+label+'</option>').join('')}</select>
+   <button type="button" id="festivalPreview" ${live?'':'hidden'}>预览效果 ${ThemePreview.menuIcon({icon:'arrow-up-right'})}</button>
+  </div>
+  <p id="festivalHint"></p>
+ </fieldset>
+ <section id="festivalAuto">
+  <h2>自动启用的节日</h2>
+  <div id="festivalDays" class="festivalChecks">${festivalChecks(festivalNames)}</div>
+  <p>按站点时区切换${live?'（今天是 '+nativeForm.dataset.today+'）':''}。日期重叠时，优先显示博主生日、建站周年，其次是传统节日，最后是公历节日。</p>
+  <p>春节为除夕至初七，国庆为 10 月 1 至 7 日，圣诞为 12 月 24 至 25 日，元旦为 12 月 31 日至 1 月 1 日，其他节日仅当天显示。</p>
+ </section>
+ <section>
+  <h2>纪念日</h2>
+  <div class="footerFields">
+   <label class="text">博主生日<input name="blogBirthday" maxlength="5" placeholder="月-日，例如 09-18" aria-describedby="blogBirthdayError"></label>
+   <label class="text">建站时间<input name="siteFounded" type="date" min="0001-01-01" max="9999-12-31"></label>
+  </div>
+  <p id="blogBirthdayError" role="alert"></p>
+  <p>均按公历，留空跳过。生日只填月日，建站满一年后每年当天庆祝。2 月 29 日仅闰年触发。</p>
+ </section>
+ <section>
+  <div class="line"><h2>节日装饰</h2><div class="presets"><button type="button" id="minimal">简约</button><button type="button" id="immersive">沉浸</button></div></div>
+  <div id="festivalParts" class="festivalChecks">${festivalChecks(festivalParts)}</div>
+  <p>应用于全部节日。节日装饰叠加在原封面上，关闭朋友圈封面后不显示封面装饰。</p>
+ </section>
 </div>
 <div id="comments" hidden>
  <fieldset>
@@ -282,6 +325,38 @@ function fromTypecho(){
  return values;
 }
 const $=id=>container.querySelector('#'+id);
+const festivalFields=['festivalMode','festivalName','blogBirthday','siteFounded'];
+function selected(id){
+ return [...$(id).querySelectorAll('input:checked')].map(box=>box.value).join(',')||'none';
+}
+function choose(id,list){
+ for(const box of $(id).querySelectorAll('input'))box.checked=list.includes(box.value);
+}
+const presets={minimal:['color','badge','right','effects'],immersive:Object.keys(festivalParts)};
+for(const [id,parts] of Object.entries(presets)){
+ $(id).onclick=()=>{
+  choose('festivalParts',parts);
+  $('festivalParts').dispatchEvent(new Event('input',{bubbles:true}));
+ };
+}
+$('festivalPreview').onclick=()=>{
+ const url=new URL(nativeForm.dataset.url);
+ url.searchParams.set('simplestar_festival',fields.festivalName.value);
+ url.searchParams.set('parts',selected('festivalParts'));
+ window.open(url,'_blank','noopener');
+};
+function renderFestivals(){
+ const mode=fields.festivalMode.value;
+ $('festivalAuto').hidden=mode!=='auto';
+ $('festivalLabel').textContent=mode==='manual'?'指定节日':'预览节日';
+ $('festivalHint').textContent=mode==='manual'?'保存后持续显示所选节日。':live?'预览不影响访客，使用已保存的站点封面。':'独立演示仅保存到浏览器。';
+ const date=fields.blogBirthday.value.trim();
+ const [month,day]=date.split('-').map(Number);
+ const valid=/^\d{2}-\d{2}$/.test(date)&&month>=1&&month<=12&&day>=1&&day<=new Date(2000,month,0).getDate();
+ setError('blogBirthday',date&&!valid?'请填写有效月日，例如 09-18。':'');
+ const current=selected('festivalParts');
+ for(const [id,parts] of Object.entries(presets))$(id).setAttribute('aria-pressed',current===parts.join(','));
+}
 if(live){
  const {version,pluginVersion}=nativeForm.dataset;
  const repo='xiaoyanu/Typecho-Theme-SimpleStar';
@@ -572,6 +647,7 @@ function renderFriends(mirror){
  }
 }
 function render(){
+ renderFestivals();
  const stream=fields.layout.value==='stream',cover=fields.cover.value.trim();
  $('coverTools').hidden=!fields.showCover.checked;
  fields.showCover.closest('section').hidden=!stream;
@@ -642,6 +718,9 @@ function render(){
  }
 }
 function restore(){
+ for(const key of festivalFields)fields[key].value=saved[key]||ThemePreview.defaults[key];
+ choose('festivalDays',saved.festivalDays?.split(',')||Object.keys(festivalNames));
+ choose('festivalParts',saved.festivalParts?.split(',')||Object.keys(festivalParts));
  for(const name of ['mode','assetSource',...cdnKeys,'layout','author','bio','blogAvatar','gravatarMirror','footerLeft','footerRight','friendsIntro',...codeKeys,...summaryKeys,'pageSize','cover','commentOrder','commentLimit'])fields[name].value=saved[name]??'';
  for(const key of toggleKeys)fields[key].checked=saved[key];
  fields.sidebar.value=live?nativeForm.elements.sidebar.value:JSON.stringify(saved.sidebar,null,2);
@@ -687,6 +766,8 @@ form.onsubmit=e=>{
   cover:fields.cover.value.trim(),pageSize:fields.pageSize.valueAsNumber
  };
  for(const key of toggleKeys)next[key]=fields[key].checked;
+ for(const key of festivalFields)next[key]=fields[key].value.trim();
+ for(const key of ['festivalDays','festivalParts'])next[key]=selected(key);
  for(const key of codeKeys)next[key]=fields[key].value;
  for(const key of cdnKeys){
   const field=fields[key];

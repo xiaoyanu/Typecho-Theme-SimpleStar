@@ -23,6 +23,10 @@ class ReleaseTest(unittest.TestCase):
                 subprocess.run([sys.executable, "release.py"], cwd=work, check=True, capture_output=True)
                 package, = (work / "dist").glob("SimpleStar-*.zip")
                 with ZipFile(package) as archive:
+                    scenes = list((work / "SimpleStar/media/festivals").glob("*.webp"))
+                    self.assertEqual(len(scenes), 12)
+                    for item in scenes + list((work / "SimpleStar").glob("festival*.*")):
+                        self.assertEqual(archive.read(item.relative_to(work).as_posix()), item.read_bytes())
                     for name in ("music.js", "music.css", "vendor/Meting.min.js", "vendor/APlayer.min.js"):
                         self.assertEqual(archive.read("SimpleStar/" + name), (work / "SimpleStar" / name).read_bytes())
                     stamps.append(int(archive.read("SimpleStar/build.txt")))
