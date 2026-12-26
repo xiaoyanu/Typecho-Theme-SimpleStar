@@ -60,7 +60,7 @@ function simpleStarFestival(array $settings, string $today): ?string
         $first = new DateTimeImmutable("$year-$spring", new DateTimeZone('UTC'));
         $offset = (int) $first->diff(new DateTimeImmutable($today, new DateTimeZone('UTC')))->format('%r%a');
         $matches += [
-            'spring' => $offset >= -1 && $offset <= 6,
+            'spring' => $offset >= -1 && $offset <= 5, // 初一为第 0 天，除夕至初六。
             'lantern' => $offset === 14,
             'qingming' => $day === $qingming,
             'dragon' => $day === $dragon,
@@ -71,7 +71,7 @@ function simpleStarFestival(array $settings, string $today): ?string
     $matches += [
         'national' => $day >= '10-01' && $day <= '10-07',
         'halloween' => $day === '10-31',
-        'christmas' => $day === '12-24' || $day === '12-25',
+        'christmas' => $day >= '12-24' && $day <= '12-26',
         'newyear' => $day === '12-31' || $day === '01-01',
     ];
     $enabled = explode(',', $settings['festivalDays']);

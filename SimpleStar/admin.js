@@ -177,7 +177,7 @@ template.innerHTML=`
   <h2>自动启用的节日</h2>
   <div id="festivalDays" class="festivalChecks">${festivalChecks(festivalNames)}</div>
   <p>按站点时区切换${live?'（今天是 '+nativeForm.dataset.today+'）':''}。日期重叠时，优先显示博主生日、建站周年，其次是传统节日，最后是公历节日。</p>
-  <p>春节为除夕至初七，国庆为 10 月 1 至 7 日，圣诞为 12 月 24 至 25 日，元旦为 12 月 31 日至 1 月 1 日，其他节日仅当天显示。</p>
+  <p>春节从除夕零点开始，持续至正月初六结束。圣诞节为 12 月 24 日至 26 日，国庆节为 10 月 1 日至 7 日，元旦为 12 月 31 日至 1 月 1 日，其他节日仅当天显示。</p>
  </section>
  <section>
   <h2>纪念日</h2>
