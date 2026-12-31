@@ -311,6 +311,27 @@ class Touch(SiteTest):
 
 
 class Feed(SiteTest):
+    def test_festival_sidebar_art_reaches_both_edges_after_expanding_menu(self):
+        self.login("options-theme.php")
+        self.page.set_viewport_size({"width": 1280, "height": 720})
+        self.page.emulate_media(reduced_motion="reduce")
+        self.page.goto(HOME + "?simplestar_archive=1&simplestar_festival=newyear&parts=scene")
+        sidebar = self.find(".sidebar")
+        sidebar.locator(".toggle-topics").click()
+        sidebar.evaluate("el => el.scrollTop = el.scrollHeight")
+        box = sidebar.bounding_box()
+
+        # 在圆角上方取样，两边都应能看到插画。
+        def edges():
+            y = box["y"] + box["height"] - 26
+            return [self.page.screenshot(clip={"x": x, "y": y, "width": 6, "height": 6})
+                    for x in (box["x"] + 2, box["x"] + box["width"] - 8)]
+
+        painted = edges()
+        sidebar.evaluate("el => el.style.setProperty('--landscape', 'none')")
+        for side, image, blank in zip(("左", "右"), painted, edges()):
+            self.assertTrue(image != blank, f"侧栏底部插画{side}侧留白")
+
     def test_festival_preview_and_saved_schedule(self):
         self.assertNotIn("festival.js", self.initial)
         self.assertNotIn("festival.css", self.initial)

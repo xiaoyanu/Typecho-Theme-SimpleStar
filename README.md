@@ -1,292 +1,83 @@
-<h1 align="center">SimpleStar</h1>
+<div align="center">
 
+<img src="./SimpleStar/media/avatar.svg" width="84" height="84" alt="戴耳机的橘猫">
 
-<p align="center">
-  <strong>给 Typecho 设计的朋友圈式时间线主题</strong><br>
-  发照片，写随笔，也写长文。
-</p>
+# SimpleStar
 
-<p align="center">
-  <a href="#快速开始">快速开始</a> ·
-  <a href="#功能亮点">功能亮点</a> ·
-  <a href="#配套插件">配套插件</a> ·
-  <a href="docs/guide.md">使用指南</a> ·
-  <a href="https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases">下载主题</a>
-</p>
+**把 Typecho 博客变成自己的朋友圈。**
 
-<p align="center">
-  <img src="docs/images/timeline.png" alt="SimpleStar 朋友圈式时间线首页">
-</p>
+[**下载**](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases/latest) · [快速开始](#快速开始) · [使用指南](./docs/guide.md) · [反馈问题](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/issues)
 
----
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="./docs/images/mobile-dark.webp">
+  <source media="(max-width: 600px)" srcset="./docs/images/mobile-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/images/hero-dark.webp">
+  <img src="./docs/images/hero-light.webp" width="100%" alt="SimpleStar 朋友圈，桌面端展示照片、视频和好友留言，手机端展示九宫格插画">
+</picture>
 
-## SimpleStar 是什么
+</div>
 
-SimpleStar 是一款为 **Typecho 1.3+** 设计的简洁型博客主题。
-
-它把普通文章整理成适合连续阅读的时间线，让博客同时适合发布日常动态、图文内容和完整长文。
-
-SimpleStar 由两部分组成。
-
-- **SimpleStar** 是主题，负责页面布局、文章展示、搜索、归档、评论界面和阅读交互。
-- **SimpleStarPlugin** 是配套插件，负责点赞、私密评论、评论过滤、邮件提醒、音乐服务、XML Sitemap 和 RSS 订阅等站点功能。
-
-> 主题和配套插件需要使用相同版本，并一起安装。
-
-## 功能亮点
-
-<table>
-  <tr>
-    <td width="50%"><h3>📝 朋友圈式时间线</h3><p>文章按动态流展示，适合发布照片、视频、随笔和短内容。</p></td>
-    <td width="50%"><h3>📚 紧凑文章列表</h3><p>标题、日期和分类按列表排列，适合查找和浏览长文。</p></td>
-  </tr>
-  <tr>
-    <td><h3>📖 原地展开长文</h3><p>点击「全文」即可在当前文章中加载完整内容，不需要跳转页面。</p></td>
-    <td><h3>⬇️ 文章自动翻页</h3><p>默认点击「更早的动态」加载下一页，也可在主题设置中开启自动翻页。</p></td>
-  </tr>
-  <tr>
-    <td><h3>🔍 搜索与归档</h3><p>支持按标题、正文和分类搜索，也可以按年份查找历史文章。</p></td>
-    <td><h3>🌙 日间与夜间模式</h3><p>支持日间、夜间和跟随系统三种显示模式。</p></td>
-  </tr>
-  <tr>
-    <td><h3>💬 评论与回复</h3><p>支持点赞、嵌套回复、好友标记、评论折叠和单条评论定位。</p></td>
-    <td><h3>📱 手机端适配</h3><p>侧栏会自动调整为移动端导航，文章内容适配手机屏幕。</p></td>
-  </tr>
-</table>
-
-## 页面效果
-
-🎉 [节日主题](docs/guide.md#节日主题) 支持 12 套节日与纪念日装饰，可按日期自动切换或手动指定。支持自定义生日、建站时间和管理员预览，保留原有头像与封面。
-
-### 朋友圈式时间线
-
-![朋友圈式时间线首页，展示文章、图片、视频和评论](docs/images/timeline.png)
-
-### 紧凑文章列表
-
-![紧凑文章列表的夜间模式](docs/images/compact.png)
-
-### 移动端导航
-
-<p align="center">
-  <img src="docs/images/more.png" width="31%" alt="移动端更多菜单">
-  <img src="docs/images/search.png" width="31%" alt="移动端文章搜索">
-  <img src="docs/images/archive.png" width="31%" alt="移动端文章归档">
-</p>
-
-点「更多」展开分类，正在看的内容留在原位。想找一篇旧文，可以按年份翻归档，也可以搜索标题、正文或分类。
-
-## 配套插件
-
-SimpleStarPlugin 是 SimpleStar 的配套插件，提供博客运行所需的站点功能。
-
-进入 **控制台 → 插件 → SimpleStar 配套插件 → 设置**，即可管理插件功能。
-
-### 💬 点赞和评论互动
-
-读者可以对文章和独立页面进行点赞或取消点赞，也可以查看点赞名单。
-
-评论区域支持以下功能。
-
-- 文章评论和嵌套回复
-- [私密评论](docs/guide.md#友人帐与评论)，访客点锁形按钮即可发送，每次评论都需要重新选择私密状态
-- 好友和作者身份标记
-- 评论折叠和分批加载
-- 单条评论链接定位
-- 评论回复邮件订阅
-- 评论提交后的状态提示
-
-登录用户使用账号身份识别，访客无需注册也可以点赞。
-
-### 🛡️ 评论过滤
-
-评论过滤可以在评论写入 Typecho 数据库之前检查内容。
-
-打开 **控制台 → 插件 → SimpleStar 配套插件 → 设置 → 评论过滤**，可以配置 13 条规则。
-
-| 分类 | 可检查内容 |
-| --- | --- |
-| 访客信息 | IP、邮箱、网址 |
-| 昵称 | 关键词、字符长度、日文假名、直接使用网址作为昵称 |
-| 评论内容 | 文章标题、关键词、日文假名、汉字、字符长度 |
-| 词汇 | 禁止词汇、敏感词汇 |
-
-每条规则都可以选择以下动作。
-
-- **无动作**，忽略当前规则
-- **标记为待审核**，把评论送入 Typecho 审核列表
-- **标记为垃圾**，将评论移入垃圾列表
-- **评论失败**，拒绝写入并保留访客输入的评论草稿
-
-命中多条规则时，处理优先级为：
-
-~~~text
-评论失败 > 标记为垃圾 > 标记为待审核 > 无动作
-~~~
-
-评论过滤只影响新提交的评论，不会修改已有评论。
-
-### ✉️ 评论邮件提醒
-
-SimpleStarPlugin 支持 SMTP 邮件提醒，可以在 **控制台 → 插件 → SimpleStar 配套插件 → 设置 → 发信设置** 中配置。
-
-配置前可以先点击 **发送测试邮件**，确认 SMTP 服务器、端口、账号和授权码都正确。
-
-| 通知类型 | 发送对象 | 发送时机 |
-| --- | --- | --- |
-| 回复通知 | 参与评论的读者 | 读者收到其他人的直接回复时 |
-| 新评论通知 | 站长 | 文章或独立页面收到已通过的评论时 |
-| 待审核提醒 | 站长 | 新评论进入待审核状态时 |
-
-邮件功能支持以下特性。
-
-- 支持 465、587 和 25 等常见 SMTP 端口
-- 自动选择 TLS 或 STARTTLS 加密方式
-- 支持邮箱密码和授权码
-- 支持临时修改测试邮件收件地址
-- 读者可以取消或恢复某条评论的邮件提醒
-- 邮件同时提供 HTML 和纯文本版本
-- 发信失败不会撤回已经提交的评论
-
-首次使用邮件功能时，建议先发一封测试邮件，再开启正式通知。
-
-### 🗺️ 内置 XML Sitemap
-
-插件默认开启 XML 站点地图，收录首页、已公开文章和未加密的独立页面。
-
-开启 Typecho 地址重写时：
-
-~~~text
-https://example.com/sitemap.xml
-~~~
-
-关闭地址重写时：
-
-~~~text
-https://example.com/index.php/sitemap.xml
-~~~
-
-可以在 **控制台 → 插件 → SimpleStar 配套插件 → 设置 → 地图与订阅** 中复制地图地址或关闭该功能。关闭站点地图后，访问地址会返回 HTTP 404。
-
-### 📡 RSS 订阅
-
-RSS 2.0 默认开启，提供最近 10 篇允许订阅的公开文章。开启地址重写时使用 `/rss.xml`，关闭地址重写时使用 `/index.php/rss.xml`。在「地图与订阅」中可复制订阅地址或单独关闭 RSS，在 Typecho「设置 → 阅读」中可选择全文或摘要。
-
-### 💾 插件设置备份与恢复
-
-在 **控制台 → 插件 → SimpleStar 配套插件 → 设置 → 插件备份** 点击「备份配置」，即可将已保存的插件设置备份到本站数据库。点击「恢复配置」可取回上次备份。详见[备份与恢复插件设置](docs/guide.md#备份与恢复插件设置)。
-
-### 🔗 主题和插件版本检查
-
-主题和配套插件会自动检查版本是否一致。
-
-如果主题和插件版本不同，前台会暂时返回 HTTP 503，并提示需要从同一次发布中重新下载两个安装包，避免主题和插件接口不匹配。
+照常用 Typecho 写文章，SimpleStar 会把新旧文章排成一条时间线。读者可以在首页看大图、播放视频、点赞和回复。遇到长文，点「全文」就能原地读完。
 
 ## 快速开始
 
-### 1. 下载主题和插件
+适用于 **Typecho 1.3 及以上版本**。打开[最新发布](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases/latest)，从 **Assets** 下载同一版本的主题和配套插件。
 
-从 [GitHub Releases](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases) 的同一次发布中下载两个安装包。
-
-| 文件 | 解压位置 |
+| 安装包 | 解压到 |
 | --- | --- |
-| SimpleStar-版本号.zip | usr/themes/ |
-| SimpleStarPlugin-版本号.zip | usr/plugins/ |
+| `SimpleStarPlugin-*.zip` | `usr/plugins/` |
+| `SimpleStar-*.zip` | `usr/themes/` |
 
-### 2. 启用插件和主题
+1. 在 **控制台 → 插件** 启用 **SimpleStar 配套插件**。
+2. 在 **控制台 → 外观** 启用 **SimpleStar**。
+3. 打开 **设置外观**，填好个人资料，选择首页布局。点击右上角的眼睛图标预览，满意后保存。
 
-1. 打开 **控制台 → 插件**
-2. 启用 **SimpleStar 配套插件**
-3. 打开 **控制台 → 外观**
-4. 启用 **SimpleStar**
-5. 打开 **控制台 → 外观 → 设置外观**
-6. 填写博主资料并选择首页布局
+**更新旧站**　先[备份配置](./docs/guide.md#备份与更新)，再一起覆盖主题和插件目录。版本不一致时前台会暂时返回 HTTP 503。清除整页缓存，访问首页即可[完成升级](./docs/guide.md#更新现有安装)。
 
-> 主题和插件的版本号必须一致。版本不一致时，前台会暂时返回 HTTP 503。
+## 写日常，也写长文
 
-已启用两者的站点可以直接覆盖同版文件。首次访问前台时，插件会自动完成升级并保留原有设置，无需重新保存。详见[更新现有安装](docs/guide.md#更新现有安装)。
+- **发照片**　单张照片保留原比例，多张自动排成网格。随手记下几句话时，可以在首页隐藏文章标题。
+- **写长文**　在编辑器里插入[时间线、计划表或折叠内容](./docs/guide.md#插入主题组件)。如果想让读者按标题浏览，可以把首页切换成紧凑列表。
+- **翻旧文**　可以按年份查归档。忘了标题也没关系，记得正文里的一句话，就能用[搜索](./docs/guide.md#查找旧文)找回那篇文章。
 
-### 3. 开始写作
+日间和夜间模式可以手动切换，也可以跟随系统。手机上点「更多」就能展开分类菜单，正文会留在原位。
 
-SimpleStar 直接使用 Typecho 的普通文章，不需要新增文章类型。
+<details>
+<summary>在本地试用首页和主题设置</summary>
 
-- **朋友圈式**适合分享日常动态和图文内容
-- **紧凑列表**适合集中浏览和查找长文
+[下载仓库源码](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/archive/refs/heads/main.zip) 并解压，用浏览器打开 `preview/moments.html` 浏览示例动态，打开 `preview/admin.html` 试用主题设置。预览使用示例数据，无需安装 Typecho。
 
-## 适合发布什么内容
+</details>
 
-- 日常动态和短篇随笔
-- 图片、相册和视频
-- 网易云音乐和 QQ 音乐的单曲与歌单
-- Markdown 文章
-- 长篇教程和技术文章
-- 文章评论和嵌套回复
-- 目标进度、时间线、折叠内容和标签页
-- 微信表情、阿鲁表情和抖音表情
+## 节日主题
 
-## 主题设置
-
-进入 **控制台 → 外观 → 设置外观**，可以配置以下内容。
-
-- 博主名称、头像和个人简介
-- 首页封面图片
-- 朋友圈式或紧凑列表布局
-- 朋友圈式文章标题的显示开关
-- 每页显示文章数量
-- 摘要字数、摘要行数和预览图片数量
-- 日间、夜间或跟随系统
-- 节日主题自动切换、博主生日、建站时间和装饰选项
-- 侧栏页面和文章分类
-- 友人帐
-- 评论展现方式和评论折叠数量
-- 评论头像镜像和前台公共库的 CDN 地址
-- 自定义 CSS
-- Header 和 Footer 自定义代码
-
-
-## 最新版本
-
-当前最新版本是 **0.3.25**。
-
-### 0.3.25 的主要变化
-
-- 修复开启节日场景背景后，桌面侧栏的「首页、归档、搜索」缩窄并居中的问题
-- 12 套节日主题的主导航均与下方菜单左对齐，选中背景恢复整行宽度，保留侧栏底部插画
-
-查看[节日主题使用说明](docs/guide.md#节日主题)、[更新现有安装](docs/guide.md#更新现有安装)和 [SimpleStar 0.3.25 Release](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases/tag/0.3.25)。
-
-## 在线预览
-
-- [前台页面预览](preview/moments.html)
-- [主题设置预览](preview/admin.html)
-- [文章标题显示预览](preview/title-setting.html)
-
-预览使用本地演示数据，不会连接真实 Typecho 站点。设置预览的数据只保存在当前浏览器中。
-
-## 文档
-
-- [使用指南](docs/guide.md)
-- [开发与测试说明](docs/development.md)
-- [主题源码](SimpleStar/)
-- [配套插件源码](plugins/SimpleStarPlugin/)
-- [GitHub Releases](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/releases)
-- [提交 Issue](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/issues)
-
-## 参与项目
-
-欢迎通过 Issue 分享建议、报告问题或提交改进。
-
-遇到显示异常时，请尽量附上浏览器和版本、设备型号、屏幕尺寸、主题版本、复现步骤和相关截图。
-
-提交代码前，请先阅读[开发与测试说明](docs/development.md)。
-
-## 致谢
-
-- [Typecho](https://typecho.org/)
-- [Lucide](https://lucide.dev/)
-- [PhotoSwipe](https://photoswipe.com/)
+春节挂灯笼，中秋看月亮。打开 **设置外观 → 节日主题**，可以预览 12 套装饰。开启「自动切换」后，博客会在选定的节日换上对应的装饰，保留原来的头像和封面。生日和建站周年也可以单独设置。
 
 <p align="center">
-  Made for Typecho with care by
-  <a href="https://github.com/xiaoyanu">周星星</a>
+  <img src="./docs/images/festival-spring.webp" width="49%" alt="春节日间模式，梅花、灯笼和临水老街">
+  <img src="./docs/images/festival-moon.webp" width="49%" alt="中秋夜间模式，桂花、玉兔和湖上明月">
+</p>
+
+[查看节日日期和装饰选项 →](./docs/guide.md#节日主题)
+
+## 配套插件
+
+打开 **控制台 → 插件 → SimpleStar 配套插件 → 设置**，可以管理评论、邮件、音乐和订阅。
+
+- **[点赞与私密评论](./docs/guide.md#友人帐与评论)**　访客无需注册即可点赞。评论默认公开，每次想私密留言时，点击评论框里的锁再发送。
+- **[评论过滤](./docs/guide.md#评论过滤)**　13 条规则可分别设置。比如只把带链接的留言送审，其他评论沿用原有的审核方式。
+- **[邮件提醒](./docs/guide.md#评论邮件通知)**　配好 SMTP 后，读者可以订阅回复，站长可以接收新评论和待审核提醒。
+- **[音乐播放](./docs/guide.md#插入音乐)**　在「主题组件 → 音乐」粘贴网易云音乐或 QQ 音乐链接，插入单曲或歌单。
+- **[站点地图](./docs/guide.md#站点地图) 与 [RSS](./docs/guide.md#rss-订阅)**　自动生成 XML Sitemap 和 RSS 2.0 订阅源。两者默认开启，可分别关闭或复制地址。
+
+## 文档与反馈
+
+[使用指南](./docs/guide.md) · [主题组件](./docs/guide.md#插入主题组件) · [友人帐](./docs/guide.md#友人帐与评论) · [自定义页脚](./docs/guide.md#自定义页脚) · [插件备份](./docs/guide.md#备份与恢复插件设置) · [开发与测试](./docs/development.md)
+
+遇到问题，欢迎[提交 Issue](https://github.com/xiaoyanu/Typecho-Theme-SimpleStar/issues)。请附上主题和插件版本、浏览器、复现步骤及截图。
+
+---
+
+<p align="center">
+  <sub>由 <a href="https://github.com/xiaoyanu">周星星</a> 为 <a href="https://typecho.org/">Typecho</a> 制作 · 感谢 <a href="https://lucide.dev/">Lucide</a>、<a href="https://photoswipe.com/">PhotoSwipe</a> 和 <a href="./docs/development.md#第三方资源">其他开源项目</a></sub>
 </p>
